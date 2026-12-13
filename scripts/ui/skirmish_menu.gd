@@ -17,7 +17,7 @@ const MARGIN := 16.0
 const MOUNT_INFO := {
 	"spinal": "Spinal mount. Fires along the nose only.",
 	"turret": "Turret mount. Covers a wide arc around its axis.",
-	"launcher": "Launch cells. Fires along its axis; missiles steer themselves.",
+	"launcher": "Launch cells for missiles.",
 }
 
 var config: Dictionary = {}
@@ -133,10 +133,10 @@ func _build_ship_panel() -> ConsolePanel:
 	grid.add_theme_constant_override("v_separation", 8)
 	vb.add_child(grid)
 	var h := _hull
-	_field(grid, "Integrity", UiStyle.fmt_int(h.max_integrity), Tooltips.compose("Hull strength. Thin: avoid hits, don't absorb them."))
-	_field(grid, "Main drive", "%s m/s²" % UiStyle.fmt_int(h.main_accel), Tooltips.compose("Thrust along the nose only."))
+	_field(grid, "Integrity", UiStyle.fmt_int(h.max_integrity), Tooltips.compose("Hull strength."))
+	_field(grid, "Main drive", "%s m/s²" % UiStyle.fmt_int(h.main_accel), Tooltips.compose("Main thrust."))
 	_field(grid, "RCS", "%s m/s²" % UiStyle.fmt_int(h.rcs_accel), Tooltips.compose("Translation thrusters in any direction.", [], ["W A S D, E up, Q down", "Adds to the main drive"]))
-	_field(grid, "Turn accel", "%s°/s²" % UiStyle.fmt_int(h.turn_accel), Tooltips.compose("How fast the hull starts and stops a turn.", [], ["To change course, turn the nose and burn"]))
+	_field(grid, "Turn accel", "%s°/s²" % UiStyle.fmt_int(h.turn_accel), Tooltips.compose("How fast the hull starts and stops a turn."))
 	_field(grid, "Turn rate", "%s°/s" % UiStyle.fmt_int(h.max_turn_rate), Tooltips.compose("Fastest rotation of the hull."))
 
 	# Modules (docs/modules.md): one picker per fixed slot; the profile above follows them.
@@ -260,14 +260,14 @@ func _ability_row(cid: String, slot: int, slots: int, key_i: int, ability_id: St
 		if ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
 			_capturing = -1
 			Controls.reset("ability_%d" % (key_i + 1)))
-	Tooltips.attach(kb, Tooltips.compose("The key that fires this slot.", [], ["Click, then press a key or mouse button (Esc cancels)", "Right-click: back to the default", "Slots may share a key: one press fires them all"]))
+	Tooltips.attach(kb, Tooltips.compose("The key that fires this slot.", [], ["Click, then press a key or mouse button (Esc cancels)", "Right-click: back to the default", "Slots may share a key: one press fires all"]))
 	row.add_child(kb)
 	_key_buttons.append(kb)
 	var cap := cid.trim_suffix("s").to_upper() + ("  %d" % (slot + 1) if slots > 1 else "")
 	var key := UiStyle.caps_label(cap, 11, UiStyle.TEXT_STRONG, false)
 	key.custom_minimum_size = Vector2(130, 0)
 	key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	Tooltips.attach(key, Tooltips.compose("In-battle ability slot.", [], ["Each ability has a cooldown or charges"]))
+	Tooltips.attach(key, Tooltips.compose("In-battle ability slot"))
 	row.add_child(key)
 	var opt := OptionButton.new()
 	opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -577,7 +577,7 @@ func _refresh_pd(hid: String) -> void:
 		b.set_pressed_no_signal(false)
 		Tooltips.attach(b, Tooltips.compose("Point-defense mode.", [], [], ["This weapon cannot engage missiles" if w else "No weapon in this mount"]))
 	else:
-		Tooltips.attach(b, Tooltips.compose("Point-defense mode.", ["Engages incoming missiles automatically"], ["Falls back to the locked target when no missiles fly"]))
+		Tooltips.attach(b, Tooltips.compose("Point-defense mode.", ["Engages incoming missiles automatically"], ["Fires on targeted ship when no PD target is available"]))
 
 
 func _refresh_all() -> void:

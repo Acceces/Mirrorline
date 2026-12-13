@@ -6,7 +6,7 @@
 script = ExtResource("1_wd")
 id = "interceptor_missile"
 display_name = "Interceptor Missiles"
-description = "Agile short-range missiles that hunt other missiles."
+description = "Agile missiles that hunt other missiles"
 kind = 3
 damage = 6.0
 fire_interval = 0.5
@@ -23,5 +23,5 @@ pd_default = true
 pd_range = 7500.0
 missile_evade_accel = 500.0
 hidden = true
-pros = PackedStringArray("Point-defense mode assigns one per threat")
-cons = PackedStringArray("Tiny warhead against ships")
+pros = PackedStringArray()
+cons = PackedStringArray()

@@ -6,7 +6,7 @@
 script = ExtResource("1_pp")
 id = "versatile"
 display_name = "Versatile"
-description = "Mid-range all-rounder: rails, missiles and guns, presses when you slip."
+description = "Mid-range all-rounder"
 range_min = 5000.0
 range_max = 11000.0
 max_closing = 550.0

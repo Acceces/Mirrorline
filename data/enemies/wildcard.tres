@@ -9,6 +9,6 @@ script = ExtResource("1_ed")
 hull = ExtResource("2_hull")
 id = "wildcard"
 display_name = "Wildcard"
-description = "A Harrow with a random loadout: every hardpoint, its abilities and its pilot's style are rolled fresh each battle."
+description = "A Harrow with a random loadout. Every hardpoint, its abilities and its pilot's style are re-rolled each battle"
 randomized = true
 pilot = ExtResource("3_pilot")

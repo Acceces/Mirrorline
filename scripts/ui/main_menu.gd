@@ -49,9 +49,8 @@ func _ready() -> void:
 	col.offset_bottom = 260
 	col.offset_right = LEFT + ENTRY_SIZE.x
 	add_child(col)
-	var soon := Tooltips.compose("The campaign is not built yet.", [], ["Only the combat layer exists for now"])
-	col.add_child(_entry("New game", "Start a campaign", false, soon))
-	col.add_child(_entry("Load game", "Continue a saved campaign", false, soon))
+	col.add_child(_entry("New game", "Start a campaign", false, ""))
+	col.add_child(_entry("Load game", "Continue a saved campaign", false, ""))
 	col.add_child(_entry("Skirmish", "Duel an AI", true, ""))
 
 

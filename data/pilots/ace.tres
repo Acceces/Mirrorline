@@ -6,7 +6,7 @@
 script = ExtResource("1_pp")
 id = "ace"
 display_name = "Ace"
-description = "As sharp as the AI gets: times its dodges to your shots, saves missiles for openings, never wastes a move."
+description = "As good as the AI gets"
 range_min = 5000.0
 range_max = 11000.0
 max_closing = 600.0

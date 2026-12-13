@@ -19,5 +19,5 @@ missile_accel = 3000.0
 missile_max_lateral = 3000.0
 missile_launch_speed = 120.0
 missile_evade_accel = 300.0
-pros = PackedStringArray("Longest reach", "Fires in any orientation")
+pros = PackedStringArray("Long reach", "Fires in any orientation")
 cons = PackedStringArray("Stopped by interceptors, flares and point defense")

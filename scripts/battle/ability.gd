@@ -30,7 +30,7 @@ const DEFS := {
 		"recharge": 9.0,
 		"desc": "Launches an interceptor at an incoming missile. Hold the key to keep launching.",
 		"pros": ["5 charges", "Always kills the missile it reaches"],
-		"cons": ["One charge back every 9 s", "Needs a missile inbound"],
+		"cons": ["One charge back every 9 s"],
 	},
 	"swarm": {
 		"category": "cells",
@@ -54,7 +54,7 @@ const DEFS := {
 		"recharge": 20.0,
 		"desc": "Fires a spread of decoy flares.",
 		"pros": ["3 charges", "Most missiles homing on you chase a flare and miss"],
-		"cons": ["One charge back every 20 s", "Only decoys missiles already in flight"],
+		"cons": ["One charge back every 20 s"],
 	},
 }
 ## Missile Swarm: missiles per activation, launched SWARM_STEP s apart in pairs.
