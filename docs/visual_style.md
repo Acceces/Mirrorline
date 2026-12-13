@@ -83,6 +83,54 @@ filtering was off; compared at 0.1/1.0, 0.3/2.0, 0.6/3.0). Edges are crisp, with
 texel stair-steps up close. Cost: ~107-116 fps at the busiest moment of the seed-3 duel
 (`--perf`).
 
+## Sparks: one look for small bright particles (2026-12-13, user: "most particles / PD projectiles
+look like dots")
+`shaders/spark.gdshader` (`Fx.spark_material`, `Fx.spark_quad`) draws round heads, missile
+motors, impact and explosion fragments, flares and shed sparks. Each is a screen-facing quad:
+- **Sized in pixels** (a core of ~2 px x its size factor, never wider than 4 px), so nothing
+  balloons near the camera (explosion fragments used to grow into big blobs up close).
+  **Narrower far away** (same day, user: far tracers looked like blobs): full width up to 3 km
+  from the camera, then shrinking with distance to 40% (`far_full`, `far_min`).
+- **Rounds are one spark** (same day, user: "each tracer has a small white dot in them"): the bright
+  head spark sat on a separate faint tail and clipped to white. Now the round *is* its tracer: one
+  spark in the round's colour at moderate brightness (`tracer_glow` x 0.5, 1.3-3.0), with a longer
+  stretch for gun rounds (0.03 s of motion, up to 70 px) that keeps at least 35% brightness however
+  long it is (`Fx.spark_material(..., tracer = true)`). `tracer_length`, `tracer_width` and
+  `tracer_max_px` were removed from `WeaponDef`. A round **fades out** over the last 0.4 s of its life
+  (`Projectile.TRACER_FADE`) instead of vanishing at full brightness, and its spark gets a 60 m
+  cull margin so a dash isn't dropped while part of it is still on screen (user: tracers visibly
+  disappeared).
+- **No NaN ghosts** (same day, user: random bright purple / green / yellow tracer "ghosts"): a
+  zero-size spark that wasn't moving computed its brightness as 0 / 0 = NaN, which the glow smeared
+  into false-colour blobs. The division is guarded, dead (zero-size) sparks are dropped before
+  rasterising, and the output is clamped to finite, non-negative values. That was not the whole cause (the
+  user still saw them): a new fragment batch could be drawn before its first update, and its
+  unset per-instance GPU data held garbage, i.e. random positions, velocities and colours (no
+  weapon uses purple or green). `Debris.setup` now fills every instance at creation and
+  `SparkPool.clear` resets colour and custom data too.
+- **Stretched along its motion relative to the observer** over a short "shutter" (0.012 s, up to
+  90 px), and dimmed by the same factor so its total light stays the same: PD rounds read as a
+  stream of short dashes, fast fragments as streaks, slow things stay points.
+- **Shards** (glint fragments, `Debris.twinkle`): a sliver at a random angle that tumbles and
+  flashes when it turns edge-on; motion takes over when it is fast. **Hot sparks** (non-glint
+  debris) cool over their life: white-hot, orange, dull red, dark.
+- **Flares** (`Decoy`): a sputtering spark, no motion stretch (it has its own trail and a streak
+  spread its light too thin), with a rare bright flash showing a **cross glint**, and small sparks
+  shed into the shared `Battle.spark_pool` (`Fx.SparkPool`, 512, cools orange to dull red). **Flashier**
+  (same day, user): sputters 2x brighter with flashes 2.8x (cross glint on 15% of frames, was 6%,
+  lines brighter), larger spark, 16 shed sparks/s (was 6) at 9x energy, lens flare 0.42 (was
+  0.28); the distance fade still calms them far away.
+- Batched particles (Debris, SparkPool) pass velocity + seed in MultiMesh custom data and colour in
+  instance colours; single ones (round heads, motors, flares) use instance uniforms.
+**Missile shoot-downs** (same day, user: more intense, like the ship explosion;
+`Battle.spawn_missile_kill`, from `Projectile.destroy_by_pd`): a small version of the ship
+explosion: white-hot core and orange fireball flashes, a strong lens flare, a fast shell of hot
+sparks that cool (white, orange, dull red) and a slower cloud of tumbling glint shards that
+flicker as they spin; scaled 0.5-1 by warhead (swarm missiles and interceptors pop smaller). Was a
+small flash, a weak flare and 14 glints.
+Flashes (`spawn_flash` spheres) are unchanged. Cost: ~117-200 fps at the busiest moment of the
+seed-3 duel (`--perf`).
+
 ## Rules for new effects
 - **Rounds are dots, not lines** (user feedback 2026-12-06, twice). Each gun round is a soft
   glowing dot (`WeaponDef.tracer_dot_px`: autocannon 3.5, flak 4.5, railgun 6 px at 1080p) with

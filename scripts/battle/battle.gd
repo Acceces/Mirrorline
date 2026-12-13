@@ -49,6 +49,8 @@ var audio: BattleAudio
 var world_env: Environment
 ## The starfield material: gets the camera's pixel size every frame (stars never sub-pixel).
 var _sky_mat: ShaderMaterial
+## Shared short-lived sparks (flares shed into it; Fx.SparkPool).
+var spark_pool: Fx.SparkPool
 var _sky_px := 0.0
 ## Shows the post-processing preset name on F2 (world_env carries the PostFx grade).
 var grade: CameraGrade
@@ -150,8 +152,10 @@ func _ready() -> void:
 	Fx.vrng.seed = seed_value ^ 0x5bd1e995
 	_build_environment()
 	_fx_root = Node3D.new()
+	spark_pool = Fx.SparkPool.new()
 	_fx_root.name = "Effects"
 	add_child(_fx_root)
+	_fx_root.add_child(spark_pool)
 	_proj_root = Node3D.new()
 	_proj_root.name = "Projectiles"
 	add_child(_proj_root)
@@ -195,6 +199,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Projectile.clear_shared()
+	Fx.clear_shared()
 
 
 func _process(delta: float) -> void:
@@ -220,7 +225,11 @@ func _process(delta: float) -> void:
 			_sky_px = pxa
 			_sky_mat.set_shader_parameter("px_angle", pxa)
 	dust.follow = view()
-	dust.update_dust()
+	# Hidden in the replay free camera (2026-12-13, user): seen from outside, the dust box showed
+	# as a cube. Its job is the sense of speed from the ship's own camera.
+	dust.visible = not (replay != null and camera.freecam)
+	if dust.visible:
+		dust.update_dust()
 
 
 ## The ship whose point of view is shown (see view_ship).
@@ -252,7 +261,10 @@ func _replay_process(delta: float) -> void:
 		if _catchup_t >= 0.0:
 			_catch_up()
 			return
-	if replay_paused or _replay_done:
+	# Fast-forward works while paused too (2026-12-13, user): holding → steps the paused replay
+	# forward at the fast-forward speed; on release it stays paused where it got to.
+	var ff_held := not replay_check and Input.is_action_pressed("replay_faster")
+	if (replay_paused and not ff_held) or _replay_done:
 		return
 	_replay_acc += delta * (1.0e6 if replay_check else replay_speed)
 	var steps := 0
@@ -1153,10 +1165,21 @@ func add_flare(pos: Vector3, color: Color, strength: float, life: float, vel := 
 		flares.add_transient(pos, color, strength, life, vel)
 
 
-## Lens flare where a round or missile is shot down (PD fire, interceptors). Bright enough to
-## read as a kill at any range (the earlier 0.2-0.3 flares went unnoticed; 2026-12-06).
-func add_kill_flare(pos: Vector3, vel: Vector3, missile: bool, color := Color(1.0, 0.9, 0.75)) -> void:
-	add_flare(pos, color, 1.0 if missile else 0.65, 0.4 if missile else 0.3, vel)
+
+
+## A missile shot down (Projectile.destroy_by_pd; 2026-12-13, user: more intense, like the ship
+## explosion): a small version of spawn_explosion. White-hot core and orange fireball, a strong
+## lens flare, a fast shell of hot sparks that cool (white, orange, dull red), and a slower cloud of
+## tumbling glint shards that flicker as they spin. `k` 0.5-1 by warhead (swarm missiles and
+## interceptors pop smaller than guided missiles). Visual only.
+func spawn_missile_kill(pos: Vector3, vel: Vector3, k: float) -> void:
+	var px := Fx.pixel_world(pos)
+	add_flare(pos, Color(1.0, 0.85, 0.6), 1.5 * k, 0.55, vel)
+	spawn_flash(pos, Color(1.0, 0.97, 0.9), maxf(0.6, px * 3.0) * (0.6 + 0.4 * k), 0.08, 12.0, vel)
+	spawn_flash(pos, Color(1.0, 0.55, 0.2), maxf(1.2, px * 5.5) * (0.6 + 0.4 * k), 0.35, 4.0, vel)
+	# Fast hot sparks (cool as they fly), then the slow glinting cloud.
+	spawn_debris(pos, vel, Vector3.ZERO, int(36 * k), Vector2(80, 260), 180.0, Vector2(0.35, 0.9), Color(1.0, 0.85, 0.6), 6.0, 0.3, false)
+	spawn_debris(pos, vel, Vector3.ZERO, int(48 * k), Vector2(8, 70), 180.0, Vector2(1.6, 3.5), Color(1, 1, 1), 3.0, 0.28, true)
 
 
 ## Adds a tumbling chunk of a destroyed ship (Ship._break_apart).

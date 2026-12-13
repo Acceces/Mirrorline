@@ -80,8 +80,10 @@ var _hunts_missiles := false
 const INTERCEPT_FUSE_RADIUS := 60.0
 var _thrust_dir := Vector3.FORWARD
 var _plume: MeshInstance3D
-var _tracer: MeshInstance3D
 var _head: MeshInstance3D
+## Tracer colour at full brightness, and how long it fades before the round expires.
+var _tint := Color.WHITE
+const TRACER_FADE := 0.4
 
 
 func setup(p_battle: Battle, p_def: WeaponDef, p_source: Ship, vel: Vector3, p_target: Object) -> void:
@@ -115,27 +117,30 @@ func _build_visual() -> void:
 		_body.mesh = _shared_box(Vector3(0.6, 0.6, 3.0) * (1.0 if def.damage > 20.0 else 0.6))
 		_body.material_override = Fx.hull_material(Color(0.75, 0.75, 0.74))
 		add_child(_body)
+		# Motor: a spark (shaders/spark.gdshader), stretched along its motion on screen.
 		_plume = MeshInstance3D.new()
-		_plume.mesh = Fx.make_sphere_mesh()
+		_plume.mesh = Fx.spark_quad()
 		_plume.position = Vector3(0, 0, 1.6)
-		_plume.material_override = Fx.glow_material(def.tracer_color, 3.0)
+		_plume.material_override = Fx.spark_material(false)
+		_plume.set_instance_shader_parameter("tint", Color(def.tracer_color.r * 3.0, def.tracer_color.g * 3.0, def.tracer_color.b * 3.0))
+		_plume.scale = Vector3.ONE * 1.4
 		_plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_plume)
 	else:
-		_tracer = MeshInstance3D.new()
-		_tracer.mesh = _shared_box(Vector3(1, 1, def.tracer_length))
-		_tracer.position = Vector3(0, 0, def.tracer_length * 0.5)  # trail behind the round
-		# A faint short tail; the round itself is the bright dot (_head) below.
-		_tracer.material_override = Fx.glow_material(def.tracer_color, maxf(0.9, def.tracer_glow / 3.0))
-		_tracer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if source and source.is_player:
-			_tracer.layers = Fx.LAYER_NO_TELESCOPE
-		add_child(_tracer)
+		# The round and its tracer are one spark (shaders/spark.gdshader, 2026-12-13): a thin dash in
+		# the round's colour, stretched along its motion on screen. (Until the same day a bright
+		# head spark sat on a separate faint tail; the head clipped to white, user: "each tracer has
+		# a small white dot in them".) Moderate brightness so it keeps its colour.
 		_head = MeshInstance3D.new()
-		if _quad == null:
-			_quad = QuadMesh.new()
-		_head.mesh = _quad
-		_head.material_override = Fx.dot_material(def.tracer_color, def.tracer_glow)
+		_head.mesh = Fx.spark_quad()
+		_head.material_override = Fx.spark_material(false, false, 1.0, true)
+		var e := clampf(def.tracer_glow * 0.5, 1.3, 3.0)
+		_tint = Color(def.tracer_color.r * e, def.tracer_color.g * e, def.tracer_color.b * e)
+		_head.set_instance_shader_parameter("tint", _tint)
+		# The dash is drawn up to ~70 px behind its centre: keep it from being culled while any of it
+		# is on screen (it blinked out at the screen edge, user 2026-12-13).
+		_head.extra_cull_margin = 60.0
+		_head.scale = Vector3.ONE * clampf(def.tracer_dot_px / 3.5, 0.8, 1.6) * 0.9
 		_head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if source and source.is_player:
 			_head.layers = Fx.LAYER_NO_TELESCOPE
@@ -144,7 +149,6 @@ func _build_visual() -> void:
 
 ## Meshes shared by every projectile (performance, 2026-12-09: each round built its own).
 static var _boxes := {}
-static var _quad: QuadMesh
 
 
 static func _shared_box(size: Vector3) -> BoxMesh:
@@ -158,7 +162,6 @@ static func _shared_box(size: Vector3) -> BoxMesh:
 ## Battle._exit_tree: drop the shared meshes (static references would leak at exit).
 static func clear_shared() -> void:
 	_boxes.clear()
-	_quad = null
 
 
 func orient_now() -> void:
@@ -168,22 +171,16 @@ func orient_now() -> void:
 		d = velocity
 	if d.length_squared() > 0.0001:
 		global_basis = FireControl.look_basis(d, Vector3.UP)
-	if _tracer:
-		var w := Fx.screen_width(def.tracer_width, global_position)
-		# Length capped in screen pixels (fast rounds near the camera stay short dashes).
-		var px := Fx.pixel_world(global_position)
-		var length := def.tracer_length
-		if px > 0.0:
-			length = minf(length, px * def.tracer_max_px)
-		_tracer.scale = Vector3(w, w, length / def.tracer_length)
-		_tracer.position = Vector3(0, 0, length * 0.5)
-		# The round: a soft dot ~4 px across at any range (heavier rounds a little bigger).
-		var dot := maxf(def.tracer_width * 3.0, px * def.tracer_dot_px) if px > 0.0 else def.tracer_width * 3.0
-		_head.scale = Vector3.ONE * dot
+	if _head:
+		# The tracer streaks along its motion relative to the observer (size is in the shader).
+		_head.set_instance_shader_parameter("vel", velocity - Fx.observer_velocity)
+		# Fade out over the last TRACER_FADE s of its life instead of vanishing at full brightness
+		# (user, 2026-12-13).
+		var f := clampf((life - age) / TRACER_FADE, 0.0, 1.0)
+		_head.set_instance_shader_parameter("tint", _tint * f)
 	elif _plume:
-		var r := maxf(def.tracer_width * 0.6, Fx.pixel_world(global_position) * 1.5)
 		_plume.visible = thrusting
-		_plume.scale = Vector3.ONE * r
+		_plume.set_instance_shader_parameter("vel", velocity - Fx.observer_velocity)
 
 
 ## Phase 1 (Battle runs it for every projectile first): guidance and movement.
@@ -407,9 +404,7 @@ func destroy_by_pd(by_team := -1, by := "") -> void:
 		battle.record_pd_kill(by_team, global_position, by)
 	if battle.audio:
 		battle.audio.pd_kill(global_position)
-	battle.add_kill_flare(global_position, velocity, true, Color(1.0, 0.85, 0.6))
-	battle.spawn_flash(global_position, Color(1.0, 0.8, 0.55), maxf(0.5, Fx.pixel_world(global_position) * 1.5), 0.06, 5.0, velocity)
-	battle.spawn_debris(global_position, velocity, velocity, 14, Vector2(10, 40), 30.0, Vector2(1.0, 2.2), Color(1, 1, 1), 2.5, 0.1, true)
+	battle.spawn_missile_kill(global_position, velocity, clampf(def.damage / 40.0, 0.5, 1.0))
 	_remove()
 
 

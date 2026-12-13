@@ -37,7 +37,7 @@ plays back exactly as it happened, from any camera, at any speed.
 | Key | Action |
 |---|---|
 | Space | Pause / resume |
-| ← / → (hold) | **Rewind / fast-forward** (2026-12-08, user), each ramping 2x -> 8x over ~1 s; release returns to 1x. The bar shows `<< 8x` / `>> 8x`. (Earlier the same day they skipped 10 s, which froze while simulating; before that they changed the playback speed.) See "Rewind" below |
+| ← / → (hold) | **Rewind / fast-forward** (2026-12-08, user), each ramping 2x -> 8x over ~1 s; release returns to 1x. Both work while paused too (fast-forward since 2026-12-13, user): the replay steps while the key is held and stays paused where it stopped. The bar shows `<< 8x` / `>> 8x`. (Earlier the same day they skipped 10 s, which froze while simulating; before that they changed the playback speed.) See "Rewind" below |
 | Tab | Switch the point of view to the next ship: camera and HUD |
 | F | Free camera on / off |
 | V | Technical mode on / off (below) |

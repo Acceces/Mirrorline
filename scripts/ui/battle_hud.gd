@@ -625,7 +625,7 @@ func _draw_replay_bar(c: Control) -> void:
 	var tag: String = "PAUSED" if battle.replay_paused else (TechView.MODE_NAMES[battle.tech.mode] if battle.tech != null else "")
 	if battle.rewind_speed > 0.0:
 		tag = "<< %.0fx" % battle.rewind_speed
-	elif battle.replay_speed > 1.01 and not battle.replay_paused:
+	elif battle.replay_speed > 1.01 and (not battle.replay_paused or Input.is_action_pressed("replay_faster")):
 		tag = ">> %.0fx" % battle.replay_speed
 	if tag != "":
 		UiStyle.draw_label(c, r.position + Vector2(12, 20), tag, UiStyle.ACCENT_TEXT, HORIZONTAL_ALIGNMENT_RIGHT, w - 24)

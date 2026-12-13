@@ -68,20 +68,43 @@ static func dot_texture() -> Texture2D:
 	return _dot
 
 
-## Additive billboarded soft dot (projectile heads). Cached per colour/energy.
-static func dot_material(color: Color, energy := 3.0) -> StandardMaterial3D:
-	var key := "dot|%s|%.2f" % [color.to_html(), energy]
+## Spark material (shaders/spark.gdshader, the shared look for small bright particles). Cached per
+## colour / mode. `batched`: a MultiMesh (velocity and seed in custom data, colour in instance
+## colours); otherwise one MeshInstance per spark, with the instance uniforms `vel`, `tint`, `seed`,
+## `cross`. Size factor = the instance basis scale, in units of the shader's core width.
+## `tracer`: a gun round's look (2026-12-13, user: each tracer had a small white dot in it): a longer
+## dash (0.03 s of motion, up to 70 px) that keeps at least 35% brightness however long it is.
+static func spark_material(batched: bool, shard := false, energy := 1.0, tracer := false) -> ShaderMaterial:
+	var key := "spark|%s|%s|%.2f|%s" % [batched, shard, energy, tracer]
 	if _mat_cache.has(key):
 		return _mat_cache[key]
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.albedo_texture = dot_texture()
-	m.albedo_color = Color(color.r * energy, color.g * energy, color.b * energy, 1.0)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/spark.gdshader")
+	m.set_shader_parameter("use_instance_data", batched)
+	m.set_shader_parameter("shard", 1.0 if shard else 0.0)
+	m.set_shader_parameter("energy", energy)
+	if tracer:
+		m.set_shader_parameter("shutter", 0.03)
+		m.set_shader_parameter("max_len_px", 70.0)
+		m.set_shader_parameter("gain_floor", 0.35)
 	_mat_cache[key] = m
 	return m
+
+
+static var _spark_quad: QuadMesh
+
+
+## Battle._exit_tree: drop the cached spark quad (a static reference would show as a leak at exit).
+static func clear_shared() -> void:
+	_spark_quad = null
+
+
+## The unit quad every spark is drawn on (its material set per instance).
+static func spark_quad() -> QuadMesh:
+	if _spark_quad == null:
+		_spark_quad = QuadMesh.new()
+		_spark_quad.size = Vector2.ONE
+	return _spark_quad
 
 
 ## World size of one screen pixel at `pos` for the main camera (1080-line reference).
@@ -209,40 +232,37 @@ class FxFade extends MeshInstance3D:
 
 
 ## A cloud of tiny glints or sparks (one MultiMesh). Particles stream from `center` along
-## `dir` inside a cone (dir = ZERO: all directions), inherit `base_vel`, twinkle (glints) and
-## fade out. Used for impact fragments, intercepts, muzzle sparks and wrecks.
+## `dir` inside a cone (dir = ZERO: all directions), inherit `base_vel`, and fade out. Used for
+## impact fragments, intercepts, muzzle sparks and wrecks. Drawn with the spark shader
+## (2026-12-13): glints (`twinkle`) are tumbling shards that flash as they turn; hot sparks are
+## motion-stretched points that cool over their life (white, orange, dull red, dark).
 class Debris extends MultiMeshInstance3D:
 	var twinkle := true
 	var _pos := PackedVector3Array()
 	var _vel := PackedVector3Array()
 	var _life := PackedFloat32Array()
-	var _phase := PackedFloat32Array()
+	var _seed := PackedFloat32Array()
 	var _age := 0.0
 	var _max_life := 0.0
 	var _color := Color.WHITE
-	var _size := 0.2
+	var _size := 1.0
 
 	func setup(center: Vector3, base_vel: Vector3, dir: Vector3, n: int, speed: Vector2, cone_deg: float,
 			life: Vector2, color: Color, energy: float, size: float) -> void:
 		_color = Color(color.r * energy, color.g * energy, color.b * energy)
-		_size = size
+		# Size factor in spark core widths (was a world size in metres: 0.2-0.35).
+		_size = clampf(size / 0.25, 0.8, 1.4)
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var quad := QuadMesh.new()
-		quad.size = Vector2.ONE
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		mat.vertex_color_use_as_albedo = true
-		mat.albedo_texture = Fx.dot_texture()
-		quad.material = mat
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = quad
+		mm.use_custom_data = true
+		mm.mesh = Fx.spark_quad()
 		mm.instance_count = n
 		multimesh = mm
+		material_override = Fx.spark_material(true, twinkle)
+		# Sparks are placed in the shader (screen space): don't let culling drop the batch.
+		custom_aabb = AABB(Vector3(-1e7, -1e7, -1e7), Vector3(2e7, 2e7, 2e7))
 		var d := dir.normalized() if dir.length_squared() > 0.0001 else Vector3.ZERO
 		for i in n:
 			var v: Vector3
@@ -255,7 +275,31 @@ class Debris extends MultiMeshInstance3D:
 			var l := Fx.vrand_range(life.x, life.y)
 			_life.append(l)
 			_max_life = maxf(_max_life, l)
-			_phase.append(Fx.vrandf() * TAU)
+			_seed.append(Fx.vrandf())
+		# Fill every instance now: the batch can be drawn before its first _process, and the
+		# GPU buffer's unset instances held garbage (random positions, velocities and colours:
+		# bright "tracer ghosts" in random colours, 2026-12-13).
+		var obs := Fx.observer_velocity
+		for i in n:
+			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * _size), _pos[i]))
+			var rv := _vel[i] - obs
+			mm.set_instance_custom_data(i, Color(rv.x, rv.y, rv.z, _seed[i]))
+			mm.set_instance_color(i, _color if twinkle else _cool(1.0))
+
+	## Hot spark colour over its life (k = 1 new, 0 gone): white-hot, orange, dull red, dark.
+	func _cool(k: float) -> Color:
+		var hot := Color(1.0, 0.95, 0.85)
+		var orange := Color(1.0, 0.55, 0.2)
+		var red := Color(0.6, 0.12, 0.05)
+		var c: Color
+		if k > 0.75:
+			c = hot.lerp(orange, (1.0 - k) / 0.25)
+		elif k > 0.35:
+			c = orange.lerp(red, (0.75 - k) / 0.4)
+		else:
+			c = red * (k / 0.35)
+		var e := maxf(maxf(_color.r, _color.g), _color.b)
+		return Color(c.r * e, c.g * e, c.b * e)
 
 	func _process(_delta: float) -> void:
 		var delta := Fx.frame_dt
@@ -264,18 +308,91 @@ class Debris extends MultiMeshInstance3D:
 			queue_free()
 			return
 		var mm := multimesh
+		var obs := Fx.observer_velocity
 		for i in _pos.size():
 			_pos[i] += _vel[i] * delta
 			var k := 1.0 - _age / _life[i]
 			if k <= 0.0:
 				mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), _pos[i]))
 				continue
-			var tw := 1.0
+			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * _size), _pos[i]))
+			var rv := _vel[i] - obs
+			mm.set_instance_custom_data(i, Color(rv.x, rv.y, rv.z, _seed[i]))
 			if twinkle:
-				# Tumbling fragments catch the sun: sharp, irregular sparkle.
-				tw = 0.25 + 0.75 * pow(absf(sin(_age * 11.0 + _phase[i])), 6.0)
-			# Each glint ~2 px on screen whatever its depth (never bigger than 3 px up close).
-			var px := Fx.pixel_world(_pos[i])
-			var s := minf(maxf(_size, px * 2.2), px * 3.0) if px > 0.0 else _size
-			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * s), _pos[i]))
-			mm.set_instance_color(i, Color(_color.r * k * tw, _color.g * k * tw, _color.b * k * tw, 1.0))
+				mm.set_instance_color(i, Color(_color.r * k, _color.g * k, _color.b * k, 1.0))
+			else:
+				mm.set_instance_color(i, _cool(k))
+
+
+## A shared pool of short-lived sparks (one MultiMesh, ring buffer): flares shed into it
+## (Decoy, 2026-12-13). Drawn with the spark shader as hot sparks that cool and fade. Lives under
+## Battle._fx_root, so the floating origin moves it like other effects.
+class SparkPool extends MultiMeshInstance3D:
+	const CAPACITY := 512
+	var _pos := PackedVector3Array()
+	var _vel := PackedVector3Array()
+	var _age := PackedFloat32Array()
+	var _life := PackedFloat32Array()
+	var _col := PackedColorArray()
+	var _next := 0
+
+	func _ready() -> void:
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = Fx.spark_quad()
+		mm.instance_count = CAPACITY
+		multimesh = mm
+		material_override = Fx.spark_material(true)
+		custom_aabb = AABB(Vector3(-1e7, -1e7, -1e7), Vector3(2e7, 2e7, 2e7))
+		_pos.resize(CAPACITY)
+		_vel.resize(CAPACITY)
+		_age.resize(CAPACITY)
+		_life.resize(CAPACITY)
+		_col.resize(CAPACITY)
+		clear()
+
+	## Drop every spark (rewind: they belong to the moment just left).
+	func clear() -> void:
+		for i in CAPACITY:
+			_life[i] = 0.0
+			if multimesh:
+				# Every field, not just the transform (unset data was garbage on the GPU).
+				multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+				multimesh.set_instance_color(i, Color(0, 0, 0, 0))
+				multimesh.set_instance_custom_data(i, Color(0, 0, 0, 0))
+
+	func emit(pos: Vector3, vel: Vector3, color: Color, life: float) -> void:
+		var i := _next
+		_next = (_next + 1) % CAPACITY
+		# Stored in this node's space (it is moved by the floating origin).
+		_pos[i] = to_local(pos)
+		_vel[i] = vel
+		_age[i] = 0.0
+		_life[i] = life
+		_col[i] = color
+
+	func _process(_delta: float) -> void:
+		var dt := Fx.frame_dt
+		var mm := multimesh
+		var obs := Fx.observer_velocity
+		for i in CAPACITY:
+			if _life[i] <= 0.0:
+				continue
+			_age[i] += dt
+			var k := 1.0 - _age[i] / _life[i]
+			if k <= 0.0:
+				_life[i] = 0.0
+				mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), _pos[i]))
+				continue
+			_pos[i] += _vel[i] * dt
+			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.8), _pos[i]))
+			var rv := _vel[i] - obs
+			mm.set_instance_custom_data(i, Color(rv.x, rv.y, rv.z, float(i) * 0.137))
+			var c := _col[i]
+			# Cools: orange to dull red as it fades.
+			var cool := Color(c.r * k, c.g * k * k, c.b * k * k * k)
+			mm.set_instance_color(i, cool)
+

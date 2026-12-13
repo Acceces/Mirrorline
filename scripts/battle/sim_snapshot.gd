@@ -208,6 +208,8 @@ static func restore(b: Battle, snap: Dictionary) -> void:
 			c.queue_free()
 	if b.flares:
 		b.flares._transients.clear()
+	if b.spark_pool:
+		b.spark_pool.clear()
 	# The battle's clock, stats and random generator.
 	b.elapsed = snap["t"]
 	b._replay_i = snap["replay_i"]

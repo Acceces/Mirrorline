@@ -18,7 +18,7 @@ const DRAG := 0.45
 ## flares). Energy high enough for the environment glow to bloom around the point.
 const COLOR := Color(1.0, 0.5, 0.12)
 const GLOW_ENERGY := 7.0
-const FLARE_STRENGTH := 0.28
+const FLARE_STRENGTH := 0.42  # was 0.28
 ## Distance fade (2026-12-08, user: "very distracting when viewed from longer distances"): at
 ## long range ~44 blooming pellets crowd into a small patch and merge into one glowing cloud. By
 ## metres per pixel at the pellet (Fx.pixel_world): full look closer than NEAR_PX, and towards
@@ -31,7 +31,13 @@ const FAR_ENERGY := 3.5
 const FAR_FLARE := 0.3
 ## 1 up close, 0 far away (updated every frame; LensFlares uses flare_k()).
 var near_k := 1.0
-var _mat: StandardMaterial3D
+## Flare look (2026-12-13, user: "flares that look like flares"): a spark (shaders/spark.gdshader)
+## that sputters irregularly, flashes a cross-shaped glint on its brightest moments, and sheds
+## small sparks into Battle.spark_pool. All visual RNG (Fx.vrng).
+## Flashier (2026-12-13, user: "make flares more flashy"): more frequent, brighter sputters and
+## glints, more shed sparks, a stronger lens flare. Far away the distance fade still applies.
+const GLINT_CHANCE := 0.15      # per frame, chance of a bright sputter with a cross glint (was 0.06)
+const SHED_PER_S := 16.0        # small sparks shed per second up close (was 6)
 
 
 ## Lens flare strength share: 1 up close, FAR_FLARE far away.
@@ -61,9 +67,9 @@ func setup(p_battle: Battle, pos: Vector3, vel: Vector3, p_base: Vector3, p_curl
 	curl = p_curl
 	position = pos
 	_glow = MeshInstance3D.new()
-	_glow.mesh = Fx.make_sphere_mesh()
-	_mat = Fx.new_glow_material(COLOR, GLOW_ENERGY)  # own material: brightness fades with range
-	_glow.material_override = _mat
+	_glow.mesh = Fx.spark_quad()
+	_glow.material_override = Fx.spark_material(false)
+	_glow.set_instance_shader_parameter("seed", Fx.vrandf())
 	_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_glow)
 	_trail_mesh = ImmediateMesh.new()
@@ -106,9 +112,21 @@ func _process(_delta: float) -> void:
 	var fade := clampf(LIFE - age, 0.0, 1.0)
 	near_k = clampf((FAR_PX - px) / (FAR_PX - NEAR_PX), 0.0, 1.0) if px > 0.0 else 1.0
 	var e := lerpf(FAR_ENERGY, GLOW_ENERGY, near_k) * fade
-	_mat.albedo_color = Color(COLOR.r * e, COLOR.g * e, COLOR.b * e, 1.0)
-	# A hot orange point ~3 px across up close (the bloom does the rest), ~2 px far away.
-	_glow.scale = Vector3.ONE * maxf(px * lerpf(1.2, 1.6, near_k) * Fx.vrand_range(0.75, 1.15) * fade, 0.2)
+	# Sputter: irregular flicker, with a rare bright flash that shows a cross glint (up close).
+	var flash := Fx.vrandf() < GLINT_CHANCE
+	# x1.6: the spark's core is smaller than the old sphere, so it needs more energy to bloom.
+	var sp := Fx.vrand_range(0.6, 1.2) * (2.8 if flash else 1.0) * 2.0
+	_glow.set_instance_shader_parameter("tint", Color(COLOR.r * e * sp, COLOR.g * e * sp, COLOR.b * e * sp))
+	_glow.set_instance_shader_parameter("cross", near_k if flash else 0.0)
+	# No motion stretch: the pellet has its own trail, and a stretched streak spread its light
+	# too thin (it read much dimmer than the old dot).
+	# ~3 px across up close, ~2 px far away (pixels: the shader sizes it).
+	_glow.scale = Vector3.ONE * lerpf(1.3, 2.2, near_k)
+	# Shed small sparks that drift off and cool (only up close, where they read).
+	var dt := Fx.frame_dt
+	if near_k > 0.2 and dt > 0.0 and battle.spark_pool and Fx.vrandf() < SHED_PER_S * dt * near_k:
+		battle.spark_pool.emit(global_position, velocity + Fx.vrand_unit() * Fx.vrand_range(8.0, 30.0),
+			Color(COLOR.r * 9.0, COLOR.g * 9.0, COLOR.b * 9.0), Fx.vrand_range(0.3, 0.9))
 	_draw_trail(fade * lerpf(0.5, 1.0, near_k))
 
 

@@ -37,8 +37,21 @@ background stars sweep quickly when the camera pans.
   each star is drawn at least ~1 pixel across and dimmed by the same factor so its total light
   stays the same, and a layer whose cells are only a few pixels across fades out (wide cameras). Three density layers, colour temperature
   variation, faint galactic band for large-scale orientation.
-- **Dust** (`scripts/battle/dust_field.gd`): 700 world-fixed billboard motes in a 320 m box
-  that wraps around the player. They don't move, so your own motion streams them past.
+- **Dust** (`scripts/battle/dust_field.gd`): world-fixed motes in a 320 m box that wraps around
+  the followed ship. They don't move, so your own motion streams them past. **Speed-scaled**
+  (2026-12-13, user: more particles when moving fast): each mote is drawn as a hair-thin streak
+  along the ship's motion, as long as the distance it covers in 1/70 s (capped at 140 m), so they
+  are dots when slow and streaks when fast (at km/s a dot crossed the box in a frame and read as
+  flicker); the number shown rises from 700 to 1,500 between 300 m/s and 3 km/s, and they get
+  very slightly brighter (made lighter the same day, user: was 1/45 s, 220 m, 2,500 motes and a
+  stronger brightening). Fleeing at speed, all 2,500 shown: ~320-345 fps (`--perf`), negligible cost.
+  **Relative to the enemy** (same day, user: the world-frame version was way too distracting when
+  both ships flew fast together): the dust drifts with the followed ship's target (its velocity
+  smoothed over 1 s; with no target, the ship itself), so streaks and extra motes show your speed
+  relative to the enemy.
+  **Hidden in the replay free camera** (same day, user): seen from outside, the dust box showed as
+  a cube; the dust's job is the sense of speed from the ship's own camera. (A soft spherical fade
+  was tried first and replaced at the user's request.)
 
 ## Camera modes: LOCK and FREE (C toggles, 2026-12-06)
 Replaced the earlier hold-C free look. `BattleCamera.free_mode`, switched by `PlayerController`.

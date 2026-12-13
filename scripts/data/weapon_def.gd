@@ -41,14 +41,10 @@ const MOUNT_NAMES := {"spinal": "Spinal", "turret": "Turret", "launcher": "Cells
 @export var muzzle_speed := 1500.0
 @export var lifetime := 6.0
 @export var tracer_color := Color(1.0, 0.8, 0.4)
-@export var tracer_length := 20.0
-@export var tracer_width := 0.6
-## Longest a tracer may look on screen (pixels at 1080p): keeps fast rounds as short dashes
-## instead of screen-wide lines when they pass near the camera.
-@export var tracer_max_px := 40.0
-## Size of the round's glowing dot on screen (pixels at 1080p).
+## Width of the round's tracer on screen (pixels; the spark's size factor is this / 3.5 x 0.9).
 @export var tracer_dot_px := 4.0
-## Brightness of the round's dot (above ~1 it blooms). The tail uses a third of it.
+## Tracer brightness: the spark uses half of it, kept between 1.3 and 3.0 so it holds its colour.
+## (2026-12-13: round and tail became one spark; tracer_length / tracer_width / tracer_max_px went.)
 @export var tracer_glow := 2.5
 ## Lens flare strength for each round in flight (0 = none). Railgun slugs use it.
 @export var tracer_flare := 0.0
