@@ -131,6 +131,11 @@ small flash, a weak flare and 14 glints.
 Flashes (`spawn_flash` spheres) are unchanged. Cost: ~117-200 fps at the busiest moment of the
 seed-3 duel (`--perf`).
 
+## Outline / rim light experiments (2026-12-13, user): ended
+A screen-space black outline around models, then a faint fresnel rim light on the hull, were tried
+and both removed at the user's call. (The outline read as illustrated rather than photographic and
+did nothing against black space; the rim light traced backlit ships' silhouettes.)
+
 ## Rules for new effects
 - **Rounds are dots, not lines** (user feedback 2026-12-06, twice). Each gun round is a soft
   glowing dot (`WeaponDef.tracer_dot_px`: autocannon 3.5, flak 4.5, railgun 6 px at 1080p) with
