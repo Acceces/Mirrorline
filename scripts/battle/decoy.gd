@@ -31,6 +31,9 @@ const FAR_ENERGY := 3.5
 const FAR_FLARE := 0.3
 ## 1 up close, 0 far away (updated every frame; LensFlares uses flare_k()).
 var near_k := 1.0
+## Current sputter brightness and glint (visual only; -1 = not drawn yet).
+var _sputter := -1.0
+var _flash := false
 ## Flare look (2026-12-13, user: "flares that look like flares"): a spark (shaders/spark.gdshader)
 ## that sputters irregularly, flashes a cross-shaped glint on its brightest moments, and sheds
 ## small sparks into Battle.spark_pool. All visual RNG (Fx.vrng).
@@ -49,6 +52,8 @@ var velocity := Vector3.ZERO
 ## The launching ship's velocity at ejection: the frame the arc and trail are drawn in.
 var base_velocity := Vector3.ZERO
 var alive := true
+## Serial number (Battle._next_decoy_uid): matches a flare across rewind snapshots.
+var uid := -1
 var age := 0.0
 ## Slow sideways drift that bends each trail (set at launch from the gameplay RNG).
 var curl := Vector3.ZERO
@@ -113,9 +118,14 @@ func _process(_delta: float) -> void:
 	near_k = clampf((FAR_PX - px) / (FAR_PX - NEAR_PX), 0.0, 1.0) if px > 0.0 else 1.0
 	var e := lerpf(FAR_ENERGY, GLOW_ENERGY, near_k) * fade
 	# Sputter: irregular flicker, with a rare bright flash that shows a cross glint (up close).
-	var flash := Fx.vrandf() < GLINT_CHANCE
-	# x1.6: the spark's core is smaller than the old sphere, so it needs more energy to bloom.
-	var sp := Fx.vrand_range(0.6, 1.2) * (2.8 if flash else 1.0) * 2.0
+	# Rerolled only while time moves (played or rewound): a paused replay froze the flare but kept
+	# it flickering (2026-12-13, user).
+	if Fx.frame_dt > 0.0 or battle.seeking or _sputter < 0.0:
+		_flash = Fx.vrandf() < GLINT_CHANCE
+		# x2: the spark's core is smaller than the old sphere, so it needs more energy to bloom.
+		_sputter = Fx.vrand_range(0.6, 1.2) * (2.8 if _flash else 1.0) * 2.0
+	var flash := _flash
+	var sp := _sputter
 	_glow.set_instance_shader_parameter("tint", Color(COLOR.r * e * sp, COLOR.g * e * sp, COLOR.b * e * sp))
 	_glow.set_instance_shader_parameter("cross", near_k if flash else 0.0)
 	# No motion stretch: the pellet has its own trail, and a stretched streak spread its light

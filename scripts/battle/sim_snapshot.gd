@@ -69,6 +69,7 @@ static func capture(b: Battle) -> Dictionary:
 	return {
 		"t": b.elapsed, "replay_i": b._replay_i, "result": b.result, "end_time": b._end_time,
 		"stats": b.stats.duplicate(true), "rng": Battle.rng.state, "next_uid": b._next_uid,
+		"next_decoy_uid": b._next_decoy_uid, "origin": b.origin_shift,
 		"vars": vars, "xf": xf, "proj": proj_keys, "decoys": decoy_keys, "ships": ship_extra,
 	}
 
@@ -127,6 +128,28 @@ static func _script_vars(o: Object) -> Array:
 			names.append(p["name"])
 	_var_cache[script] = names
 	return names
+
+
+## Every ship's, projectile's and flare's pose in a snapshot, without restoring it (smooth rewind):
+## id ("s<index>", "u<projectile uid>", "d<flare uid>") -> [position, velocity, basis], in the
+## snapshot's floating-origin frame. Cached in the snapshot.
+static func poses(snap: Dictionary) -> Dictionary:
+	if snap.has("poses"):
+		return snap["poses"]
+	var out := {}
+	var vars: Dictionary = snap["vars"]
+	var xf: Dictionary = snap["xf"]
+	for k: String in xf:
+		var v: Dictionary = vars[k]
+		var id := k
+		if k.begins_with("p"):
+			id = "u%d" % int(v["uid"])
+		elif k.begins_with("d"):
+			id = "d%d" % int(v.get("uid", -1))
+		var t: Transform3D = xf[k]
+		out[id] = [t.origin, v.get("velocity", Vector3.ZERO), t.basis]
+	snap["poses"] = out
+	return out
 
 
 # ------------------------------------------------------------------ restore
@@ -220,6 +243,12 @@ static func restore(b: Battle, snap: Dictionary) -> void:
 	b.stats = (snap["stats"] as Dictionary).duplicate(true)
 	Battle.rng.state = snap["rng"]
 	b._next_uid = snap["next_uid"]
+	b._next_decoy_uid = snap["next_decoy_uid"]
+	# A snapshot from another floating-origin frame: bring the camera and other visuals along.
+	var origin: Vector3 = snap["origin"]
+	if origin != b.origin_shift:
+		b.shift_visuals(origin - b.origin_shift)
+		b.origin_shift = origin
 	# Presentation that remembers the moment just left.
 	if b.tech:
 		b.tech.reset_trails()

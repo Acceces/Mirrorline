@@ -78,18 +78,29 @@ restore costs too much to do every frame (measured at ~510 projectiles: capture 
 ~32 ms), so now (`Battle._rewind`):
 - The shown state is the nearest snapshot **at or after** the shown time (the *base*; at the
   start, the live state), restored only when a closer one comes up (every 0.5 s of battle time).
-- Every frame, each ship, projectile and flare is placed `base time - shown time` seconds back
-  along its velocity and acceleration (ships also turn back by their angular velocity); anything
-  launched after the shown time is hidden (`_show_rewound`). Visual only: the simulation isn't
-  stepped while rewinding. Effects (flashes, debris) aren't shown; something destroyed inside the
-  0.5 s window reappears when the next base is restored.
-- **On release** the snapshot at or before the shown time is restored and the replay catches up
-  to the shown time exactly, stepping at most `CATCHUP_BUDGET_MS` (25 ms) of simulation per frame
-  (`_end_rewind`, `_catch_up`): at most 0.5 s of battle time, a short forward scrub in busy
-  moments. Sound stays muted until it is done.
-- Measured (seed 3, ~340-540 projectiles, 8x): frames 5-17 ms, 25-34 ms on the frames that
-  restore a base; no jumps in ship positions; ~64 ms on the release frame, then ~0.2 s of
-  catch-up.
+- Every frame, each ship, projectile and flare is shown **between the previous snapshot's pose and
+  the base's** (no snapping, 2026-12-13, user: "make reverse replays not snap into place"): cubic
+  Hermite interpolation on position and velocity, rotation slerped (`_show_rewound`). The poses
+  come straight from the previous snapshot's data (`SimSnapshot.poses`, matched by ship index,
+  `Projectile.uid` and `Decoy.uid`; moved into the current floating-origin frame), so the picture
+  lands exactly on each snapshot as it is restored and nothing jumps at the 0.5 s boundaries.
+  (Until then everything was carried back from the base along its velocity and acceleration,
+  which drifted from the truth over 0.5 s and jumped back at each restore.) Anything the previous
+  snapshot doesn't have (launched since) is still carried back that way and hidden before its
+  launch. Visual only: the simulation isn't stepped while rewinding. Effects (flashes, debris)
+  aren't shown; something destroyed inside the 0.5 s window reappears when the next base is
+  restored.
+- **On release** the rewind carries on at the same speed to the previous snapshot (at most 0.5 s
+  of battle time: a fraction of a second at 2x, a few frames at 8x), restores it and plays on from
+  there (`_rewind(delta, false)`), so play resumes from exactly what is on screen. (Until
+  2026-12-13 the release restored that snapshot at once and caught up to the shown time: a jump
+  back and a short forward scrub.) Sound stays muted until it has settled.
+- A restore from a snapshot taken in another floating-origin frame moves the camera and other
+  world-space visuals with it (`Battle.origin_shift`, `Battle.shift_visuals`).
+- Measured (seed 3, 8x, ship positions frame to frame): no step more than ~1.1-1.6x the distance
+  the ship's speed would give; an early release settles on the snapshot and replays MATCH from
+  there. (2026-12-09, before interpolation: frames 5-17 ms, 25-34 ms on the frames that restore a
+  base.)
 
 `SimSnapshot` (`scripts/battle/sim_snapshot.gd`) captures by reflection: every script variable of
 every simulation object (ships, weapon mounts, abilities, AI controllers incl. their `rng` state,

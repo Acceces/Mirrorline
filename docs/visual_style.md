@@ -119,7 +119,8 @@ motors, impact and explosion fragments, flares and shed sparks. Each is a screen
   shed into the shared `Battle.spark_pool` (`Fx.SparkPool`, 512, cools orange to dull red). **Flashier**
   (same day, user): sputters 2x brighter with flashes 2.8x (cross glint on 15% of frames, was 6%,
   lines brighter), larger spark, 16 shed sparks/s (was 6) at 9x energy, lens flare 0.42 (was
-  0.28); the distance fade still calms them far away.
+  0.28); the distance fade still calms them far away. The sputter only changes while time moves (played or
+  rewound): a paused replay holds it still (2026-12-13, user: flares flickered while paused).
 - Batched particles (Debris, SparkPool) pass velocity + seed in MultiMesh custom data and colour in
   instance colours; single ones (round heads, motors, flares) use instance uniforms.
 **Missile shoot-downs** (same day, user: more intense, like the ship explosion;

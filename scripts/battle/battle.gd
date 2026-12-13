@@ -101,16 +101,26 @@ var _rw_hold := 0.0
 ## Battle time shown while rewinding (-1 = not rewinding); rewind_speed for the HUD (0 = off).
 var _rw_t := -1.0
 var rewind_speed := 0.0
-## Smooth rewind (2026-12-09, user: "as smooth as the fast forward"): the shown state is the
-## nearest snapshot at or after _rw_t (the "base", taken at _rw_base_t), with every ship,
-## projectile and flare carried back along its velocity and acceleration by the difference
-## (visual only: on release the snapshot at or before _rw_t is restored and the replay catches up
-## to _rw_t in budgeted steps, _catchup_t). Base entries: [node, position, velocity, accel,
-## basis, angular velocity, age].
+## Smooth rewind (2026-12-09, user: "as smooth as the fast forward"; no snapping 2026-12-13, user):
+## the simulation is restored to the nearest snapshot at or after _rw_t (the "base", taken at
+## _rw_base_t), and every ship, projectile and flare is shown between the previous snapshot's pose
+## (_rw_prev, at _rw_prev_t) and the base's by Hermite interpolation of position and velocity, so
+## the picture lands exactly on each snapshot as it is restored. Things the previous snapshot
+## doesn't have (launched since) are carried back along their motion and hidden before launch.
+## Releasing the key keeps rewinding (_rw_settle) to the previous snapshot and plays on from
+## there, so the replay never jumps. Base entries: [node, position, velocity, accel, basis,
+## angular velocity, age, pose id].
 var _rw_base: Array = []
 var _rw_base_t := -1.0
-var _catchup_t := -1.0
-const CATCHUP_BUDGET_MS := 25.0
+var _rw_prev: Dictionary = {}
+var _rw_prev_t := -1.0
+var _rw_prev_k := -1
+## Sum of every floating-origin shift so far (a point's true position = its position + this): a
+## restore from another frame shifts the camera and other visuals with it, and poses from another
+## snapshot are moved into the current frame. Presentation only (snapshots carry their own).
+var origin_shift := Vector3.ZERO
+## Next flare serial number (Decoy.uid, matches flares across snapshots; saved in snapshots).
+var _next_decoy_uid := 0
 ## Next projectile serial number (Projectile.uid; saved in snapshots).
 var _next_uid := 0
 ## Debug (--rewind-test): replay to the end, rewind to the middle, replay to the end again; both
@@ -254,12 +264,10 @@ func _replay_process(delta: float) -> void:
 	# Hold left: rewind through the snapshots, 2x -> 8x; release: play on from there.
 	if not replay_check:
 		if Input.is_action_pressed("replay_slower"):
-			_rewind(delta)
+			_rewind(delta, true)
 			return
 		if _rw_t >= 0.0:
-			_end_rewind()
-		if _catchup_t >= 0.0:
-			_catch_up()
+			_rewind(delta, false)  # released: settle on the previous snapshot first
 			return
 	# Fast-forward works while paused too (2026-12-13, user): holding → steps the paused replay
 	# forward at the fast-forward speed; on release it stays paused where it got to.
@@ -293,97 +301,114 @@ func _replay_process(delta: float) -> void:
 			get_tree().quit()
 
 
-## One frame of rewinding: move the shown time back and show it (see _rw_base).
-func _rewind(delta: float) -> void:
+## One frame of rewinding: move the shown time back and show it (see _rw_base). With the key
+## released (held = false) it carries on at the same speed until the previous snapshot, restores
+## it and ends there, so play resumes from exactly what is on screen.
+func _rewind(delta: float, held: bool) -> void:
 	seeking = true
-	_catchup_t = -1.0
-	_rw_hold += delta
-	rewind_speed = lerpf(2.0, REPLAY_FF_MAX, clampf(_rw_hold, 0.0, 1.0))
+	if held:
+		_rw_hold += delta
+		rewind_speed = lerpf(2.0, REPLAY_FF_MAX, clampf(_rw_hold, 0.0, 1.0))
 	if _rw_t < 0.0:
 		_rw_t = elapsed
 		_rw_base_t = elapsed
 		_capture_rw_base()
+		_find_rw_prev()
 	_rw_t = maxf(_rw_t - delta * rewind_speed, 0.0)
-	# The nearest snapshot at or after the shown time, if closer than the current base.
-	var idx := int(floor(_rw_t / SNAP_EVERY))
-	for k in range(idx, idx + 3):
-		if not _snaps.has(k):
-			continue
-		var t: float = _snaps[k]["t"]
-		if t + 1e-6 < _rw_t:
-			continue
-		if t < _rw_base_t - 1e-6:
-			SimSnapshot.restore(self, _snaps[k])
-			_rw_base_t = t
-			_capture_rw_base()
-		break
-	_show_rewound(_rw_base_t - _rw_t)
+	while _rw_prev_k >= 0 and _rw_t <= _rw_prev_t + 1e-6:
+		SimSnapshot.restore(self, _snaps[_rw_prev_k])
+		_rw_base_t = _rw_prev_t
+		_capture_rw_base()
+		_find_rw_prev()
+		if not held:
+			_rw_t = _rw_base_t
+			break
+	if not held and (_rw_t >= _rw_base_t - 1e-6 or _rw_prev_k < 0):
+		# Settled on the base (a restored snapshot, or the live state if it never moved).
+		_rw_t = _rw_base_t
+		_show_rewound()
+		_rw_t = -1.0
+		_rw_hold = 0.0
+		rewind_speed = 0.0
+		_rw_base.clear()
+		_rw_prev.clear()
+		_replay_acc = 0.0
+		seeking = false
+		return
+	_show_rewound()
 
 
 func _capture_rw_base() -> void:
 	_rw_base.clear()
-	for s in ships:
-		_rw_base.append([s, s.global_position, s.velocity, s.last_accel, s.global_basis, s.angular_velocity, INF])
+	for i in ships.size():
+		var s := ships[i]
+		_rw_base.append([s, s.global_position, s.velocity, s.last_accel, s.global_basis, s.angular_velocity, INF, "s%d" % i])
 	for p in projectiles:
 		if p.alive:
-			_rw_base.append([p, p.global_position, p.velocity, p.accel if p.thrusting else Vector3.ZERO, p.global_basis, Vector3.ZERO, p.age])
+			_rw_base.append([p, p.global_position, p.velocity, p.accel if p.thrusting else Vector3.ZERO, p.global_basis, Vector3.ZERO, p.age, "u%d" % p.uid])
 	for d in decoys:
 		if is_instance_valid(d) and d.alive:
-			_rw_base.append([d, d.global_position, d.velocity, Vector3.ZERO, d.global_basis, Vector3.ZERO, d.age])
+			_rw_base.append([d, d.global_position, d.velocity, Vector3.ZERO, d.global_basis, Vector3.ZERO, d.age, "d%d" % d.uid])
 
 
-## Place everything `back` seconds before the base state (constant-acceleration motion; ships
-## also turn back by their angular velocity). Things launched after that moment are hidden.
-func _show_rewound(back: float) -> void:
+## The latest snapshot before the base, and its poses moved into the current frame.
+func _find_rw_prev() -> void:
+	_rw_prev_k = -1
+	_rw_prev_t = -1.0
+	_rw_prev.clear()
+	var idx := int(floor(_rw_base_t / SNAP_EVERY))
+	for k in range(idx, idx - 3, -1):
+		if _snaps.has(k) and float(_snaps[k]["t"]) < _rw_base_t - 1e-6:
+			_rw_prev_k = k
+			_rw_prev_t = _snaps[k]["t"]
+			var off: Vector3 = (_snaps[k]["origin"] as Vector3) - origin_shift
+			var poses := SimSnapshot.poses(_snaps[k])
+			for id: String in poses:
+				var e: Array = poses[id]
+				_rw_prev[id] = [(e[0] as Vector3) + off, e[1], e[2]]
+			return
+
+
+## Show the moment _rw_t: between the previous snapshot's pose and the base's where both exist
+## (cubic Hermite on position and velocity, rotation slerped); otherwise carried back from the base
+## along its velocity and acceleration (ships also turn back by their angular velocity), hidden
+## before it was launched.
+func _show_rewound() -> void:
 	elapsed = _rw_t
+	var back := _rw_base_t - _rw_t
+	var h := _rw_base_t - _rw_prev_t
+	var u := clampf((_rw_t - _rw_prev_t) / h, 0.0, 1.0) if _rw_prev_k >= 0 and h > 1e-6 else -1.0
 	for e: Array in _rw_base:
 		var n: Node3D = e[0]
 		if not is_instance_valid(n):
 			continue
-		var pos: Vector3 = e[1] - (e[2] as Vector3) * back + (e[3] as Vector3) * (0.5 * back * back)
-		var w: Vector3 = e[5]
+		var a: Variant = _rw_prev.get(e[7]) if u >= 0.0 else null
+		var pos: Vector3
 		var b: Basis = e[4]
-		if w.length_squared() > 1e-8:
-			b = Basis(w.normalized(), -w.length() * back) * b
+		if a != null:
+			var u2 := u * u
+			var u3 := u2 * u
+			pos = (a[0] as Vector3) * (2.0 * u3 - 3.0 * u2 + 1.0) + (a[1] as Vector3) * (h * (u3 - 2.0 * u2 + u)) \
+				+ (e[1] as Vector3) * (-2.0 * u3 + 3.0 * u2) + (e[2] as Vector3) * (h * (u3 - u2))
+			var qa := Quaternion((a[2] as Basis).orthonormalized())
+			var qb := Quaternion(b.orthonormalized())
+			b = Basis(qa.slerp(qb, u)).scaled(b.get_scale())
+		else:
+			pos = e[1] - (e[2] as Vector3) * back + (e[3] as Vector3) * (0.5 * back * back)
+			var w: Vector3 = e[5]
+			if w.length_squared() > 1e-8:
+				b = Basis(w.normalized(), -w.length() * back) * b
 		n.global_transform = Transform3D(b, pos)
 		var age: float = e[6]
 		if age != INF:
-			n.visible = age - back >= 0.0
+			n.visible = a != null or age - back >= 0.0
 			if n is Decoy:
 				(n as Decoy).age = maxf(age - back, 0.0)
 		if n is Projectile:
-			(n as Projectile).orient_now()
-
-
-## Rewind released: go to the snapshot at or before the shown time, then catch up to it.
-func _end_rewind() -> void:
-	var target := _rw_t
-	_rw_t = -1.0
-	_rw_hold = 0.0
-	rewind_speed = 0.0
-	_rw_base.clear()
-	var idx := int(floor(target / SNAP_EVERY))
-	while idx > 0 and (not _snaps.has(idx) or float(_snaps[idx]["t"]) > target + 1e-6):
-		idx -= 1
-	if _snaps.has(idx):
-		SimSnapshot.restore(self, _snaps[idx])
-	_catchup_t = target
-	seeking = true
-
-
-## Step the replay up to _catchup_t, CATCHUP_BUDGET_MS of work per frame.
-func _catch_up() -> void:
-	var t0 := Time.get_ticks_usec()
-	while _replay_i < replay.dts.size() and elapsed + replay.dts[_replay_i] <= _catchup_t + 1e-6:
-		_sim_step(replay.dts[_replay_i])
-		var idx := int(floor(elapsed / SNAP_EVERY + 1e-6))
-		if not _snaps.has(idx):
-			_snaps[idx] = SimSnapshot.capture(self)
-		if Time.get_ticks_usec() - t0 > CATCHUP_BUDGET_MS * 1000.0:
-			return
-	_catchup_t = -1.0
-	_replay_acc = 0.0
-	seeking = false
+			var pr := n as Projectile
+			pr.orient_now()
+			if a != null and pr.is_missile:
+				pr.global_basis = b  # a turning missile: its interpolated heading, not the base's
 
 
 ## Floating origin (2026-12-13, user: floating point errors in long battles). Positions are 32-bit
@@ -411,6 +436,7 @@ func _recenter_world() -> void:
 	if c.length() < RECENTER_DIST:
 		return
 	var off := (c / RECENTER_SNAP).round() * RECENTER_SNAP
+	origin_shift += off
 	# Simulation objects.
 	for s in ships:
 		s.global_position -= off
@@ -422,7 +448,12 @@ func _recenter_world() -> void:
 			d.global_position -= off
 			for smp: Array in d._samples:
 				smp[0] = (smp[0] as Vector3) - off
-	# Visuals that live in world space.
+	shift_visuals(off)
+
+
+## Move the world-space visuals (effects, wrecks, camera, dust, lens flares, trails) by -off: a
+## floating-origin shift, or a rewind restore from a snapshot taken in another frame.
+func shift_visuals(off: Vector3) -> void:
 	for ch in _fx_root.get_children():
 		if ch is Node3D and not ch is Decoy:
 			(ch as Node3D).global_position -= off
@@ -1006,6 +1037,8 @@ func eject_flares(ship: Ship, n: int) -> Array[Decoy]:
 		var dir := (back * rng.randf_range(0.2, 0.9) + FireControl.random_unit()).normalized()
 		var pos := ship.global_position + dir * ship.radius() * 0.5
 		var d := Decoy.new()
+		d.uid = _next_decoy_uid
+		_next_decoy_uid += 1
 		d.setup(self, pos, ship.velocity + dir * rng.randf_range(120.0, 300.0), ship.velocity, FireControl.random_unit() * rng.randf_range(10.0, 40.0))
 		_fx_root.add_child(d)
 		d.global_position = pos

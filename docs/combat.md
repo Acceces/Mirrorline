@@ -98,6 +98,8 @@ rounded to `RECENTER_SNAP` (4,096 m):
 It depends only on simulation state, so a replay shifts at the same steps: tested with the
 threshold lowered to 500 m (41-152 shifts per duel), replay and rewind tests MATCH. Snapshots
 hold positions in the frame they were taken in; a restore puts all simulation objects back in that
-frame together. New state holding a world-space position must be shifted here too. (The `--flee`
+frame together, and since 2026-12-13 also moves the camera and other world-space visuals into it
+(`Battle.origin_shift`, the sum of all shifts; `Battle.shift_visuals`, shared with the shift
+itself). New state holding a world-space position must be shifted here too. (The `--flee`
 debug mode's replays diverge at step 345 on seed 5 with or without this; a separate, older quirk.)
 
