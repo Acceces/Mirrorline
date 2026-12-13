@@ -75,7 +75,7 @@ NO ARC / OUT OF RANGE / NO TARGET / LOW ODDS faint; OVERHEAT / EMPTY red.
 | Accent corner-tick bracket | Locked target (name and range sit above the overlay ring). Sweeps in when the target changes |
 | Small hostile diamond + name | Other enemies |
 | Line chevron at the screen edge | Off-screen ship (labelled if it's the target) |
-| Small triangles (friendly blue / hostile red) | Missiles |
+| Small triangles (friendly blue / hostile red) | Missiles. **Interceptors yellow** (`UiStyle.INTERCEPTOR`); **countered** missiles grey (an interceptor is assigned, or flares decoyed it; `TEXT_MUTED`); missed duds faint grey (2026-12-09, user; `BattleHUD._missile_color`) |
 | Circle with dot (strong text colour) | Where the **nose** points (projected at target range) |
 | Small cross (muted) | Where the mouse is **steering** the nose |
 | Diamond (green in arc / amber not) + accent ring while charging | **Railgun lead pip**: put the nose circle on it |

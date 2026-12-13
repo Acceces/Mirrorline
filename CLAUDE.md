@@ -87,3 +87,7 @@ Presentation code (HUD, `BattleAudio`, effects) reading a simulation reference s
 so they don't catch a freed reference there (a watched replay crashed on one, 2026-12-09; from the
 editor the debugger stops the game, which looks like a freeze).
 Run `--replay-test` after touching simulation code (several runs: divergences can be intermittent).
+**Floating origin:** `Battle._recenter_world` shifts the whole world back toward the origin at the
+start of a simulation step once the fight drifts more than 8 km out (32-bit positions lose
+precision far out). Any new state that stores a **world-space position** (not a direction or a
+velocity) must be shifted there too (`docs/combat.md`).

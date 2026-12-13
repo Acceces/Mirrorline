@@ -40,6 +40,12 @@ func _ready() -> void:
 	_ring = _radial([[0.0, 0.0], [0.72, 0.0], [0.86, 0.5], [0.94, 0.0], [1.0, 0.0]])
 
 
+## Floating origin (Battle._recenter_world): move remembered flare positions with the world.
+func shift(off: Vector3) -> void:
+	for t: Dictionary in _transients:
+		t["pos"] = (t["pos"] as Vector3) - off
+
+
 func add_transient(pos: Vector3, color: Color, s: float, life: float, vel := Vector3.ZERO) -> void:
 	_transients.append({"pos": pos, "color": color, "strength": s, "life": life, "age": 0.0, "vel": vel})
 

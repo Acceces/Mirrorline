@@ -122,6 +122,12 @@ func _sync_overlay() -> void:
 	_ocam.far = cam.far
 
 
+## Floating origin (Battle._recenter_world): the trails are relative to _ref, so moving _ref
+## moves them all.
+func shift(off: Vector3) -> void:
+	_ref -= off
+
+
 ## Rewind: the trails describe the moment just left.
 func reset_trails() -> void:
 	_ship_trails.clear()

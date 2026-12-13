@@ -32,6 +32,8 @@ const GOOD := Color("#87a07d")
 const WARNING := Color("#b98d55")
 const HOSTILE := Color("#a8625b")
 const FRIENDLY := Color("#6d8aa3")
+## Interceptor missiles on the HUD (2026-12-09, user: "mark interceptors as yellow").
+const INTERCEPTOR := Color("#c8b35a")
 const STAT := Color("#d9b971")
 ## Special-purpose azure: point defense (PD readout, PD markers).
 const COVER := Color("#6aa2ea")

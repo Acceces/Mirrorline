@@ -47,6 +47,9 @@ var tech: TechView
 var audio: BattleAudio
 ## The world environment (TechView's schematic mode swaps the background).
 var world_env: Environment
+## The starfield material: gets the camera's pixel size every frame (stars never sub-pixel).
+var _sky_mat: ShaderMaterial
+var _sky_px := 0.0
 ## Shows the post-processing preset name on F2 (world_env carries the PostFx grade).
 var grade: CameraGrade
 ## `finished` was emitted (leaving for the menu): ignore further Enter presses while the
@@ -209,6 +212,13 @@ func _process(delta: float) -> void:
 	Fx.observer_velocity = view().velocity
 	camera.update_camera(dt)
 	_fit_shadow_splits()
+	if _sky_mat:
+		# Only when it changes (zoom, resize): a changed sky uniform can make Godot rebuild the
+		# sky's radiance maps.
+		var pxa := deg_to_rad(camera.fov) / maxf(get_viewport().get_visible_rect().size.y, 1.0)
+		if absf(pxa - _sky_px) > _sky_px * 0.01:
+			_sky_px = pxa
+			_sky_mat.set_shader_parameter("px_angle", pxa)
 	dust.follow = view()
 	dust.update_dust()
 
@@ -364,9 +374,60 @@ func _catch_up() -> void:
 	seeking = false
 
 
+## Floating origin (2026-12-13, user: floating point errors in long battles). Positions are 32-bit
+## floats: a ship that burns for a minute at 540 m/s² is thousands of km out within minutes, where
+## positions are only good to metres (jittering models, tracers, shadows). When the fight's centre
+## (mean of the living ships) drifts past RECENTER_DIST, everything in the world is shifted back by
+## a whole number of RECENTER_SNAP m. It runs at the start of a simulation step and depends only on
+## simulation state, so a replay shifts at exactly the same steps (determinism holds). Snapshots
+## hold positions in whatever frame they were taken in; a restore puts every simulation object back
+## in that frame together, and the visuals that remember positions are reset or recomputed.
+const RECENTER_DIST := 8000.0
+const RECENTER_SNAP := 4096.0
+
+
+func _recenter_world() -> void:
+	var sum := Vector3.ZERO
+	var n := 0
+	for s in ships:
+		if s.alive:
+			sum += s.global_position
+			n += 1
+	if n == 0:
+		return
+	var c := sum / float(n)
+	if c.length() < RECENTER_DIST:
+		return
+	var off := (c / RECENTER_SNAP).round() * RECENTER_SNAP
+	# Simulation objects.
+	for s in ships:
+		s.global_position -= off
+	for p in projectiles:
+		p.global_position -= off
+		p.prev_position -= off
+	for d in decoys:
+		if is_instance_valid(d):
+			d.global_position -= off
+			for smp: Array in d._samples:
+				smp[0] = (smp[0] as Vector3) - off
+	# Visuals that live in world space.
+	for ch in _fx_root.get_children():
+		if ch is Node3D and not ch is Decoy:
+			(ch as Node3D).global_position -= off
+	if camera:
+		camera.global_position -= off
+	if dust:
+		dust.shift(off)
+	if flares:
+		flares.shift(off)
+	if tech:
+		tech.shift(off)
+
+
 ## One simulation step. Player controls come from the controller, or from the recording in a
 ## replay; everything else is the same deterministic code either way.
 func _sim_step(dt: float) -> void:
+	_recenter_world()
 	elapsed += dt
 	Fx.frame_dt += dt
 	if replay:
@@ -589,6 +650,7 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var mat := ShaderMaterial.new()
+	_sky_mat = mat
 	mat.shader = load("res://shaders/starfield.gdshader")
 	sky.sky_material = mat
 	env.sky = sky

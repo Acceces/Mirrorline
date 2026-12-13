@@ -52,7 +52,7 @@ Surfaces: PANEL, RIBBON, HEADER, CARD, CARD_HOVER, FRAME, TICK, RULE, TRACK, THU
 BACKGROUND (opaque full-screen), BAR_TRACK (black 35%).
 Text: TEXT_STRONG `#d8d5ca`, TEXT `#b9b7ad`, TEXT_MUTED `#80847d`, TEXT_FAINT `#5a5e58`.
 Meaning: ACCENT `#ff4500` / ACCENT_TEXT `#ff6a33` (active/selected only), GOOD `#87a07d`,
-WARNING `#b98d55`, HOSTILE `#a8625b`, FRIENDLY `#6d8aa3`, STAT `#d9b971` (changeable values),
+WARNING `#b98d55`, HOSTILE `#a8625b`, FRIENDLY `#6d8aa3`, INTERCEPTOR `#c8b35a` (interceptor missile markers), STAT `#d9b971` (changeable values),
 COVER `#6aa2ea` (used here for point defense: the PD readout).
 Team colours as interface text are blended 40% toward TEXT.
 

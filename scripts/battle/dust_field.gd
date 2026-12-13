@@ -29,6 +29,12 @@ func _ready() -> void:
 		_points.append(Vector3(Fx.vrand_range(-extent, extent), Fx.vrand_range(-extent, extent), Fx.vrand_range(-extent, extent)))
 
 
+## Floating origin (Battle._recenter_world): move the dust with the world.
+func shift(off: Vector3) -> void:
+	for i in _points.size():
+		_points[i] -= off
+
+
 func update_dust() -> void:
 	if follow == null:
 		return

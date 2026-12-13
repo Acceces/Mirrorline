@@ -423,9 +423,7 @@ func _draw_markers(c: Control) -> void:
 		var mp: Variant = _project(pr.global_position)
 		if mp == null:
 			continue
-		var mc := UiStyle.FRIENDLY if pr.team == p.team else UiStyle.HOSTILE
-		if pr.missed:
-			mc = UiStyle.TEXT_FAINT  # dud: missed, about to self-destruct
+		var mc := _missile_color(pr, p.team)
 		var v := mp as Vector2
 		c.draw_polyline(PackedVector2Array([v + Vector2(0, -4), v + Vector2(4, 3), v + Vector2(-4, 3), v + Vector2(0, -4)]), mc, 1.0)
 
@@ -568,12 +566,23 @@ func _draw_spectator(c: Control) -> void:
 		var mp: Variant = _project(pr.global_position)
 		if mp == null:
 			continue
-		var mc := UiStyle.FRIENDLY if pr.team == battle.player.team else UiStyle.HOSTILE
-		if pr.missed:
-			mc = UiStyle.TEXT_FAINT
+		var mc := _missile_color(pr, battle.player.team)
 		var mv := mp as Vector2
 		c.draw_polyline(PackedVector2Array([mv + Vector2(0, -4), mv + Vector2(4, 3), mv + Vector2(-4, 3), mv + Vector2(0, -4)]), mc, 1.0)
 	# (The two side cards were removed 2026-12-08, user.)
+
+
+## A missile marker's colour (2026-12-09, user): interceptors yellow; **countered** missiles grey
+## (an interceptor is assigned to it, or flares decoyed it); missed duds faint grey; the rest by
+## side (ours blue, theirs red).
+func _missile_color(pr: Projectile, own_team: int) -> Color:
+	if pr.missed:
+		return UiStyle.TEXT_FAINT  # dud: missed, about to self-destruct
+	if pr.def.id == "interceptor_missile":
+		return UiStyle.INTERCEPTOR
+	if pr.pd_claims >= 1 or (is_instance_valid(pr.target) and pr.target is Decoy):
+		return UiStyle.TEXT_MUTED  # countered
+	return UiStyle.FRIENDLY if pr.team == own_team else UiStyle.HOSTILE
 
 
 ## Any key press or mouse click brings the plain-mode hint back for HINT_SHOW s.

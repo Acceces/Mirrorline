@@ -82,3 +82,22 @@ balance (`duels.md`, `--duel`).
 ## Events/hooks on Battle
 `on_weapon_fired`, `on_ship_hit` — currently visual (muzzle flashes,
 camera shake). They are the place to hook audio and stats later.
+
+## Floating origin (2026-12-13, user: floating point errors in long battles)
+Positions are 32-bit floats. A ship burning the Torch for a minute (540 m/s²) is at ~32 km/s and
+thousands of km out within minutes, where a position is only good to metres (at ~17,000 km the
+spacing is 2 m): models, tracers and shadows jitter. `Battle._recenter_world` runs at the **start
+of every simulation step**: when the mean position of the living ships is more than
+`RECENTER_DIST` (8 km) from the origin, everything in the world is shifted back by that centre
+rounded to `RECENTER_SNAP` (4,096 m):
+- simulation: ships, projectiles (`global_position` and `prev_position`), decoys and their trail
+  samples;
+- visuals: every node under `_fx_root` (flashes, debris, wrecks), the camera, the dust
+  (`DustField.shift`), remembered lens-flare positions (`LensFlares.shift`) and the replay
+  overlay's reference point (`TechView.shift`; its trails are relative to it).
+It depends only on simulation state, so a replay shifts at the same steps: tested with the
+threshold lowered to 500 m (41-152 shifts per duel), replay and rewind tests MATCH. Snapshots
+hold positions in the frame they were taken in; a restore puts all simulation objects back in that
+frame together. New state holding a world-space position must be shifted here too. (The `--flee`
+debug mode's replays diverge at step 345 on seed 5 with or without this; a separate, older quirk.)
+

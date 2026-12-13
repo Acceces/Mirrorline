@@ -31,7 +31,11 @@ background stars sweep quickly when the camera pans.
 
 ## Speed cues
 - **Starfield** (`shaders/starfield.gdshader`): procedural, computed per pixel from view
-  direction, so stars stay pin-sharp at a 6° FOV. Three density layers, colour temperature
+  direction, so stars stay pin-sharp at a 6° FOV. **No sub-pixel stars** (2026-12-09, user: stars
+  flickered; the far layers were smaller than a pixel and blinked as the view moved): the battle
+  passes the angular size of a pixel (`px_angle`, from the camera's FOV, only when it changes);
+  each star is drawn at least ~1 pixel across and dimmed by the same factor so its total light
+  stays the same, and a layer whose cells are only a few pixels across fades out (wide cameras). Three density layers, colour temperature
   variation, faint galactic band for large-scale orientation.
 - **Dust** (`scripts/battle/dust_field.gd`): 700 world-fixed billboard motes in a 320 m box
   that wraps around the player. They don't move, so your own motion streams them past.
