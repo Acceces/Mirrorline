@@ -136,6 +136,49 @@ A scattered faction of **feral derelict-network intelligences**, not one rogue A
 - **The beam:** with no customers or reputation to lose, a rogue mind might actually try a beam
   attack. The aiming problems still apply, so it is a rare, dramatic event, not a standing threat.
 
+## How a decentralised system works (user, 2026-12-13)
+No system-wide authority means everything that would be central is local, private or customary.
+- **Disputes are settled by duels.** With no courts, parties settle disputes (an orbital slot, a
+  salvage claim, a broken contract) without full war by a formal custom: each side fields a
+  **champion ship**, one on one, under agreed terms and witnesses; the loser gives up the claim.
+  This is the in-world reason the game's fights are duels. Hooks: duelling for hire as a career; a
+  reputation for fair or dirty duels; rivals with history; refusing a duel has consequences.
+- **Law ends at the hull.** Every station, network and habitat sets its own rules; docking means
+  accepting them, and what is legal at one port gets you blacklisted at the next. **Blacklists are
+  per network, not global**: a bad reputation can be outrun by changing networks, at a price.
+  Hooks: per-location rules on the map (weapon restrictions, banned modules, taxes, bounties);
+  standing tracked per network.
+- **Information is slow and local.** No central news: light delay and scattered relays mean what
+  you know about a distant place is hours or days old. Hooks: map intel that ages (prices, threats,
+  bounties may be stale on arrival); information as cargo or payment; rumours that turn out wrong.
+- **Protection is private.** No navy, no police beyond local ones: security is escorts,
+  mercenaries, and **insurers** who hire hunters to recover their losses. Hooks: the player as an
+  independent contractor; insurance hunters coming after you for hitting an insured ship; escort
+  and bounty contracts as location types.
+- **Beam credits: one currency per faction, non-transferable** (user, 2026-12-13). There is no
+  universal money. A beam credit is an **entitlement tied to your ship's identity**: to ride a
+  network's beam your sail's beacon must be registered with it, and your credits are a quota on that
+  registration. Networks can't honour each other's quotas (incompatible systems, the "no standards"
+  world), so **credits can't move between factions**. Every faction keeps its own ledger, rogue
+  minds included (they still keep the books of their dead companies).
+  - **Credits** are earned by doing jobs for that faction and spent with it (goods, repairs,
+    modules, transfers).
+  - **Standing** is the lifetime total earned and is never spent; it unlocks tiers (better modules,
+    cheaper transfers, bigger jobs). Working against a faction lowers it; below zero the faction is
+    hostile. (Kept apart from credits so buying from a faction doesn't make it like you less.)
+  - **Or steal it:** raid a faction's convoys or salvage its wrecks; **steal a beam** by spoofing a
+    registered beacon and riding a transfer you didn't pay for (a heist, with the network trying to
+    notice and cut you off mid-transfer); or win a duel for one faction against another (the winner
+    pays you, the loser remembers). Getting caught costs standing with the victim.
+  - **Barter is the one universal fallback:** salvage, rare materials and spare modules are accepted
+    by anyone at a poor rate, so a run can't get stuck without credits for the only faction that
+    serves a route.
+  - In play: who you work for shapes what you can buy and where you can go; spreading jobs keeps
+    options open, committing to one faction unlocks its best gear.
+- **Many small factions, not a few big ones.** Hundreds of corporations, habitats, networks and
+  minds, each small. Hooks: each run can generate its own local set, so every run's politics
+  differ; alliances are temporary (consortia form briefly, e.g. for an interstellar launch).
+
 ## Travel: 1g transfers
 Interplanetary transfers are flown comfortably at **1g**: accelerate halfway, flip, decelerate
 (beamed from the destination side, see "Stopping"). Brachistochrone figures:
@@ -200,8 +243,8 @@ So the whole served system, out to Neptune, is **days to about two weeks apart**
   Earth blue.
 
 ## Game hooks
-- **Map layer (`map.md`):** transfers along **beam corridors**, paid in money, standing or favours
-  with a network; flying **dark** on your own drive is slow and costly. Nodes: network hubs,
+- **Map layer (`map.md`):** transfers along **beam corridors**, paid in that network's beam credits
+  (per faction, non-transferable; see "How a decentralised system works"); flying **dark** on your own drive is slow and costly. Nodes: network hubs,
   swarm segments, **derelict networks** (salvagers, loot), calibration points, the few **mirror
   manufacturers**.
 - **Why warships have drives:** sails for cruising, drives (`modules.md`: torch, vector, cold-gas,
@@ -210,8 +253,9 @@ So the whole served system, out to Neptune, is **days to about two weeks apart**
   with its sail out** is an ambush scenario.
 - **Battle environments:** fights inside the swarm near the Sun, around network hubs, among
   derelict mirror fields.
-- **Factions:** corporate networks, government networks, salvagers, independents disputing
-  orbital slots, and **rogue minds** (feral derelict-network intelligences, uncrewed ships).
+- **Factions:** many small ones, generated per run (see "How a decentralised system works"):
+  corporate networks, government networks, salvagers, insurers and their hunters, independents
+  disputing orbital slots, and **rogue minds** (feral derelict-network intelligences, uncrewed ships).
 - **Rogue minds in play:** a distinct enemy type (uncrewed, high-g, drones); derelict nodes on the
   map are risky (salvage there and the mind may still be awake), and some minds can be bargained
   with.

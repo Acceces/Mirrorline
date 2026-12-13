@@ -37,3 +37,7 @@ Setting for the map (`lore.md`): travel runs on beamed transfers from the Swarm'
 service, paid per transfer; 1g, the system days apart), with beam corridors, network hubs,
 derelict networks and mirror manufacturers as candidate locations and factions.
 
+Economy (`lore.md`, 2026-12-13): **beam credits per faction, non-transferable** (earned by jobs
+for that faction, spent with it; separate lifetime **standing** unlocks tiers), stealing by raids,
+beam theft or duels, and **barter** (salvage, materials, modules) as the one universal fallback.
+
