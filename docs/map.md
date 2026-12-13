@@ -11,6 +11,21 @@ a pursuing fleet, an advancing war front, or a deadline. That gives sandbox free
 (routes, detours, quests spanning several locations) while the clock keeps runs short and
 makes every refit or resupply detour a real cost.
 
+## Run structure: a sandbox inside each run (decision, user 2026-12-13)
+A middle path between a roguelike and a Starsector-style sandbox:
+- **Each run is a small, open, systemic world**: no fixed path, generated factions with their own
+  ledgers (`lore.md`: per-faction beam credits and standing), contracts, duels, raids, heists,
+  barter. The player goes where they like.
+- **Long runs**: several hours each, not short sprints.
+- **Permadeath stays**: a run ends when the ship is lost (no reloading, decision 29); meta
+  progression carries over between runs (decisions 31/32).
+- **One ship**: no fleet, no wingmen (decision 22); combat stays single-ship duels.
+- A run can have a big goal (intro and ending still to be chosen; candidates were "Stranded",
+  "The Champion" and "The Launch"), and may continue after it for players who want to keep going.
+- Open: the **clock** was meant to keep runs short; with long sandbox runs it should become
+  softer, escalating pressure (e.g. hunters closing in, a war front moving) rather than a hard
+  deadline.
+
 ## Already decided pieces that live here
 - Refits only at stations (decision 16).
 - Integrity is repaired at stations/events (decision 10; APS and its reserve were removed 2026-12-06).
@@ -25,7 +40,7 @@ makes every refit or resupply detour a real cost.
 ## Open questions
 - Exactly what the clock is, and what happens when it runs out.
 - Whether transfer cost uses real orbital mechanics (Hohmann-ish windows) or a simplified distance cost.
-- Run length target (was deferred until the map style was chosen).
+- ~~Run length target~~: long, several hours (2026-12-13).
 
 ## Battle environments (idea, user 2026-12-09)
 Locations will put fights in different surroundings: close to the Sun, around Jupiter, around
