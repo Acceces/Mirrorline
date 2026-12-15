@@ -41,6 +41,11 @@ var _module_opts: Dictionary = {}
 var _module_ids: Dictionary = {}
 ## Profile values that modules change: caption -> value Label.
 var _profile_vals: Dictionary = {}
+## Profile caption -> [description, notes] of its tooltip; _update_profile adds the module causes.
+var _profile_tips: Dictionary = {}
+## Profile caption -> [HullDef field, unit] (the unit is shown on each module's change).
+const PROFILE_STATS := {"Integrity": ["max_integrity", " Integrity"], "Main drive": ["main_accel", " m/s²"],
+	"RCS": ["rcs_accel", " m/s²"], "Turn accel": ["turn_accel", "°/s²"], "Turn rate": ["max_turn_rate", "°/s"]}
 ## Ability slots (docs/abilities.md), in key order: the picker, its option ids, its category.
 var _ability_opts: Array[OptionButton] = []
 var _ability_ids: Array = []
@@ -133,11 +138,11 @@ func _build_ship_panel() -> ConsolePanel:
 	grid.add_theme_constant_override("v_separation", 8)
 	vb.add_child(grid)
 	var h := _hull
-	_field(grid, "Integrity", UiStyle.fmt_int(h.max_integrity), Tooltips.compose("Hull strength."))
-	_field(grid, "Main drive", "%s m/s²" % UiStyle.fmt_int(h.main_accel), Tooltips.compose("Main thrust."))
-	_field(grid, "RCS", "%s m/s²" % UiStyle.fmt_int(h.rcs_accel), Tooltips.compose("Translation thrusters in any direction.", [], ["W A S D, E up, Q down", "Adds to the main drive"]))
-	_field(grid, "Turn accel", "%s°/s²" % UiStyle.fmt_int(h.turn_accel), Tooltips.compose("How fast the hull starts and stops a turn."))
-	_field(grid, "Turn rate", "%s°/s" % UiStyle.fmt_int(h.max_turn_rate), Tooltips.compose("Fastest rotation of the hull."))
+	_profile_tips = {"Integrity": ["Hull strength.", []], "Main drive": ["Main thrust.", []],
+		"RCS": ["Translation thrusters in any direction.", ["W A S D, E up, Q down", "Adds to the main drive"]],
+		"Turn accel": ["How fast the hull starts and stops a turn.", []], "Turn rate": ["Fastest rotation of the hull.", []]}
+	for cap: String in PROFILE_STATS:
+		_field(grid, cap, "", "")
 
 	# Modules (docs/modules.md): one picker per fixed slot; the profile above follows them.
 	var mod_section := ConsoleSection.new("Modules")
@@ -221,20 +226,29 @@ func _current_modules() -> Dictionary:
 ## The profile values with the chosen modules applied, and each picker's tooltip.
 func _update_profile() -> void:
 	var h: HullDef = _hull.duplicate()
-	for group: String in _module_opts:
-		for opt: OptionButton in _module_opts[group]:
-			var m := GameDB.get_module(String(_module_ids[group][opt.selected]))
-			if m == null:
-				continue
-			for k: Variant in m.hull_overrides:
-				h.set(String(k), m.hull_overrides[k])
-			Tooltips.attach(opt, Tooltips.compose(m.description, Array(m.pros), [], Array(m.cons)))
+	# Each module's change per stat (field -> [[module name, delta]]), for the stat tooltips.
+	var causes := {}
+	var fitted: Array[ModuleDef] = []
 	for group: String in _module_opts:
 		for opt: OptionButton in _module_opts[group]:
 			var m := GameDB.get_module(String(_module_ids[group][opt.selected]))
 			if m != null:
-				for k: Variant in m.hull_multipliers:
-					h.set(String(k), float(h.get(String(k))) * float(m.hull_multipliers[k]))
+				fitted.append(m)
+				Tooltips.attach(opt, Tooltips.compose(m.description, Array(m.pros), [], Array(m.cons)))
+	# Same order as Ship: every override, then every multiplier.
+	for pass_i in 2:
+		for m in fitted:
+			var d: Dictionary = m.hull_overrides if pass_i == 0 else m.hull_multipliers
+			for k: Variant in d:
+				var f := String(k)
+				var before: Variant = h.get(f)
+				h.set(f, d[k] if pass_i == 0 else float(before) * float(d[k]))
+				if before is float or before is int:
+					var delta := float(h.get(f)) - float(before)
+					if absf(delta) >= 0.5:
+						if not causes.has(f):
+							causes[f] = []
+						(causes[f] as Array).append([m.display_name, delta])
 	var drive := "%s m/s²" % UiStyle.fmt_int(h.main_accel)
 	for group: String in _module_opts:
 		for opt: OptionButton in _module_opts[group]:
@@ -247,6 +261,16 @@ func _update_profile() -> void:
 	for cap: String in vals:
 		if _profile_vals.has(cap):
 			(_profile_vals[cap] as Label).text = vals[cap]
+			# Tooltip: the stat's description, then what each fitted module changes
+			# (gains green, losses red; user, 2026-12-15).
+			var st: Array = PROFILE_STATS[cap]
+			var up: Array = []
+			var down: Array = []
+			for c: Array in causes.get(st[0], []):
+				var line := "%s%s%s from %s" % ["+" if float(c[1]) > 0.0 else "-", UiStyle.fmt_int(absf(float(c[1]))), st[1], c[0]]
+				(up if float(c[1]) > 0.0 else down).append(line)
+			var notes: Array = (["Unmodified"] if up.is_empty() and down.is_empty() else []) + Array(_profile_tips[cap][1])
+			Tooltips.attach(_profile_vals[cap], Tooltips.compose(_profile_tips[cap][0], up, notes, down))
 
 
 ## One ability slot of category `cid`: its key and a picker of that category's abilities (the

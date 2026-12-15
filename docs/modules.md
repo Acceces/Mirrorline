@@ -28,7 +28,10 @@ module group or a module only goes in if:
   and applies each module's `hull_overrides`, storing the engine in `Ship.engine`;
   `Ship.module_list(hull, config["modules"])`; `EnemyDef.modules` (the Wildcard rolls one per
   slot); loadout menu **Modules** section (a picker per slot with the module's tooltip; the
-  Profile values follow the choice); `config["modules"]`; debug `--engine=ID`. Modules live in
+  Profile values follow the choice, and each value's tooltip lists what every fitted module
+  changes against the bare hull, e.g. "-48 Integrity from Thin", gains green / losses red, a
+  grey "Unmodified" note when no module touches it,
+  2026-12-15 user); `config["modules"]`; debug `--engine=ID`. Modules live in
   the duplicated hull and `Ship.engine`, so rewind snapshots keep them.
 - **Engines** (names shown without "Drive" / "Cluster" since 2026-12-15, user):
 | Engine | Main drive | RCS | Turn rate / accel | Look | Sound | AI dodge (`ai_dodge`) |
