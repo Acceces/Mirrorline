@@ -165,6 +165,8 @@ did nothing against black space; the rim light traced backlit ships' silhouettes
 | Grade | `Battle._build_environment` | ambient 0.3, sun 3.2, AgX exposure 1.1, contrast 1.12, saturation 0.85, glow threshold 1.2 |
 | ~~Grain / vignette~~ | removed 2026-12-09 | |
 | Impact glints | `Battle.spawn_impact` | damage x 0.5 glints (6–40), 15–60 m/s, 35° cone along the round, 1–2.5 s |
+| Railgun hit marker (2026-12-15, user) | `Battle.spawn_impact` | railgun hits only: white flash (4 px, 0.1 s) inside a flash in the slug colour (9 px, 0.25 s), plus a 1.2 lens flare; sized in screen pixels so it reads at any range |
+| Autocannon / missile hit markers (2026-12-15, user) | `Battle.spawn_impact` | autocannon: a 2.5 px pinpoint per round in the tracer colour (0.05 s); missiles: the shoot-down blast (`spawn_missile_kill`, k = damage / 40, 0.5–1) plus an orange 8 px x k flash (0.2 s) |
 | Ship death | `Battle.spawn_explosion` | flare + three flashes (white, orange, deep orange, up to 1.8 s), 120 fragments 150–450 m/s, 80 sparks, 220 glints 10–110 m/s for 3–7 s, 24-energy light; camera shake 0.15–0.7 by distance. All move with the dying ship |
 | Wreck chunks | `Wreck` (`ships.md` Destruction) | 4–6 tumbling hull chunks, hot glow + spark trails, 0–2 secondary blasts (`Battle.spawn_secondary`) |
 | Drive plume | `Ship`, `drive_plume.gdshader` | 70 m x drive scale long (35% at idle-off fade), radius 2 -> 7.5 m x drive scale, lights in 0.12 s, dies in 0.45 s |

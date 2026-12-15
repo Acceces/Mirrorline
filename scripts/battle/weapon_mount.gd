@@ -55,6 +55,12 @@ var has_solution := false
 var in_arc := false
 var in_range := false
 var aim_dir := Vector3.FORWARD
+## Where the barrel points, in the ship's frame (turret traverse, WeaponDef.slew_rate); ZERO until
+## the first solution. Local, so it turns with the ship and needs no floating-origin shift.
+var gun_local := Vector3.ZERO
+## Barrel within this many degrees of the solution (or a fifth of the spread, if wider): on target,
+## may fire. Was 1° (2026-12-15): at 8 km that let rounds go 140 m wide while the barrel caught up.
+const SLEW_ON_DEG := 0.03
 var lead_time := 0.0
 ## Targeting computer's hit-odds estimate for the current solution, 0..1.
 var confidence := 0.0
@@ -150,6 +156,34 @@ func update_solution(dt: float) -> void:
 	elif engaged_target is Projectile:
 		_pd_track_time += dt
 	_compute_solution()
+	_slew(dt)
+
+
+## Turn the barrel toward the solution at the weapon's traverse rate (instant when it has none).
+func _slew(dt: float) -> void:
+	var want := ship.global_basis.inverse() * aim_dir
+	if def.slew_rate <= 0.0 or gun_local == Vector3.ZERO:
+		gun_local = want.normalized()
+		return
+	var ang := gun_local.angle_to(want)
+	var step := deg_to_rad(def.slew_rate) * dt
+	if ang <= step:
+		gun_local = want.normalized()
+	else:
+		var ax := gun_local.cross(want)
+		if ax.length_squared() < 1e-10:
+			ax = gun_local.cross(Vector3.UP if absf(gun_local.y) < 0.9 else Vector3.RIGHT)
+		gun_local = gun_local.rotated(ax.normalized(), step).normalized()
+
+
+## World direction the barrel points.
+func gun_dir() -> Vector3:
+	return ship.global_basis * gun_local if gun_local != Vector3.ZERO else aim_dir
+
+
+## Barrel on the solution (always, without traverse).
+func on_target() -> bool:
+	return def.slew_rate <= 0.0 or rad_to_deg(gun_dir().angle_to(aim_dir)) <= maxf(SLEW_ON_DEG, def.spread_deg * 0.2)
 
 
 ## Phase 2 (after Ship._resolve_fire): decide and fire.
@@ -166,6 +200,8 @@ func update_fire(dt: float) -> void:
 				wants = false
 	if engaged_target is Projectile and _pd_settle > 0.0:
 		wants = false  # still acquiring the missile
+	if not on_target():
+		wants = false  # turret still traversing
 	if def.charge_time > 0.0:
 		_tick_charge(dt, wants)
 	elif wants and can_fire():
@@ -367,7 +403,7 @@ func _shoot_projectile() -> void:
 		spread *= lerpf(1.0, PD_WALK_MIN, walk)
 	else:
 		spread *= spread_scale
-	var dir := FireControl.spread(aim_dir, spread)
+	var dir := FireControl.spread(gun_dir(), spread)
 	var p := ship.battle.spawn_projectile(def, ship, muzzle(), ship.velocity + dir * def.muzzle_speed, engaged_target)
 	# Stream fire: rapid kinetic guns only (not the charged railgun, which always fires from the
 	# muzzle at the moment its charge completes).

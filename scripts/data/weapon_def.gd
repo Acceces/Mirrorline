@@ -34,6 +34,9 @@ const MOUNT_NAMES := {"spinal": "Spinal", "turret": "Turret", "launcher": "Cells
 @export var charge_time := 0.0
 ## Random dispersion cone (degrees).
 @export var spread_deg := 0.1
+## Turret traverse in °/s (2026-12-15, user): the barrel turns toward the firing solution at this
+## rate and holds fire until it is on (WeaponMount.gun_local). 0 = instant (spinal guns, cells).
+@export var slew_rate := 0.0
 @export var max_range := 5000.0
 
 @export_group("Projectile")

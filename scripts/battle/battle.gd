@@ -1124,7 +1124,7 @@ func on_weapon_fired(mount: WeaponMount) -> void:
 					camera.add_shake(0.35)
 			else:
 				spawn_flash(m, Color(1.0, 0.7, 0.35), maxf(0.25, px * 1.2), 0.04, 4.0, v)
-				spawn_debris(m, v, mount.aim_dir, 3, Vector2(40, 110), 25.0, Vector2(0.08, 0.2), Color(1.0, 0.65, 0.3), 4.0, 0.08, false)
+				spawn_debris(m, v, mount.gun_dir(), 3, Vector2(40, 110), 25.0, Vector2(0.08, 0.2), Color(1.0, 0.65, 0.3), 4.0, 0.08, false)
 
 
 func on_ship_hit(ship: Ship, amount: float, at: Vector3) -> void:
@@ -1148,6 +1148,23 @@ func spawn_impact(pos: Vector3, def: WeaponDef, round_vel := Vector3.ZERO, targe
 	var n := clampi(int(def.damage * 0.5), 6, 40)
 	spawn_debris(pos, target_vel, dir, n, Vector2(15, 60), 35.0, Vector2(1.0, 2.5), Color(1, 1, 1), 2.5, 0.12, true)
 	spawn_debris(pos, target_vel, -dir if dir != Vector3.ZERO else dir, 4, Vector2(20, 70), 60.0, Vector2(0.1, 0.3), Color(1.0, 0.65, 0.3), 4.0, 0.08, false)
+	if def.kind == WeaponDef.Kind.MISSILE:
+		# Missile hit marker (2026-12-15, user): the warhead going off against the hull, a smaller
+		# version of the shoot-down blast (guided 1.0, swarm ~0.65, interceptor 0.5), plus a
+		# screen-sized orange flash so it reads at any range. Visual only.
+		var k := clampf(def.damage / 40.0, 0.5, 1.0)
+		spawn_missile_kill(pos, target_vel, k)
+		spawn_flash(pos, Color(1.0, 0.6, 0.25), maxf(2.0, px * 8.0 * k), 0.2, 5.0, target_vel)
+	elif def.charge_time <= 0.0:
+		# Autocannon hit marker (2026-12-15, user): a tiny hot pinpoint per round in the tracer's
+		# colour, sized in screen pixels (a stream of hits reads as a sparkle on the hull).
+		spawn_flash(pos, def.tracer_color.lerp(Color.WHITE, 0.4), maxf(0.3, px * 2.5), 0.05, 8.0, target_vel)
+	if def.charge_time > 0.0:
+		# Railgun hit marker (2026-12-15, user): a hard flash in the slug's colour, sized in screen
+		# pixels so it reads at any range, and a strong flare. Visual only.
+		spawn_flash(pos, Color(1.0, 1.0, 1.0), maxf(1.0, px * 4.0), 0.1, 10.0, target_vel)
+		spawn_flash(pos, def.tracer_color, maxf(2.0, px * 9.0), 0.25, 4.0, target_vel)
+		add_flare(pos, def.tracer_color.lerp(Color.WHITE, 0.5), 1.2, 0.4, target_vel)
 
 
 ## Fragment glints (twinkle = true) or sparks (twinkle = false). See Fx.Debris.
