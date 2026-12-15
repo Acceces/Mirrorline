@@ -13,6 +13,7 @@ Pass after `--` (parsed in `scripts/main.gd`):
 | `--log` | Print one line of every ship's state every 2 s (I=integrity, H=heat, d=distance to player, then the AI intent and relative speed) |
 | `--post=N` | Start with post-processing grade N (0 Baseline, 1 Jupiter; F2 cycles in battle, `visual_style.md`) |
 | `--cells=swarm,swarm` | Fit these abilities in the player's cell slots (`docs/abilities.md`) |
+| `--boosters=retro` | Fit this booster in the player's booster slot (`docs/abilities.md`) |
 | `--perf` | Print frame stats every 2 s: fps, frame avg / max, simulation time per frame (avg / max), draw calls, objects, nodes, projectiles and flares (with peaks), and render CPU / GPU time. Use a real window and `--disable-vsync` |
 | `--enemies=rival:2` | Override the enemy group for `--autostart` (more than one only for testing) |
 | `--screenshot=PATH` | Save a PNG of the window after `--shot-delay` seconds (default 5), then quit. Needs a real window, not `--headless` |

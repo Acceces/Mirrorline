@@ -22,7 +22,7 @@ All controls are fixed for now (fire groups and their per-group keys were remove
 | LMB | Face target + charge the railgun | **hold**: the nose tracks the target / railgun lead and the railgun charges (it fires when the charge completes; releasing resets the charge, 2026-12-15). **Double-click** locks facing on without charging (double-click again unlocks; HUD `TRACK LOCK`). Mouse steering is ignored while facing. (Was a middle-mouse toggle; the railgun auto-fired for part of 2026-12-07.) |
 | T | Next target | (was Space until 2026-12-06) |
 | RMB | Match target velocity | **hold**, or **double-click to lock** (HUD `MATCH LOCK`; Shift or another double-click unlocks); station-keeping, see below (was a Space toggle until 2026-12-07) |
-| 1 / 2 / 3 | Ability slots (labelled "Gear 1-3" in game since 2026-12-15) | **rebindable** (below); keys run across the slot categories: 1-2 cells, 3 countermeasure; interceptors, swarm, flares by default (was interceptors, flares, swarm until 2026-12-09; `abilities.md`); **hold** to use it again as soon as it's ready (spams interceptor charges); the 1-5 aim presets were removed 2026-12-07 |
+| 1 / 2 / 3 / 4 | Ability slots (labelled "Gear 1-4" in game since 2026-12-15) | **rebindable** (below); keys run across the slot categories: 1-2 cells, 3 countermeasure, 4 booster (added 2026-12-15); interceptors, swarm, flares by default (was interceptors, flares, swarm until 2026-12-09; `abilities.md`); **hold** to use it again as soon as it's ready (spams interceptor charges); the 1-5 aim presets were removed 2026-12-07 |
 | Mouse wheel | Camera zoom (distance) | |
 | Esc | Pause / resume | Enter aborts the battle |
 | Enter | Return to skirmish setup after the battle ends | |
@@ -76,7 +76,7 @@ The three ability keys can be changed in the loadout menu: each ability slot has
   the section header shows `<ACTION> IN USE` for 2 s.
 - Saved to `user://controls.cfg` (`Controls.SAVE_PATH`, section `keys`) and applied over the
   defaults at start (`Controls._load`). `Controls.REBINDABLE` lists the actions that may be
-  rebound (`ability_1`..`ability_3`); `Controls.bind` / `reset` / `action_text`, signal
+  rebound (`ability_1`..`ability_4`; a key missing from an older save keeps its default); `Controls.bind` / `reset` / `action_text`, signal
   `bindings_changed`.
 - The HUD ability chips, the F1 controls list and the key buttons show the current keys.
 

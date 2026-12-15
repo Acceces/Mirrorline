@@ -25,7 +25,7 @@ const HELP_ROWS := [
 	["Mouse", "Steer the nose"],
 	["LMB (hold)", "Face target and charge the railgun; double-click locks facing"],
 	["RMB", "Match target velocity (hold, double-click locks, Shift unlocks)"],
-	["@abilities", "Gear (cells, then countermeasure)"],
+	["@abilities", "Gear (cells, countermeasure, booster)"],
 	["T", "Next target"],
 	["C", "Camera mode (LOCK on target / FREE mouse-aim)"],
 	["Alt (FREE)", "Look around without steering"],
@@ -786,16 +786,23 @@ func _draw_half(c: Control, ctr: Vector2, s: Ship, side: float) -> void:
 	var int_col := UiStyle.health_color(int_r).lerp(UiStyle.TEXT_STRONG, 0.35)
 	# Integrity and ability chips (both halves) flash the accent colour once when they
 	# change (a hit, a charge spent or back, an ability used or ready again). User, 2026-12-07.
+	# Integrity going up flashes green (2026-12-16, user).
 	var f_int := _flash_change("%s|int" % s.get_instance_id(), int(ceilf(s.integrity)))
 	if f_int > 0.0:
+		# A heal (repair crews, emergency patch) flashes green; a hit the accent colour.
+		var healed := bool((_change_seen["%s|int" % s.get_instance_id()] as Dictionary).get("up", false))
+		var fl_col := UiStyle.GOOD if healed else UiStyle.ACCENT
+		var fl_txt := UiStyle.GOOD.lerp(Color.WHITE, 0.3) if healed else UiStyle.ACCENT_TEXT.lerp(Color.WHITE, 0.3)
 		var iw := UiStyle.body_font().get_string_size(int_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-		c.draw_rect(Rect2((edge - iw - 6.0) if mine else (edge - 2.0), ctr.y - 28.0, iw + 8.0, 24.0), Color(UiStyle.ACCENT, 0.35 * f_int), true)
-		int_col = int_col.lerp(UiStyle.ACCENT_TEXT.lerp(Color.WHITE, 0.3), f_int)
+		c.draw_rect(Rect2((edge - iw - 6.0) if mine else (edge - 2.0), ctr.y - 28.0, iw + 8.0, 24.0), Color(fl_col, 0.35 * f_int), true)
+		int_col = int_col.lerp(fl_txt, f_int)
 	_stext(c, Vector2(x0, ctr.y - 10.0), int_txt, int_col, 20, false, align, HALF_W)
 	# (Engine module readout removed 2026-12-15, user.)
 	# Events: only what needs a decision (below the chip column). A new one flashes the accent
 	# colour once, like the warnings.
-	var y := ctr.y + 52.0
+	# Starts under the last chip (2026-12-16, user: lines clipped into a fourth chip; was a fixed
+	# ctr.y + 52, right for three).
+	var y := ctr.y - 44.0 + maxi(s.abilities.size(), 3) * (CHIP_H + 4.0) + 18.0
 	for ev: Array in _half_events(s, mine):
 		# An enemy ability going off blips heavier (2026-12-09, user); its interceptor launches
 		# don't blip at all (user, same day), the line still shows.
@@ -852,6 +859,8 @@ func _flash_change(key: String, value: Variant) -> float:
 		return 0.0
 	var st: Dictionary = _change_seen[key]
 	if st["v"] != value:
+		# Direction of the last change (Integrity flashes green on a heal, 2026-12-16, user).
+		st["up"] = typeof(value) in [TYPE_INT, TYPE_FLOAT] and typeof(st["v"]) in [TYPE_INT, TYPE_FLOAT] and float(value) > float(st["v"])
 		st["v"] = value
 		st["t0"] = now
 	var f := clampf(1.0 - float(now - int(st["t0"])) / (WARN_FLASH_TIME * 1000.0), 0.0, 1.0)
@@ -875,6 +884,9 @@ func _half_events(s: Ship, mine: bool) -> Array:
 		out.append(["Repairing", dc_col, "dc|repair"])
 	if s.patch_time >= 0.0 and battle.elapsed - s.patch_time < 2.0:
 		out.append(["Emergency patch", dc_col, "dc|patch"])
+	# Overburn's cold drive (Boosters), both halves: no main drive until the pips run out.
+	if s.drive_cold_left > 0.0:
+		out.append(["Drive cold", UiStyle.WARNING if mine else UiStyle.GOOD, "boost|cold", 1.0 - s.drive_cold_left / Ability.OVERBURN_COLD])
 	if not mine:
 		# Any activation (2026-12-09, user): active ones while they last, instant ones (interceptors)
 		# for Ability.ANNOUNCE_TIME; a new line blips, so every enemy ability use pings.
@@ -882,7 +894,7 @@ func _half_events(s: Ship, mine: bool) -> Array:
 		for a: Ability in s.abilities:
 			if (a.active() or a.announce_left > 0.0) and not seen.has(a.id):
 				seen.append(a.id)
-				out.append(["%s  %s" % [a.display_name(), "active" if a.active() else "launched"], UiStyle.HOSTILE, "ability|" + a.id])
+				out.append(["%s  %s" % [a.display_name(), a.event_word()], UiStyle.HOSTILE, "ability|" + a.id])
 	return out
 
 

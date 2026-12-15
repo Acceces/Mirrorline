@@ -24,7 +24,7 @@ text only for what needs a decision.
 - **Each half:** the ship's name; its Integrity as one large number (tinted by health); (the
   engine module readout under it, 2026-12-09, was removed 2026-12-15, user); (APS pips removed with APS, 2026-12-09); an **event list** that appears only when something happens (`_half_events`);
   a **vertical column** of compact **ability chips** just outside the name / Integrity block
-  (key 1 on top; event lines start below the column), 68 px each (key and a three-letter code from
+  (key 1 on top; event lines start below the last chip, however many there are), 68 px each (key and a three-letter code from
   `Ability.abbr()`: INT, FLR, SWM, JAM, CLT, OVC; then RDY / seconds; a hairline bar; your
   chips carry the 1-3 keys). Narrowed from a 114 px row on user feedback, then stacked vertically.
   **Charge pips** (2026-12-07, user mock-up; replaced the `n/5` text): charge abilities
@@ -36,7 +36,9 @@ text only for what needs a decision.
 - **Events, yours:** a weapon charging (accent). A charge shows as `RAILGUN  CHARGING` plus 5
   **progress pips** on the line's outer side (`_progress_pips`, same look as the charge pips;
   replaced the `CHARGING 66%` text 2026-12-15, user: no percentages in the battle HUD). (Reloading / empty lines went with magazines 2026-12-09, overheat lines with heat 2026-12-08.)
-  **The target's:** threats in red (railgun charging; an ability active, or `<ability> launched`
+  **Both halves:** `Drive cold` with pips while Overburn's drive is cold (amber on yours, green
+  on the target's; 2026-12-15, `abilities.md` Boosters).
+  **The target's:** threats in red (railgun charging; an ability active, or `<ability> launched` (`fired` for Kick / Retro)
   for 2 s after any activation, so instant ones like interceptors also get a line and its blip:
   every enemy ability use pings, 2026-12-09 user; `Ability.announce_left`), openings in green
   (none since magazines went, 2026-12-09). On the target's chips a
@@ -46,6 +48,8 @@ text only for what needs a decision.
   On both halves, the Integrity number, the APS pips and each ability chip also flash the accent
   colour once when their value changes: a hit, a charge spent or back, an ability used, ready
   again or a charge spent / regained (`_flash_change`; the first sighting doesn't flash).
+  Integrity going **up** (repair crews, emergency patch) flashes **green** instead (2026-12-16,
+  user); while repairs run it flashes with each point regained.
 - **Centre:** range and closing speed above the ring, warnings stacking over them (a new
   warning flashes the accent colour once: accent text on an accent band, fading to its own
   colour over 0.7 s, `WARN_FLASH_TIME`); below it only

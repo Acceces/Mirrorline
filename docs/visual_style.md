@@ -129,7 +129,7 @@ explosion: white-hot core and orange fireball flashes, a strong lens flare, a fa
 sparks that cool (white, orange, dull red) and a slower cloud of tumbling glint shards that
 flicker as they spin; scaled 0.5-1 by warhead (swarm missiles and interceptors pop smaller). Was a
 small flash, a weak flare and 14 glints.
-Flashes (`spawn_flash` spheres) are unchanged. Cost: ~117-200 fps at the busiest moment of the
+Flashes (`spawn_flash`) were glowing spheres until 2026-12-15 (see Flashes below). Cost: ~117-200 fps at the busiest moment of the
 seed-3 duel (`--perf`).
 
 ## Outline / rim light experiments (2026-12-13, user): ended
@@ -154,6 +154,13 @@ did nothing against black space; the rim light traced backlit ships' silhouettes
 - Prefer **thin lines and tiny points** over glowing volumes. Size them with `Fx.screen_width` /
   `Fx.pixel_world` so they stay ~1–3 px on screen at any distance.
 - Hits make **fragments, not fireballs**: a 0.05–0.1 s pinpoint flash plus `Battle.spawn_debris`.
+- **Flashes are soft glows, not spheres** (2026-12-15, user: "all explosions look like big orange
+  spheres"). `Battle.spawn_flash` draws a camera-facing quad (`Fx.flash_quad`, reaching
+  `FLASH_SPREAD` 2.4 x the radius) with `Fx.flash_texture`: a float (HDR) radial glare profile
+  `1 / (1 + (r / 0.1)^2)^2`, windowed to 0 at the edge. Flashes run at 3-16x over white and AgX shows
+  dim tails, so flatter profiles (and 8-bit alpha, which banded into rings) still read as discs; now
+  only a small core is hot. The death blast's orange and deep-orange flashes last 0.6 / 0.9 s
+  (were 1.1 / 1.8 s, slightly larger), the shoot-down's orange flash 0.25 s (was 0.35 s).
 - Keep glow energies low (tracers 1.6, lasers 1.3); only drives, the sun and flashes should bloom.
 - Colour only for accents: red (heat, lasers, hostile), warm orange (gunfire, sparks).
 - Effects that lie along the player→target line (beams, the player's own tracers) go on
@@ -167,7 +174,7 @@ did nothing against black space; the rim light traced backlit ships' silhouettes
 | Impact glints | `Battle.spawn_impact` | damage x 0.5 glints (6–40), 15–60 m/s, 35° cone along the round, 1–2.5 s |
 | Railgun hit marker (2026-12-15, user) | `Battle.spawn_impact` | railgun hits only: white flash (4 px, 0.1 s) inside a flash in the slug colour (9 px, 0.25 s), plus a 1.2 lens flare; sized in screen pixels so it reads at any range |
 | Autocannon / missile hit markers (2026-12-15, user) | `Battle.spawn_impact` | autocannon: a 2.5 px pinpoint per round in the tracer colour (0.05 s); missiles: the shoot-down blast (`spawn_missile_kill`, k = damage / 40, 0.5–1) plus an orange 8 px x k flash (0.2 s) |
-| Ship death | `Battle.spawn_explosion` | flare + three flashes (white, orange, deep orange, up to 1.8 s), 120 fragments 150–450 m/s, 80 sparks, 220 glints 10–110 m/s for 3–7 s, 24-energy light; camera shake 0.15–0.7 by distance. All move with the dying ship |
+| Ship death | `Battle.spawn_explosion` | flare + three soft flashes (white, orange, deep orange, up to 0.9 s), 120 fragments 150–450 m/s, 80 sparks, 220 glints 10–110 m/s for 3–7 s, 24-energy light; camera shake 0.15–0.7 by distance. All move with the dying ship |
 | Wreck chunks | `Wreck` (`ships.md` Destruction) | 4–6 tumbling hull chunks, hot glow + spark trails, 0–2 secondary blasts (`Battle.spawn_secondary`) |
 | Drive plume | `Ship`, `drive_plume.gdshader` | 70 m x drive scale long (35% at idle-off fade), radius 2 -> 7.5 m x drive scale, lights in 0.12 s, dies in 0.45 s |
 | Radiators | `Ship._update_visuals` | emission 0.25 + 3 x heat^2, deep red |

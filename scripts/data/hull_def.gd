@@ -27,8 +27,8 @@ extends Resource
 # (Module slots were per hull until 2026-12-15; now the same on every ship: ModuleDef.SLOTS.)
 ## Ability slots per category (docs/abilities.md; Ability.CATEGORIES), and the defaults fitted.
 ## Future hulls get different counts; the campaign may buy more.
-@export var ability_slots: Dictionary = {"cells": 2, "countermeasures": 1}
-@export var default_abilities: Dictionary = {"cells": ["interceptors", "swarm"], "countermeasures": ["flares"]}
+@export var ability_slots: Dictionary = {"cells": 2, "countermeasures": 1, "boosters": 1}
+@export var default_abilities: Dictionary = {"cells": ["interceptors", "swarm"], "countermeasures": ["flares"], "boosters": ["kick"]}
 
 @export_group("Layout")
 ## Array of Dictionaries: {id, size ("S"/"M"/"L"/"XL", see WeaponDef.fits), type (mount geometry:

@@ -280,6 +280,12 @@ func _guide(dt: float) -> void:
 			has_target = true
 	if not has_target and _retarget():
 		return
+	# Ships and decoys move before projectiles in a step (Battle._sim_step), so tpos is already one
+	# step ahead of this missile. Take it back to the missile's moment, or the collision course ends
+	# up offset sideways by the target's sideways motion over one step (2026-12-16, user: missiles
+	# missed by 30-45 m once ships moved ~1 km/s across the line, outside the 25 m fuse).
+	if has_target and (target is Ship or target is Decoy):
+		tpos -= tvel * dt
 	if not has_target:
 		_miss()
 		return

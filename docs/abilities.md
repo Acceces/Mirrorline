@@ -40,13 +40,14 @@ ability belongs to one category (`Ability.DEFS[id]["category"]`, list in `Abilit
 |---|---|---|---|---|
 | **Cells** | 2 | 1, 2 | Interceptors, Missile Swarm | Interceptors, Missile Swarm |
 | **Countermeasures** | 1 | 3 | Flares (more to come; one option for now, user's call) | Flares |
+| **Boosters** (2026-12-15, user) | 1 | 4 | Kick, Retro, Overburn | Kick |
 - **The same ability may fill several slots of its category** (the "no ability twice" rule of
   2026-12-07 is gone): two cell slots means all swarm (two swarms, each with its own cooldown; a
   second one fired mid-ripple adds its 14 missiles), all interceptors (two racks, 5 charges each)
   or one of each. Cells are the offence-vs-defence choice.
 - Keys run across the categories in `Ability.CATEGORIES` order (cells first). **Key order changed:**
   1 / 2 / 3 were interceptors / flares / swarm, now interceptors / swarm / flares. `Ability.KEYS`
-  (3) caps the slots a ship can use until more ability keys exist.
+  (4 since Boosters, 2026-12-15; was 3) caps the slots a ship can use until more ability keys exist.
 - `config["abilities"]` is category -> [ids] (like `config["modules"]`; a category left out uses
   the hull's defaults); `Ability.list_for(hull, config)` builds the ship's list in key order.
   There is no empty slot any more.
@@ -90,6 +91,33 @@ AI (`AIController._use_abilities`, every reaction time): flares when 2+ missiles
 inside 6 km (1 when below half Integrity), with `dodge_chance`; coolant at 75% heat or
 overheated; overclock while pressing a weak target with heat below 35%, with `aggression`.
 Opponents list their abilities in `EnemyDef.abilities` (default all three).
+
+## Boosters (2026-12-15, user)
+Strap-on rockets for one hard push, all acting on the ship itself: **no deployables** (user: mines,
+floating plates and other things left in space are useless at this scale and speed). Charge gear
+(Kick, Retro) follows the charge rack module. Numbers in `Ability` (`KICK_DV`, `RETRO_DV`,
+`OVERBURN_MULT`, `OVERBURN_COLD`); state on `Ship` (`boost_dir`, `overburn_left`,
+`drive_cold_left`, saved in rewind snapshots as ship variables).
+| Gear | Uses | Effect |
+|---|---|---|
+| **Kick** (default) | 2 charges, one back every 20 s, 1 s apart | Instant 300 m/s velocity change toward the held movement keys (`thrust_input`), forward with none held; the AI sets `Ship.boost_dir` |
+| **Retro** | 1 charge, back in 25 s | Instantly cancels up to 400 m/s of velocity relative to the target (absolute with no live target) |
+| **Overburn** | 20 s cooldown | Main drive x2 for 3 s (`Ship.drive_mult`, also pulses and `burn_dv`), then the drive is **cold** for 3 s (no main drive); plume 1.6x longer, 1.3x wider while it runs |
+- **Look and sound:** Kick and Retro set off the **retired APS blast** (2026-12-16, user; the APS
+  hard kill's effect from `git show 4d7d4be^:scripts/battle/battle.gd`, `spawn_aps_kill`) on the
+  side opposite the push: a launcher flash and spark spray on the hull, a white-hot core, a ragged
+  fireball of six offset puffs, three dim embers, sparks and glints thrown away from the push, and a
+  lens flare, scaled by the push size. It keeps the ship's pre-push velocity, so the ship leaps away
+  from it. Sound: the pulse thump at lower level (the APS zap sound is gone) (`Battle.on_boost`).
+- **HUD:** a `Drive cold` line with pips on both halves while the drive is cold (amber on yours,
+  green on the target's: an opening); the target's Kick / Retro read `fired` (`Ability.event_word`,
+  def `"event"`), Overburn `active`.
+- **AI** (`AIController`): Kick goes with every railgun dodge (`_kick`, along the dodge direction,
+  tactical and not); Retro when closing 200 m/s faster than its pilot's `max_closing`; Overburn
+  while burning from beyond 20 km or dodging along the nose (chance 0.3 + aggression x 0.5).
+- Debug: `--boosters=retro` fits one in the player's slot (`debugging.md`).
+- Checked: replay + rewind MATCH with each booster (seeds 3, 7, 11) and the Wildcard (seed 5).
+  Balance not measured.
 
 ## Jammer (2026-12-07, removed 2026-12-08; user: "a missile counter that lets you dodge with good evasive manoeuvres")
 Flares break a missile's lock by chance; the Jammer instead makes the **pilot's flying** decide

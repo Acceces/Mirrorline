@@ -61,6 +61,12 @@ var _flare_spray_left := 0.0
 var _swarm_left := 0
 var _swarm_t := 0.0
 var _flare_spray_t := 0.0
+## Boosters (docs/abilities.md): the direction a controller wants Kick to push (world space,
+## zero = the RCS input, else forward; cleared every step), Overburn's seconds left and the
+## seconds the main drive stays cold after it.
+var boost_dir := Vector3.ZERO
+var overburn_left := 0.0
+var drive_cold_left := 0.0
 ## Orientation the attitude controller steers toward.
 var desired_basis := Basis.IDENTITY
 var target: Ship
@@ -221,6 +227,13 @@ func _update_abilities(dt: float) -> void:
 			var n := mini(2, _swarm_left)
 			_swarm_left -= n
 			battle.launch_swarm(self, n)
+	if overburn_left > 0.0:
+		overburn_left -= dt
+		if overburn_left <= 0.0:
+			overburn_left = 0.0
+			drive_cold_left = Ability.OVERBURN_COLD
+	elif drive_cold_left > 0.0:
+		drive_cold_left = maxf(drive_cold_left - dt, 0.0)
 	for i in ability_requests:
 		if i >= 0 and i < abilities.size() and abilities[i].ready():
 			var a := abilities[i]
@@ -232,6 +245,9 @@ func _update_abilities(dt: float) -> void:
 					continue
 			# Swarm: needs a live target (the cooldown isn't spent otherwise).
 			if a.id == "swarm" and (target == null or not target.alive):
+				continue
+			# Overburn: not while it runs or the drive is cold.
+			if a.id == "overburn" and (overburn_left > 0.0 or drive_cold_left > 0.0):
 				continue
 			a.start()
 			var used: Dictionary = battle._team_stats(team)["abilities"]
@@ -251,7 +267,22 @@ func _update_abilities(dt: float) -> void:
 					if _swarm_left <= 0:
 						_swarm_t = 0.0
 					_swarm_left += Ability.SWARM_COUNT
+				"kick":
+					var d := boost_dir if boost_dir.length_squared() > 0.01 else thrust_input
+					if d.length_squared() < 0.01:
+						d = forward()
+					d = d.normalized()
+					velocity += d * Ability.KICK_DV
+					battle.on_boost(self, d, 1.0, d * Ability.KICK_DV)
+				"retro":
+					var rel := velocity - (target.velocity if target != null and target.alive else Vector3.ZERO)
+					var dv := -rel.limit_length(Ability.RETRO_DV)
+					velocity += dv
+					battle.on_boost(self, dv.normalized() if dv.length_squared() > 1.0 else -forward(), clampf(dv.length() / Ability.RETRO_DV, 0.4, 1.0), dv)
+				"overburn":
+					overburn_left = float(a.def().get("duration", 3.0))
 	ability_requests.clear()
+	boost_dir = Vector3.ZERO
 
 
 func ability(ability_id: String) -> Ability:
@@ -321,23 +352,33 @@ func _update_translation(dt: float) -> void:
 	drive_throttle = 0.0
 	# Propellant is unlimited in battle (permanent since 2026-12-07, docs/ships.md).
 	accel = thrust_input.limit_length(1.0) * hull.rcs_accel
-	if main_drive and pulsed():
+	var mult := drive_mult()
+	if main_drive and mult <= 0.0:
+		pass  # Overburn's cold drive: no thrust.
+	elif main_drive and pulsed():
 		# Pulse drive (Orion): a kick of main_accel x pulse_interval when the next charge is
 		# ready, scaled by throttle_cap (fine burns use a smaller charge). No steady burn.
 		if _pulse_cd <= 0.0:
-			kick = forward() * hull.main_accel * engine.pulse_interval * throttle_cap
+			kick = forward() * hull.main_accel * mult * engine.pulse_interval * throttle_cap
 			_pulse_cd = engine.pulse_interval
 			pulse_glow = 1.0
 			battle.on_drive_pulse(self, throttle_cap)
 	elif main_drive:
 		# throttle_cap < 1 only for fine burns (velocity matching's last frames).
-		accel += forward() * hull.main_accel * throttle_cap
+		accel += forward() * hull.main_accel * mult * throttle_cap
 		drive_throttle = throttle_cap
 	_pulse_cd = maxf(_pulse_cd - dt, 0.0)
 	# last_accel leaves the pulse out: it is an instant kick, not an acceleration to extrapolate.
 	last_accel = accel
 	velocity += accel * dt + kick
 	global_position += velocity * dt
+
+
+## Main-drive thrust multiplier from Boosters: 0 while the drive is cold, Overburn's while it runs.
+func drive_mult() -> float:
+	if drive_cold_left > 0.0:
+		return 0.0
+	return Ability.OVERBURN_MULT if overburn_left > 0.0 else 1.0
 
 
 ## The engine fires pulses (Orion) instead of burning.
@@ -350,8 +391,8 @@ func pulsed() -> bool:
 ## Controllers scale throttle_cap by it for exact burns (velocity matching, retro).
 func burn_dv(dt: float) -> float:
 	if pulsed():
-		return hull.main_accel * engine.pulse_interval if _pulse_cd <= 0.0 else 0.0
-	return hull.main_accel * dt
+		return hull.main_accel * drive_mult() * engine.pulse_interval if _pulse_cd <= 0.0 else 0.0
+	return hull.main_accel * drive_mult() * dt
 
 
 # ------------------------------------------------------------------ damage
@@ -721,6 +762,10 @@ func _update_visuals(dt: float) -> void:
 	var pl := engine.plume_length if engine else 1.0
 	var tr := 1.9 * hull.drive_scale * pw * (0.6 + 0.4 * _plume_k) * flicker
 	var plen := PLUME_LENGTH * hull.drive_scale * pl * (0.35 + 0.65 * _plume_k) * flicker
+	if overburn_left > 0.0:
+		# Overburn: a longer, wider plume.
+		plen *= 1.6
+		tr *= 1.3
 	if _plume_mat:
 		_plume_mat.set_shader_parameter("intensity", _plume_k * flicker)
 	for p in _plumes:

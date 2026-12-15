@@ -8,7 +8,7 @@ signal bindings_changed
 
 const SAVE_PATH := "user://controls.cfg"
 ## Actions the player may rebind.
-const REBINDABLE := ["ability_1", "ability_2", "ability_3"]
+const REBINDABLE := ["ability_1", "ability_2", "ability_3", "ability_4"]
 
 const KEYS := {
 	"main_drive": [KEY_SHIFT],
@@ -33,6 +33,7 @@ const KEYS := {
 	"ability_1": [KEY_1],
 	"ability_2": [KEY_2],
 	"ability_3": [KEY_3],
+	"ability_4": [KEY_4],
 	"pause": [KEY_ESCAPE],
 	"confirm": [KEY_ENTER, KEY_KP_ENTER],
 	"help": [KEY_F1],
@@ -62,7 +63,7 @@ const LABELS := {
 	"replay_faster": "Replay: fast-forward (hold)", "replay_slower": "Replay: rewind (hold)", "replay_focus": "Replay: next ship",
 	"replay_restart": "Replay: restart", "replay_freecam": "Replay: free camera", "replay_tech": "Replay: technical mode", "pause": "Pause", "confirm": "Confirm",
 	"help": "Controls", "post_fx": "Post-processing grade", "zoom_in": "Zoom in", "zoom_out": "Zoom out",
-	"ability_1": "Gear 1", "ability_2": "Gear 2", "ability_3": "Gear 3",
+	"ability_1": "Gear 1", "ability_2": "Gear 2", "ability_3": "Gear 3", "ability_4": "Gear 4",
 }
 
 
@@ -129,7 +130,10 @@ func _load() -> void:
 	if cfg.load(SAVE_PATH) != OK:
 		return
 	for action: String in REBINDABLE:
-		var evs: Variant = cfg.get_value("keys", action, null)
+		# A key added after the save (ability_4, 2026-12-15) keeps its default.
+		if not cfg.has_section_key("keys", action):
+			continue
+		var evs: Variant = cfg.get_value("keys", action, [])
 		if not evs is Array or (evs as Array).is_empty():
 			continue
 		InputMap.action_erase_events(action)

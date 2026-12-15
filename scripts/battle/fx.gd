@@ -68,6 +68,57 @@ static func dot_texture() -> Texture2D:
 	return _dot
 
 
+static var _flash_tex: Texture2D
+static var _flash_quad: QuadMesh
+
+
+## A flash's soft glow (2026-12-15, user: flashes read as big orange spheres): a hot centre
+## falling off smoothly to nothing, so a flash has no hard edge. 2x2 units, drawn as a billboard.
+static func flash_texture() -> Texture2D:
+	if _flash_tex == null:
+		var grad := Gradient.new()
+		# Glare profile: a small hot core and a soft tail (1 / (1 + (r / 0.1)^2)^2), windowed to 0
+		# at the quad's edge. Flashes are 3-16x over white and AgX shows even dim tails, so a
+		# flatter profile still read as a disc; with this one only a small core is hot.
+		var offs := PackedFloat32Array()
+		var cols := PackedColorArray()
+		for i in 33:
+			var r := i / 32.0
+			var win := (1.0 - r * r) * (1.0 - r * r)
+			offs.append(r)
+			var q := 1.0 + (r / 0.1) * (r / 0.1)
+			cols.append(Color(1, 1, 1, win / (q * q)))
+		grad.offsets = offs
+		grad.colors = cols
+		var tex := GradientTexture2D.new()
+		tex.gradient = grad
+		tex.fill = GradientTexture2D.FILL_RADIAL
+		tex.fill_from = Vector2(0.5, 0.5)
+		tex.fill_to = Vector2(1.0, 0.5)
+		tex.width = 128
+		tex.height = 128
+		# Float texture: at 3-16x energy, 8-bit alpha steps showed as rings and a hard outer edge.
+		tex.use_hdr = true
+		_flash_tex = tex
+	return _flash_tex
+
+
+static func flash_quad() -> QuadMesh:
+	if _flash_quad == null:
+		_flash_quad = QuadMesh.new()
+		_flash_quad.size = Vector2(2, 2)
+	return _flash_quad
+
+
+## Material for one flash: additive, unshaded, camera-facing, the soft flash texture.
+static func new_flash_material(color: Color, energy := 3.0) -> StandardMaterial3D:
+	var m := new_glow_material(color, energy)
+	m.albedo_texture = flash_texture()
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	return m
+
+
 ## Spark material (shaders/spark.gdshader, the shared look for small bright particles). Cached per
 ## colour / mode. `batched`: a MultiMesh (velocity and seed in custom data, colour in instance
 ## colours); otherwise one MeshInstance per spark, with the instance uniforms `vel`, `tint`, `seed`,

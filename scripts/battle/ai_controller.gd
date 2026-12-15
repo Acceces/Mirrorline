@@ -278,6 +278,7 @@ func _evaluate_threats(dir_to_target: Vector3) -> void:
 			if m.charging and m.engaged_target == ship and m.charge > m.def.charge_time * 0.4:
 				if rng.randf() < pilot.dodge_chance:
 					_dodge(dir_to_target)
+					_kick(_dodge_dir)
 				_dodge_cooldown = DODGE_COOLDOWN
 				return
 	for p in battle.missiles:
@@ -359,9 +360,11 @@ func _start_rail_dodge() -> void:
 		_dodge_dir = nose_perp.normalized() if nose_perp.length() > 0.2 else FireControl.perpendicular(los).rotated(los, rng.randf() * TAU)
 		# Time to swing onto the line too.
 		_dodge_left += 0.4
+		_kick(_dodge_dir)
 		return
 	if style == "rcs":
 		_dodge_dir = FireControl.perpendicular(los).rotated(los, rng.randf() * TAU)
+		_kick(_dodge_dir)
 		return
 	# Nose well off the line of fire: the main drive along the nose is mostly sideways.
 	if nose_perp.length() > 0.5:
@@ -370,6 +373,7 @@ func _start_rail_dodge() -> void:
 	else:
 		# Random side across the line: the shooter can't pre-lean the lead.
 		_dodge_dir = FireControl.perpendicular(los).rotated(los, rng.randf() * TAU)
+	_kick(_dodge_dir)
 
 
 ## Abilities (docs/abilities.md), checked every reaction_time:
@@ -405,6 +409,15 @@ func _use_abilities(t: Ship) -> void:
 		_request("flares")
 	if near_unclaimed > 0 and (near_unclaimed > pd or hurt or rng.randf() < 0.15):
 		_request("interceptors")
+	# Boosters: Retro when closing 200 m/s faster than it ever wants to (after a kick or a long burn); Overburn on a long
+	# burn from range or a dodge along the nose (Kick goes with the railgun dodges, _kick).
+	if t.alive:
+		var to_t := t.global_position - ship.global_position
+		var closing := (ship.velocity - t.velocity).dot(to_t.normalized())
+		if closing > pilot.max_closing + 200.0:
+			_request("retro")
+		if ship.main_drive and (_dodge_burn_nose or to_t.length() > 20000.0) and rng.randf() < 0.3 + pilot.aggression * 0.5:
+			_request("overburn")
 	# Flares only decoy missiles already in flight when they go up: older pilots wait them out,
 	# tactical ones swarm straight into spent flares.
 	var swarm_ok := pilot.tactics or not t.ability_active("flares")
@@ -433,6 +446,13 @@ func _swarm_opening(t: Ship) -> bool:
 		if a.id == "flares" and not a.ready() and (pilot.tactics or not a.active()):
 			return true
 	return false
+
+
+## Kick (Boosters) along `dir`, if fitted and ready: the railgun dodge's instant push.
+func _kick(dir: Vector3) -> void:
+	if ship.ability("kick") != null and ship.ability("kick").ready():
+		ship.boost_dir = dir
+		_request("kick")
 
 
 func _request(ability_id: String) -> void:

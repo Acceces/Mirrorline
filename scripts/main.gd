@@ -56,6 +56,10 @@ func _ready() -> void:
 		var ab: Dictionary = config.get("abilities", {}).duplicate()
 		ab["cells"] = Array(String(_args["cells"]).split(","))
 		config["abilities"] = ab
+	if _args.has("boosters"):
+		var ab2: Dictionary = config.get("abilities", {}).duplicate()
+		ab2["boosters"] = Array(String(_args["boosters"]).split(","))
+		config["abilities"] = ab2
 	if _args.has("engine"):
 		config["modules"] = {"engine": [String(_args["engine"])]}
 	if _args.has("modules"):

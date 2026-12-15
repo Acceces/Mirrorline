@@ -1,18 +1,20 @@
 class_name Ability
 extends RefCounted
-## An in-battle ability fitted in one of the ship's ability slots (loadout menu, keys 1-3). Slots
+## An in-battle ability fitted in one of the ship's ability slots (loadout menu, keys 1-4). Slots
 ## come in categories (2026-12-09, user): the hull says how many of each (HullDef.ability_slots),
 ## each ability belongs to one category (DEFS "category"), and the same ability may fill several
 ## slots of its category (two swarms, two interceptor racks).
 ## Activated by a controller writing Ship.ability_requests; Ship.tick runs it. See
 ## docs/abilities.md.
 
-## Ability keys (ability_1 .. ability_3 in Controls): the most slots a ship can use for now.
-const KEYS := 3
+## Ability keys (ability_1 .. ability_4 in Controls): the most slots a ship can use for now
+## (4 since Boosters, 2026-12-15).
+const KEYS := 4
 ## Slot categories in key order: a ship's abilities are listed category by category.
 const CATEGORIES := [
 	{"id": "cells", "name": "Cells", "desc": "Missile gear for attack or defence."},
 	{"id": "countermeasures", "name": "Countermeasures", "desc": "Spoof or confuse incoming weapons."},
+	{"id": "boosters", "name": "Boosters", "desc": "Strap-on rockets for one hard push."},
 ]
 
 ## id -> definition. `cooldown` starts at activation (it includes `duration`). Charge abilities
@@ -56,7 +58,54 @@ const DEFS := {
 		"pros": ["3 charges", "Most missiles homing on you chase a flare and miss"],
 		"cons": ["One charge back every 20 s"],
 	},
+	# Boosters (2026-12-15, user): instant pushes on the ship itself (no deployables: the fight is
+	# too fast and wide for anything left behind). docs/abilities.md.
+	"kick": {
+		"category": "boosters",
+		"name": "Kick",
+		"short": "KICK",
+		"abbr": "KCK",
+		"event": "fired",
+		"duration": 0.0,
+		"cooldown": 1.0,
+		"charges": 2,
+		"recharge": 20.0,
+		"desc": "Instant 300 m/s push toward the held movement keys, forward with none held.",
+		"pros": ["2 charges", "Effective against railgun shots"],
+		"cons": ["One charge back every 20 s"],
+	},
+	"retro": {
+		"category": "boosters",
+		"name": "Retro",
+		"short": "RETRO",
+		"abbr": "RET",
+		"event": "fired",
+		"duration": 0.0,
+		"cooldown": 1.0,
+		"charges": 1,
+		"recharge": 25.0,
+		"desc": "Instantly cancels up to 400 m/s of velocity relative to the target.",
+		"pros": ["Effective against ships closing fast"],
+		"cons": ["One charge back every 25 s"],
+	},
+	"overburn": {
+		"category": "boosters",
+		"name": "Overburn",
+		"short": "OVERBURN",
+		"abbr": "OVB",
+		"duration": 3.0,
+		"cooldown": 20.0,
+		"desc": "Main drive at double thrust for 3 s, then cold for 3 s.",
+		"pros": [],
+		"cons": ["No main drive for 3 s after"],
+	},
 }
+## Boosters: Kick's push and Retro's largest velocity change (m/s); Overburn's main-drive
+## multiplier and the seconds the drive stays cold after it.
+const KICK_DV := 300.0
+const RETRO_DV := 400.0
+const OVERBURN_MULT := 2.0
+const OVERBURN_COLD := 3.0
 ## Missile Swarm: missiles per activation, launched SWARM_STEP s apart in pairs.
 const SWARM_COUNT := 14
 const SWARM_STEP := 0.1
@@ -104,6 +153,11 @@ func display_name() -> String:
 ## Three-letter code for compact HUD chips.
 func abbr() -> String:
 	return String(def().get("abbr", short_name().left(3)))
+
+
+## Word on the target's event line when it uses this ("launched" unless the def says otherwise).
+func event_word() -> String:
+	return "active" if active() else String(def().get("event", "launched"))
 
 
 func short_name() -> String:

@@ -1176,16 +1176,21 @@ func spawn_debris(pos: Vector3, base_vel: Vector3, dir: Vector3, n: int, speed: 
 	_fx_root.add_child(d)
 
 
+const FLASH_SPREAD := 2.4
+
+
 func spawn_flash(pos: Vector3, color: Color, radius: float, life := 0.25, energy := 5.0, vel := Vector3.ZERO) -> void:
+	# A soft billboard glow, not a sphere (2026-12-15, user: explosions were big orange balls). The
+	# quad reaches FLASH_SPREAD x radius so the falloff has room; the bright core stays ~radius.
 	var f := Fx.FxFade.new()
-	f.mesh = Fx.make_sphere_mesh()
+	f.mesh = Fx.flash_quad()
 	f.base_color = Color(color.r * energy, color.g * energy, color.b * energy)
-	f.mat = Fx.new_glow_material(color, energy)
+	f.mat = Fx.new_flash_material(color, energy)
 	f.material_override = f.mat
 	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	f.life = life
 	f.grow = 0.6
-	f.base_scale = Vector3.ONE * radius
+	f.base_scale = Vector3.ONE * radius * FLASH_SPREAD
 	f.velocity = vel
 	_fx_root.add_child(f)
 	f.global_position = pos
@@ -1210,6 +1215,37 @@ func on_drive_pulse(ship: Ship, k: float) -> void:
 		audio.drive_pulse(ship, k)
 
 
+## A booster fired (Kick / Retro, docs/abilities.md): the retired APS blast (2026-12-16, user; the
+## APS hard kill's effect from before APS was removed 2026-12-09), set off on the side opposite the
+## push where the strap-on rocket burns. A launcher flash and spark spray on the hull, then a
+## white-hot core, a ragged fireball of offset puffs, dim lingering embers, sparks and glints thrown
+## away from the push. It keeps the ship's velocity from before the push (`dv` = the push), so
+## the ship leaps away from the blast. `k` 0.4-1 by the size of the push. Visual
+## RNG only; the thump is the pulse boom at lower level.
+func on_boost(ship: Ship, push_dir: Vector3, k: float, dv := Vector3.ZERO) -> void:
+	var out := -push_dir
+	# Rides at the ship's velocity from before the push, so the ship visibly leaps away from it.
+	var vel := ship.velocity - dv
+	var mz := ship.global_position + out * ship.radius() * 0.6
+	var mpx := Fx.pixel_world(mz)
+	spawn_flash(mz, Color(1.0, 0.85, 0.6), maxf(1.5, mpx * 2.0), 0.08, 8.0, vel)
+	spawn_debris(mz, vel, out, 6, Vector2(80, 200), 15.0, Vector2(0.1, 0.3), Color(1.0, 0.7, 0.4), 4.0, 0.1, false)
+	var pos := mz + out * 6.0
+	var px := Fx.pixel_world(pos)
+	add_flare(pos, Color(1.0, 0.8, 0.55), 1.0 * k, 0.4, vel)
+	spawn_flash(pos, Color(1.0, 0.97, 0.9), maxf(3.0, px * 3.0) * k, 0.1, 12.0, vel)
+	for i in 6:
+		var off := Fx.vrand_unit() * Fx.vrand_range(1.5, 6.0) * k
+		spawn_flash(pos + off, Color(1.0, Fx.vrand_range(0.45, 0.7), 0.2), maxf(Fx.vrand_range(2.0, 4.5), px * 2.0) * k, Fx.vrand_range(0.35, 0.9), 4.0, vel + off * 6.0)
+	for i in 3:
+		var off := Fx.vrand_unit() * Fx.vrand_range(3.0, 8.0) * k
+		spawn_flash(pos + off, Color(0.5, 0.22, 0.1), maxf(Fx.vrand_range(4.0, 7.0), px * 2.5) * k, Fx.vrand_range(1.2, 1.8), 1.2, vel + off * 4.0)
+	spawn_debris(pos, vel, out, int(30 * k), Vector2(40, 180), 70.0, Vector2(0.8, 2.0), Color(1.0, 0.75, 0.45), 5.0, 0.25, false)
+	spawn_debris(pos, vel, out, int(10 * k), Vector2(20, 80), 40.0, Vector2(1.5, 3.0), Color(1, 1, 1), 2.5, 0.4, true)
+	if audio:
+		audio.drive_pulse(ship, 0.6 * k)
+
+
 func add_flare(pos: Vector3, color: Color, strength: float, life: float, vel := Vector3.ZERO) -> void:
 	if flares:
 		flares.add_transient(pos, color, strength, life, vel)
@@ -1226,7 +1262,7 @@ func spawn_missile_kill(pos: Vector3, vel: Vector3, k: float) -> void:
 	var px := Fx.pixel_world(pos)
 	add_flare(pos, Color(1.0, 0.85, 0.6), 1.5 * k, 0.55, vel)
 	spawn_flash(pos, Color(1.0, 0.97, 0.9), maxf(0.6, px * 3.0) * (0.6 + 0.4 * k), 0.08, 12.0, vel)
-	spawn_flash(pos, Color(1.0, 0.55, 0.2), maxf(1.2, px * 5.5) * (0.6 + 0.4 * k), 0.35, 4.0, vel)
+	spawn_flash(pos, Color(1.0, 0.55, 0.2), maxf(1.2, px * 5.5) * (0.6 + 0.4 * k), 0.25, 4.0, vel)
 	# Fast hot sparks (cool as they fly), then the slow glinting cloud.
 	spawn_debris(pos, vel, Vector3.ZERO, int(36 * k), Vector2(80, 260), 180.0, Vector2(0.35, 0.9), Color(1.0, 0.85, 0.6), 6.0, 0.3, false)
 	spawn_debris(pos, vel, Vector3.ZERO, int(48 * k), Vector2(8, 70), 180.0, Vector2(1.6, 3.5), Color(1, 1, 1), 3.0, 0.28, true)
@@ -1243,8 +1279,8 @@ func add_wreck(w: Wreck) -> void:
 func spawn_explosion(pos: Vector3, radius: float, vel := Vector3.ZERO) -> void:
 	add_flare(pos, Color(1.0, 0.9, 0.8), clampf(radius / 15.0, 1.0, 2.6), 0.9, vel)
 	spawn_flash(pos, Color(1.0, 0.97, 0.9), radius * 1.1, 0.35, 16.0, vel)
-	spawn_flash(pos, Color(1.0, 0.6, 0.25), radius * 0.7, 1.1, 6.0, vel)
-	spawn_flash(pos, Color(1.0, 0.35, 0.1), radius * 0.45, 1.8, 3.0, vel)
+	spawn_flash(pos, Color(1.0, 0.6, 0.25), radius * 0.6, 0.6, 6.0, vel)
+	spawn_flash(pos, Color(1.0, 0.35, 0.1), radius * 0.4, 0.9, 3.0, vel)
 	# Fast fragment shell, sparks, then the slow glint cloud.
 	spawn_debris(pos, vel, Vector3.ZERO, 120, Vector2(150, 450), 180.0, Vector2(0.6, 1.6), Color(1.0, 0.85, 0.6), 6.0, 0.35, false)
 	spawn_debris(pos, vel, Vector3.ZERO, 80, Vector2(60, 260), 180.0, Vector2(0.5, 1.4), Color(1.0, 0.5, 0.2), 5.0, 0.25, false)
