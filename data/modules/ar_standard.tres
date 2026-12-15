@@ -9,5 +9,5 @@ display_name = "Standard"
 short_name = "STANDARD"
 group = "armour"
 description = "Standard hull plating."
-pros = PackedStringArray("Every hit does normal damage")
+pros = PackedStringArray()
 cons = PackedStringArray()

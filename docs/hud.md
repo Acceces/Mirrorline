@@ -21,9 +21,8 @@ ring, the target on the right, each half the mirror of the other (`_draw_half(sh
 text only for what needs a decision.
 - **Ring arcs** carry the constant values: per side, Integrity (left = you, right = the target).
   The inner heat arc was removed with heat, 2026-12-08.
-- **Each half:** the ship's name; its Integrity as one large number (tinted by health); its
-  **engine module** in small caps under it (TORCH / VECTOR / COLD-GAS, readable on the enemy's
-  half too; 2026-12-09); (APS pips removed with APS, 2026-12-09); an **event list** that appears only when something happens (`_half_events`);
+- **Each half:** the ship's name; its Integrity as one large number (tinted by health); (the
+  engine module readout under it, 2026-12-09, was removed 2026-12-15, user); (APS pips removed with APS, 2026-12-09); an **event list** that appears only when something happens (`_half_events`);
   a **vertical column** of compact **ability chips** just outside the name / Integrity block
   (key 1 on top; event lines start below the column), 68 px each (key and a three-letter code from
   `Ability.abbr()`: INT, FLR, SWM, JAM, CLT, OVC; then RDY / seconds; a hairline bar; your
@@ -34,7 +33,9 @@ text only for what needs a decision.
   missing ones outlined; they drain from the outer end toward the chip (left to right on
   yours, mirrored on the target's) (`_charge_pips`). The chip then reads RDY when full, else seconds to
   the next charge, and its hairline bar shows that charge's progress.
-- **Events, yours:** a weapon charging (accent). (Reloading / empty lines went with magazines 2026-12-09, overheat lines with heat 2026-12-08.)
+- **Events, yours:** a weapon charging (accent). A charge shows as `RAILGUN  CHARGING` plus 5
+  **progress pips** on the line's outer side (`_progress_pips`, same look as the charge pips;
+  replaced the `CHARGING 66%` text 2026-12-15, user: no percentages in the battle HUD). (Reloading / empty lines went with magazines 2026-12-09, overheat lines with heat 2026-12-08.)
   **The target's:** threats in red (railgun charging; an ability active, or `<ability> launched`
   for 2 s after any activation, so instant ones like interceptors also get a line and its blip:
   every enemy ability use pings, 2026-12-09 user; `Ability.announce_left`), openings in green

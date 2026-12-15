@@ -19,7 +19,7 @@ All controls are fixed for now (fire groups and their per-group keys were remove
 | C | Camera mode: LOCK / FREE | LOCK (default): camera on the target, mouse steers the nose. FREE: mouse moves the camera, the ship turns toward where it points (mouse-aim); see camera.md |
 | Alt (FREE mode) | Look around without steering | the ship holds its heading; on release the view returns to the aim the ship was following |
 | Wheel (FREE mode) | Field of view 15–60° | instead of camera distance |
-| LMB | Face target + charge the railgun | **hold**: the nose tracks the target / railgun lead and the railgun charges (it fires when the charge completes; releasing bleeds the charge off). **Double-click** locks facing on without charging (double-click again unlocks; HUD `TRACK LOCK`). Mouse steering is ignored while facing. (Was a middle-mouse toggle; the railgun auto-fired for part of 2026-12-07.) |
+| LMB | Face target + charge the railgun | **hold**: the nose tracks the target / railgun lead and the railgun charges (it fires when the charge completes; releasing resets the charge, 2026-12-15). **Double-click** locks facing on without charging (double-click again unlocks; HUD `TRACK LOCK`). Mouse steering is ignored while facing. (Was a middle-mouse toggle; the railgun auto-fired for part of 2026-12-07.) |
 | T | Next target | (was Space until 2026-12-06) |
 | RMB | Match target velocity | **hold**, or **double-click to lock** (HUD `MATCH LOCK`; Shift or another double-click unlocks); station-keeping, see below (was a Space toggle until 2026-12-07) |
 | 1 / 2 / 3 | Ability slots | **rebindable** (below); keys run across the slot categories: 1-2 cells, 3 countermeasure; interceptors, swarm, flares by default (was interceptors, flares, swarm until 2026-12-09; `abilities.md`); **hold** to use it again as soon as it's ready (spams interceptor charges); the 1-5 aim presets were removed 2026-12-07 |
@@ -73,7 +73,7 @@ The three ability keys can be changed in the loadout menu: each ability slot has
   it, holding keeps requesting them all; the "denied" click plays only if none of them is ready.
   (Earlier the same day, taking another slot's key swapped the two.)
 - A key any other action uses (including replay keys such as F, V, Tab and the arrows) is refused:
-  the section header shows `TAKEN: <action>` for 2 s.
+  the section header shows `<ACTION> IN USE` for 2 s.
 - Saved to `user://controls.cfg` (`Controls.SAVE_PATH`, section `keys`) and applied over the
   defaults at start (`Controls._load`). `Controls.REBINDABLE` lists the actions that may be
   rebound (`ability_1`..`ability_3`); `Controls.bind` / `reset` / `action_text`, signal

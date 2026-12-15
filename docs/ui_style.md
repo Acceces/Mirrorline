@@ -87,6 +87,26 @@ Structure: a ~10-word impersonal description, then `+` pros (green), `–` notes
 Not ported yet: nested tooltip links (no linkable game terms exist yet).
 Tooltips only appear while the mouse is free (menus, pause), not while it steers the ship.
 
+**Writing style (2026-12-15, user; from the user's hand rewrite of every tooltip, commit 318bad9).**
+Applies to names, descriptions, pros / notes / cons and any tooltip text:
+- **No play advice.** Say what a thing is or does, never how to play it ("Dodges by burning",
+  "turn the nose and burn", "for a dodge build" were all cut).
+- **Plain, neutral descriptions.** No flavour or real-world tech ("One big fusion torch" ->
+  "Standard drive", "Spinal coil accelerator" -> "Magnetic accelerator", "flown by an ace" ->
+  "with a premade loadout").
+- **Short names without a category word** ("Drive", "Cluster", "Hull" dropped; Orion -> Pulse,
+  Thin Hull -> Thin, Plating -> Standard).
+- **No padding.** Cut lines that restate the mechanic or the obvious ("Needs a missile inbound",
+  "Every hit does normal damage"); empty pros / cons are fine. No tooltips for unbuilt features.
+- **Pros / cons as what it works against, without absolutes** ("Effective against ships close
+  up", "Useless against ships at range"; "Longest reach" -> "Long reach"). Superlatives only
+  for direct comparisons between options ("Strongest thrusters").
+- **Everyday words, terse.** "forward", not "along the nose"; articles may go ("fires all");
+  sentences instead of colon tails; game terms used literally ("PD target").
+- **No colons and no "steady"** (2026-12-15, user): "Dash: an instant kick" -> "Instant dash",
+  "Right-click: back to the default" -> "Right-click resets to the default", "Strong, steady main
+  drive" -> "Strong main drive". Applies to the F1 controls list too.
+
 ## Motion
 Nothing appears or disappears in one frame. Fast (< 0.4 s), sharp-edged, ease-out at most.
 | Motion | Time | Where |
@@ -103,6 +123,7 @@ Nothing appears or disappears in one frame. Fast (< 0.4 s), sharp-edged, ease-ou
 - [ ] Caps + letter-spaced labels; body text normal case
 - [ ] Every tooltip-bearing element has a dotted underline
 - [ ] Tooltip = description + pros / notes / cons; nothing duplicated from the panel
+- [ ] Text follows the writing style under Tooltips (no play advice, plain, no padding)
 - [ ] Buttons show action (+ cost when there is one); disabled with the reason in the tooltip
 - [ ] Locked content hidden; temporarily unavailable content greyed
 - [ ] Multipliers as "1.5x"

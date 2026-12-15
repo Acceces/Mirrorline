@@ -266,7 +266,7 @@ func _ability_row(cid: String, slot: int, slots: int, key_i: int, ability_id: St
 		if ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
 			_capturing = -1
 			Controls.reset("ability_%d" % (key_i + 1)))
-	Tooltips.attach(kb, Tooltips.compose("The key that fires this slot.", [], ["Click, then press a key or mouse button (Esc cancels)", "Right-click: back to the default", "Slots may share a key: one press fires all"]))
+	Tooltips.attach(kb, Tooltips.compose("The key that fires this slot.", [], ["Click, then press a key or mouse button (Esc cancels)", "Right-click resets to the default", "Slots may share a key and fire together"]))
 	row.add_child(kb)
 	_key_buttons.append(kb)
 	var cap := cid.trim_suffix("s").to_upper() + ("  %d" % (slot + 1) if slots > 1 else "")
@@ -326,7 +326,7 @@ func _input(event: InputEvent) -> void:
 		return
 	var clash: String = Controls.bind("ability_%d" % (key_i + 1), event)
 	if clash != "":
-		_refresh_keys("TAKEN: " + clash.to_upper())
+		_refresh_keys(clash.to_upper() + " IN USE")
 		get_tree().create_timer(2.0).timeout.connect(func() -> void:
 			if is_instance_valid(self):
 				_refresh_keys())
@@ -381,7 +381,7 @@ func _hardpoint_row(hp: Dictionary, weapon_id: String, pd_on: bool) -> ConsoleCa
 	var takes: Array = []
 	for w in GameDB.weapons_for_hardpoint(hp):
 		takes.append(w.display_name)
-	Tooltips.attach(name_label, Tooltips.compose(MOUNT_INFO.get(mount_type, ""), [], ["Takes: " + ", ".join(takes)]))
+	Tooltips.attach(name_label, Tooltips.compose(MOUNT_INFO.get(mount_type, ""), [], ["Fits " + ", ".join(takes)]))
 	row.add_child(name_label)
 
 	var opt := OptionButton.new()

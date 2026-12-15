@@ -11,7 +11,7 @@ extends RefCounted
 const KEYS := 3
 ## Slot categories in key order: a ship's abilities are listed category by category.
 const CATEGORIES := [
-	{"id": "cells", "name": "Cells", "desc": "Launch cells: missiles fired as an ability, for attack or defence."},
+	{"id": "cells", "name": "Cells", "desc": "Missiles fired as an ability, for attack or defence."},
 	{"id": "countermeasures", "name": "Countermeasures", "desc": "Spoof or confuse incoming weapons."},
 ]
 

@@ -13,24 +13,25 @@ const RING_R := 118.0
 const RING_GAP := 16.0
 const LINE_H := 17.0
 const CENTER_W := 760.0
+const PROGRESS_PIPS := 5  ## pips in an event line's progress row (railgun charge)
 ## Room the overlay needs above and below the ring (enemy block + warnings; tags + abilities).
 const TOP_H := 70.0
 const BOTTOM_H := 60.0
 const HELP_ROWS := [
-	["Shift", "Main drive: pushes along the nose"],
+	["Shift", "Main drive"],
 	["W A S D", "RCS forward / left / back / right (camera relative)"],
 	["E / Q", "RCS up / down"],
-	["R (hold)", "Stop: turn and burn your own speed off"],
+	["R (hold)", "Stop"],
 	["Mouse", "Steer the nose"],
 	["LMB (hold)", "Face target and charge the railgun; double-click locks facing"],
-	["RMB", "Match target velocity: hold, or double-click to lock (Shift unlocks)"],
-	["@abilities", "Abilities: cells, then countermeasure"],
+	["RMB", "Match target velocity (hold, double-click locks, Shift unlocks)"],
+	["@abilities", "Abilities (cells, then countermeasure)"],
 	["T", "Next target"],
-	["C", "Camera mode: LOCK on target / FREE (mouse-aim)"],
+	["C", "Camera mode (LOCK on target / FREE mouse-aim)"],
 	["Alt (FREE)", "Look around without steering"],
-	["Wheel", "Camera zoom (FREE: field of view)"],
+	["Wheel", "Camera zoom (field of view in FREE)"],
 	["Esc", "Pause"],
-	["F2", "Post-processing preset (Shift: back)"],
+	["F2", "Post-processing preset (Shift goes back)"],
 ]
 
 var battle: Battle
@@ -791,9 +792,7 @@ func _draw_half(c: Control, ctr: Vector2, s: Ship, side: float) -> void:
 		c.draw_rect(Rect2((edge - iw - 6.0) if mine else (edge - 2.0), ctr.y - 28.0, iw + 8.0, 24.0), Color(UiStyle.ACCENT, 0.35 * f_int), true)
 		int_col = int_col.lerp(UiStyle.ACCENT_TEXT.lerp(Color.WHITE, 0.3), f_int)
 	_stext(c, Vector2(x0, ctr.y - 10.0), int_txt, int_col, 20, false, align, HALF_W)
-	# Engine module, readable on both halves (docs/modules.md).
-	if s.engine:
-		_stext(c, Vector2(x0, ctr.y + 8.0), s.engine.short_name, UiStyle.TEXT_MUTED, 9, true, align, HALF_W)
+	# (Engine module readout removed 2026-12-15, user.)
 	# Events: only what needs a decision (below the chip column). A new one flashes the accent
 	# colour once, like the warnings.
 	var y := ctr.y + 52.0
@@ -812,6 +811,11 @@ func _draw_half(c: Control, ctr: Vector2, s: Ship, side: float) -> void:
 			c.draw_rect(Rect2(bx, y - 10.0, tw + 12.0, 14.0), Color(UiStyle.ACCENT, 0.35 * flash), true)
 			col = col.lerp(UiStyle.ACCENT_TEXT.lerp(Color.WHITE, 0.3), flash)
 		_stext(c, Vector2(x0, y), ev[0], col, 9, true, align, HALF_W)
+		if ev.size() > 3:
+			# Progress as pips on the outer side of the line (no percentages, 2026-12-15, user).
+			var tw2 := UiStyle.label_font().get_string_size(String(ev[0]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
+			var px := (x0 + HALF_W - tw2 - 8.0 - PROGRESS_PIPS * 5.0) if mine else (x0 + tw2 + 8.0)
+			_progress_pips(c, Vector2(px, y - 8.0), float(ev[3]), col)
 		y += 14.0
 	# Ability chips in a vertical column just outside the name / Integrity block, key 1 on top
 	# (key numbers only on your side). User layout, 2026-12-07.
@@ -863,7 +867,7 @@ func _half_events(s: Ship, mine: bool) -> Array:
 		var st := m.status_text()
 		var nm := m.def.display_name
 		if m.charging:
-			out.append(["%s  %s" % [nm, st], UiStyle.ACCENT_TEXT if mine else UiStyle.HOSTILE, m.id + "|charge"])
+			out.append(["%s  %s" % [nm, st], UiStyle.ACCENT_TEXT if mine else UiStyle.HOSTILE, m.id + "|charge", m.charge / maxf(m.def.charge_time, 0.001)])
 	if not mine:
 		# Any activation (2026-12-09, user): active ones while they last, instant ones (interceptors)
 		# for Ability.ANNOUNCE_TIME; a new line blips, so every enemy ability use pings.
@@ -938,6 +942,22 @@ func _charge_pips(c: Control, r: Rect2, a: Ability, mine: bool, col: Color) -> v
 			c.draw_rect(pr.grow(-0.5), Color(UiStyle.TEXT_FAINT, 0.9), false, 1.0)
 			if fill > 0.0:
 				c.draw_rect(Rect2(x, y + ph * (1.0 - fill), pw, ph * fill), Color(col, 0.45), true)
+
+
+## A row of PROGRESS_PIPS slim bars from `pos` (top-left) for a 0-1 progress: full ones filled,
+## the one filling filled from the bottom, the rest outlined (same look as the charge pips).
+func _progress_pips(c: Control, pos: Vector2, ratio: float, col: Color) -> void:
+	var pw := 3.0
+	var ph := 8.0
+	for i in PROGRESS_PIPS:
+		var pr := Rect2(pos.x + i * 5.0, pos.y, pw, ph)
+		var fill := clampf(ratio * PROGRESS_PIPS - float(i), 0.0, 1.0)
+		if fill >= 1.0:
+			c.draw_rect(pr, col, true)
+		else:
+			c.draw_rect(pr.grow(-0.5), Color(UiStyle.TEXT_FAINT, 0.9), false, 1.0)
+			if fill > 0.0:
+				c.draw_rect(Rect2(pr.position.x, pos.y + ph * (1.0 - fill), pw, ph * fill), Color(col, 0.45), true)
 
 
 ## Text pieces drawn in a row centred on `cx`: [text, colour, caps, size].

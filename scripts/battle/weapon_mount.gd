@@ -196,7 +196,7 @@ func shutdown() -> void:
 
 func status_text() -> String:
 	if charging:
-		return "CHARGING %d%%" % int(charge / def.charge_time * 100.0)
+		return "CHARGING"  # progress shown as pips by the HUD (2026-12-15)
 	if engaged_target == null:
 		return "NO TARGET"
 	if engaged_target is Projectile:
@@ -309,8 +309,9 @@ func _tick_charge(dt: float, wants: bool) -> void:
 			charging = false
 			_shoot_projectile()
 	else:
+		# A cancelled charge resets (2026-12-15, user; it used to bleed off at 2x).
 		charging = false
-		charge = maxf(charge - dt * 2.0, 0.0)
+		charge = 0.0
 
 
 func _fire(dt: float) -> void:
