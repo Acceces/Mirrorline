@@ -4,10 +4,10 @@
 
 [resource]
 script = ExtResource("1_md")
-id = "fc_standard"
+id = "rk_standard"
 display_name = "Standard"
 short_name = "STANDARD"
-group = "fire_control"
-description = "Balanced fire control."
+group = "charge_rack"
+description = "Standard charge rack."
 pros = PackedStringArray()
 cons = PackedStringArray()

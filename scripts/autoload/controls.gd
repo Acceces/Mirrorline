@@ -62,7 +62,7 @@ const LABELS := {
 	"replay_faster": "Replay: fast-forward (hold)", "replay_slower": "Replay: rewind (hold)", "replay_focus": "Replay: next ship",
 	"replay_restart": "Replay: restart", "replay_freecam": "Replay: free camera", "replay_tech": "Replay: technical mode", "pause": "Pause", "confirm": "Confirm",
 	"help": "Controls", "post_fx": "Post-processing grade", "zoom_in": "Zoom in", "zoom_out": "Zoom out",
-	"ability_1": "Ability 1", "ability_2": "Ability 2", "ability_3": "Ability 3",
+	"ability_1": "Gear 1", "ability_2": "Gear 2", "ability_3": "Gear 3",
 }
 
 

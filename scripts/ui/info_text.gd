@@ -31,14 +31,14 @@ static func enemy(e: EnemyDef) -> String:
 			names.append(w.display_name)
 	var notes: Array = [
 		"Pilot: %s" % e.pilot.display_name,
-		"Random weapons and abilities every battle" if e.randomized else "Armed with %s" % ", ".join(names),
+		"Random weapons and gear every battle" if e.randomized else "Armed with %s" % ", ".join(names),
 	]
 	var pros: Array = []
 	var cons: Array = []
 	if not e.randomized:
 		# Its modules (docs/modules.md: readable from the other side).
 		var mods: Array = []
-		for mid: Variant in Ship.module_list(h, e.modules):
+		for mid: Variant in Ship.module_list(e.modules):
 			mods.append(GameDB.get_module(String(mid)).display_name)
 		if not mods.is_empty():
 			notes.append("Modules: %s" % ", ".join(mods))

@@ -68,21 +68,8 @@ var confidence := 0.0
 var _salvo_left := 0
 var _salvo_timer := 0.0
 
-# --- fire control module (docs/modules.md), copied from Ship.fire_control at setup
-var fire_odds := FAW_CONFIDENCE
-var rail_odds := RAIL_AUTO_CONFIDENCE
-var missile_range := MISSILE_ODDS_RANGE
-var ai_odds_scale := 1.0
-var lead_accel := false
-var spread_scale := 1.0
-## > 0: strike missiles are held and released this many at a time (Salvo).
-var salvo_size := 0
-var pd_acquire_scale := 1.0
-var pd_walk_time := PD_WALK_TIME
-var pd_only := false
 ## Seconds between missiles of one release.
 const SALVO_GAP := 0.18
-const SALVO_GAP_HELD := 0.1
 
 
 func _init(p_ship: Ship, p_hp: Dictionary, p_def: WeaponDef) -> void:
@@ -90,18 +77,6 @@ func _init(p_ship: Ship, p_hp: Dictionary, p_def: WeaponDef) -> void:
 	hp = p_hp
 	def = p_def
 	id = String(hp.get("id", ""))
-	var fc := p_ship.fire_control
-	if fc:
-		fire_odds = fc.fc_fire_odds
-		rail_odds = fc.fc_rail_odds
-		missile_range = fc.fc_missile_range
-		ai_odds_scale = fc.fc_ai_odds_scale
-		lead_accel = fc.fc_lead_accel
-		spread_scale = fc.fc_spread
-		salvo_size = fc.fc_salvo
-		pd_acquire_scale = fc.fc_pd_acquire
-		pd_walk_time = PD_WALK_TIME * fc.fc_pd_walk
-		pd_only = fc.fc_pd_only
 
 
 ## Range at which it starts firing at a ship on its own (spawn distance, Battle._engage_range):
@@ -152,7 +127,7 @@ func update_solution(dt: float) -> void:
 	if engaged_target is Projectile and engaged_target != _pd_track:
 		_pd_track = engaged_target
 		_pd_track_time = 0.0
-		_pd_settle = def.pd_acquire_time * pd_acquire_scale
+		_pd_settle = def.pd_acquire_time
 	elif engaged_target is Projectile:
 		_pd_track_time += dt
 	_compute_solution()
@@ -191,12 +166,12 @@ func update_fire(dt: float) -> void:
 	var pd_engaging := pd_mode and engaged_target is Projectile and _pd_settle <= 0.0
 	var wants := pd_engaging
 	if not wants and fire_level > 0:
-		wants = fire_level >= 2 or confidence >= fire_odds or (charging and def.charge_time > 0.0)
+		wants = fire_level >= 2 or confidence >= FAW_CONFIDENCE or (charging and def.charge_time > 0.0)
 		if fire_level == 1 and def.charge_time > 0.0 and not charging:
-			wants = confidence >= rail_odds and (lead_accel or _target_side_accel() <= RAIL_AUTO_MAX_SIDE_ACCEL)
+			wants = confidence >= RAIL_AUTO_CONFIDENCE and _target_side_accel() <= RAIL_AUTO_MAX_SIDE_ACCEL
 		if ship.ai_fire_all and not charging:
 			var min_odds := ship.ai_railgun_min_odds if def.charge_time > 0.0 else ship.ai_min_odds
-			if confidence < maxf(min_odds, AI_MIN_CONFIDENCE) * ai_odds_scale:
+			if confidence < maxf(min_odds, AI_MIN_CONFIDENCE):
 				wants = false
 	if engaged_target is Projectile and _pd_settle > 0.0:
 		wants = false  # still acquiring the missile
@@ -245,7 +220,7 @@ func status_text() -> String:
 		return "NEXT %.1fs" % cooldown
 	if cooldown > 0.0:
 		return "CYCLING"
-	if fire_level == 1 and confidence < fire_odds:
+	if fire_level == 1 and confidence < FAW_CONFIDENCE:
 		return "LOW ODDS"
 	return "READY"
 
@@ -265,8 +240,6 @@ func _pick_target() -> void:
 		if m:
 			engaged_target = m
 			return
-		if pd_only:
-			return  # PD priority: point-defence guns never turn on the ship
 	if ship.target and ship.target.alive:
 		engaged_target = ship.target
 
@@ -284,8 +257,6 @@ func _compute_solution() -> void:
 		var t := engaged_target as Ship
 		tpos = t.global_transform * (ship.aim_local if t == ship.target else Vector3.ZERO)
 		tvel = t.velocity
-		if lead_accel:
-			tacc = t.last_accel  # Predictive: assume it keeps accelerating as it is now
 	else:
 		var p := engaged_target as Projectile
 		tpos = p.global_position
@@ -325,10 +296,10 @@ func _estimate_confidence(dist: float) -> float:
 		return 1.0
 	match def.kind:
 		WeaponDef.Kind.MISSILE:
-			return 1.0 if dist <= def.max_range * missile_range else 0.0
+			return 1.0 if dist <= def.max_range * MISSILE_ODDS_RANGE else 0.0
 	var t := engaged_target as Ship
 	var size := t.radius() * 0.6
-	var spread_miss := dist * tan(deg_to_rad(def.spread_deg * spread_scale))
+	var spread_miss := dist * tan(deg_to_rad(def.spread_deg))
 	# Without RCS a target dodges by turning and burning: allow a fraction of its main drive.
 	var dodge := 0.5 * maxf(t.hull.rcs_accel, t.hull.main_accel * DODGE_ACCEL_FRACTION) * lead_time * lead_time
 	return clampf(size / maxf(spread_miss + dodge, 0.01), 0.0, 1.0)
@@ -354,11 +325,7 @@ func _fire(dt: float) -> void:
 	match def.kind:
 		WeaponDef.Kind.MISSILE:
 			_salvo_timer = 0.0
-			if is_stream() and salvo_size > 0:
-				# Salvo fire control: hold the stream and release salvo_size at once.
-				_salvo_left = salvo_size
-				cooldown = stream_interval() * salvo_size * Battle.rng.randf_range(0.85, 1.15)
-			elif is_stream():
+			if is_stream():
 				# Irregular stream (2026-12-07): the gap to the next launch varies 45-155% of the
 				# interval, and 1 in 5 launches is a pair (the gap after it doubles), so the
 				# average rate is unchanged. Gameplay RNG: deterministic in replays.
@@ -381,7 +348,7 @@ func _tick_salvo(dt: float) -> void:
 	if not ship.alive:
 		_salvo_left = 0
 		return
-	_salvo_timer = SALVO_GAP_HELD if salvo_size > 0 and is_stream() else SALVO_GAP
+	_salvo_timer = SALVO_GAP
 	_salvo_left -= 1
 	var tgt: Object = engaged_target
 	if tgt == null:
@@ -399,10 +366,8 @@ func _shoot_projectile() -> void:
 	var walk := 0.0
 	# Autocannon PD walk-in: sustained fire on one missile tightens the group and covers its weave.
 	if def.kind == WeaponDef.Kind.KINETIC and pd_mode and engaged_target is Projectile:
-		walk = clampf(_pd_track_time / pd_walk_time, 0.0, 1.0)
+		walk = clampf(_pd_track_time / PD_WALK_TIME, 0.0, 1.0)
 		spread *= lerpf(1.0, PD_WALK_MIN, walk)
-	else:
-		spread *= spread_scale
 	var dir := FireControl.spread(gun_dir(), spread)
 	var p := ship.battle.spawn_projectile(def, ship, muzzle(), ship.velocity + dir * def.muzzle_speed, engaged_target)
 	# Stream fire: rapid kinetic guns only (not the charged railgun, which always fires from the

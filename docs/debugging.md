@@ -6,7 +6,7 @@ Pass after `--` (parsed in `scripts/main.gd`):
 | Flag | Effect |
 |---|---|
 | `--autostart` | Skip the menu and launch the test config (default loadout and abilities in a duel against the Rival) |
-| `--modules=a,b` | Fit these modules by id, any group (e.g. `fc_salvo,ar_whipple`; `docs/modules.md`). `--engine=ID` still fits an engine |
+| `--modules=a,b` | Fit these modules by id, any group (e.g. `vector,ar_whipple`; `docs/modules.md`). `--engine=ID` still fits an engine |
 | `--autopilot` | The player ship is flown by the AI (no input needed) |
 | `--seed=N` | Fixed battle seed; with `--fixed-fps 30` a windowed run plays exactly the same battle as a headless one (screenshot a moment found headless) |
 | `--flee` | With `--autopilot`: the player ship burns straight away from its target at full thrust (missile pursuit test; pair with `--pd=cells` and no PD weapons) |

@@ -13,7 +13,7 @@ extends Node
 ##   --post=N             start with post-processing preset N (0 Baseline, 1 Jupiter; F2 cycles)
 ##   --cells=a,b          fit these cell abilities (e.g. swarm,swarm; docs/abilities.md)
 ##   --engine=ID          fit this engine module (torch / vector / coldgas; docs/modules.md)
-##   --modules=a,b        fit these modules (any group, e.g. fc_salvo,ar_whipple; docs/modules.md)
+##   --modules=a,b        fit these modules (any group, e.g. vector,ar_whipple; docs/modules.md)
 ##   --seed=N             fixed battle seed (with --fixed-fps: the same battle every run)
 ##   --flee               with --autopilot: the player burns away from its target (missile pursuit test)
 ##   --log                print a ship-state line every 2 s

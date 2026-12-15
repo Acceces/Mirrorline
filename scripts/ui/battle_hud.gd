@@ -25,7 +25,7 @@ const HELP_ROWS := [
 	["Mouse", "Steer the nose"],
 	["LMB (hold)", "Face target and charge the railgun; double-click locks facing"],
 	["RMB", "Match target velocity (hold, double-click locks, Shift unlocks)"],
-	["@abilities", "Abilities (cells, then countermeasure)"],
+	["@abilities", "Gear (cells, then countermeasure)"],
 	["T", "Next target"],
 	["C", "Camera mode (LOCK on target / FREE mouse-aim)"],
 	["Alt (FREE)", "Look around without steering"],
@@ -868,6 +868,13 @@ func _half_events(s: Ship, mine: bool) -> Array:
 		var nm := m.def.display_name
 		if m.charging:
 			out.append(["%s  %s" % [nm, st], UiStyle.ACCENT_TEXT if mine else UiStyle.HOSTILE, m.id + "|charge", m.charge / maxf(m.def.charge_time, 0.001)])
+	# Damage control (docs/modules.md), both halves: repairs running, and the emergency patch for
+	# 2 s after it fires. Green on yours, amber on the target's (its recovery is a threat).
+	var dc_col := UiStyle.GOOD if mine else UiStyle.WARNING
+	if s.repairing:
+		out.append(["Repairing", dc_col, "dc|repair"])
+	if s.patch_time >= 0.0 and battle.elapsed - s.patch_time < 2.0:
+		out.append(["Emergency patch", dc_col, "dc|patch"])
 	if not mine:
 		# Any activation (2026-12-09, user): active ones while they last, instant ones (interceptors)
 		# for Ability.ANNOUNCE_TIME; a new line blips, so every enemy ability use pings.
@@ -891,7 +898,7 @@ func _ability_chip(c: Control, r: Rect2, a: Ability, key: String, mine: bool) ->
 		# full, else the seconds to the next charge, and its bar fills with that charge.
 		var whole := int(a.charges)
 		var full := whole >= a.max_charges()
-		var next := (1.0 - (a.charges - float(whole))) * float(a.def().get("recharge", 10.0))
+		var next := (1.0 - (a.charges - float(whole))) * a.recharge_time()
 		state = "RDY" if full else "%.0fs" % ceilf(next)
 		col = (UiStyle.GOOD if whole > 0 else UiStyle.TEXT_MUTED) if mine else (UiStyle.WARNING if whole > 0 else UiStyle.GOOD)
 		ratio = 1.0 if full else a.charges - float(whole)

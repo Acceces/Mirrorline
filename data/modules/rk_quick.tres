@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ModuleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/module_def.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+id = "rk_quick"
+display_name = "Quick"
+short_name = "QUICK"
+group = "charge_rack"
+description = "A smaller, faster rack for charge gear."
+pros = PackedStringArray("Charges come back 40% faster")
+cons = PackedStringArray("1 fewer charge on all charge gear")
+rk_charges = -1
+rk_recharge = 0.6

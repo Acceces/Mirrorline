@@ -11,7 +11,7 @@ extends RefCounted
 const KEYS := 3
 ## Slot categories in key order: a ship's abilities are listed category by category.
 const CATEGORIES := [
-	{"id": "cells", "name": "Cells", "desc": "Missiles fired as an ability, for attack or defence."},
+	{"id": "cells", "name": "Cells", "desc": "Missile gear for attack or defence."},
 	{"id": "countermeasures", "name": "Countermeasures", "desc": "Spoof or confuse incoming weapons."},
 ]
 
@@ -79,6 +79,9 @@ var charges := -1.0
 ## Seconds an activation stays announced on the HUD (an enemy's event line and its blip, even for
 ## abilities with no duration, like interceptors; 2026-12-09, user).
 var announce_left := 0.0
+## Charge rack module (docs/modules.md): extra charges and recharge-time multiplier.
+var charge_bonus := 0
+var recharge_scale := 1.0
 ## Activations so far (the own-ability blip plays once per new one; BattleAudio).
 var uses := 0
 const ANNOUNCE_TIME := 2.0
@@ -112,7 +115,12 @@ func ready() -> bool:
 
 
 func max_charges() -> int:
-	return int(def().get("charges", 0))
+	return maxi(int(def().get("charges", 0)) + charge_bonus, 1)
+
+
+## Seconds per charge (charge rack scaled).
+func recharge_time() -> float:
+	return float(def().get("recharge", 10.0)) * recharge_scale
 
 
 func active() -> bool:
@@ -133,7 +141,7 @@ func tick(dt: float) -> void:
 	announce_left = maxf(announce_left - dt, 0.0)
 	cooldown_left = maxf(cooldown_left - dt, 0.0)
 	if charges >= 0.0 and charges < float(max_charges()):
-		charges = minf(charges + dt / float(def().get("recharge", 10.0)), float(max_charges()))
+		charges = minf(charges + dt / recharge_time(), float(max_charges()))
 
 
 ## Ability ids of one category, in DEFS order.
@@ -148,7 +156,7 @@ static func ids_in(category: String) -> Array[String]:
 ## A ship's abilities from its hull's slots and a configuration (category -> [ids], like
 ## config["modules"]), category by category in CATEGORIES order (= key order). A category left out
 ## of `config` uses the hull's defaults; ids of the wrong category and "" (empty slot) are skipped.
-static func list_for(hull: HullDef, config: Dictionary) -> Array[Ability]:
+static func list_for(hull: HullDef, config: Dictionary, rack: ModuleDef = null) -> Array[Ability]:
 	var out: Array[Ability] = []
 	for cat: Dictionary in CATEGORIES:
 		var cid: String = cat["id"]
@@ -157,7 +165,12 @@ static func list_for(hull: HullDef, config: Dictionary) -> Array[Ability]:
 		for i in mini(n, ids.size()):
 			var aid := String(ids[i])
 			if DEFS.has(aid) and String(DEFS[aid]["category"]) == cid and out.size() < KEYS:
-				out.append(Ability.new(aid))
+				var a := Ability.new(aid)
+				if rack and a.charges >= 0.0:
+					a.charge_bonus = rack.rk_charges
+					a.recharge_scale = rack.rk_recharge
+					a.charges = float(a.max_charges())
+				out.append(a)
 	return out
 
 

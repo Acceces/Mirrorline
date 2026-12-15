@@ -139,7 +139,7 @@ func _build_ship_panel() -> ConsolePanel:
 	vb.add_child(grid)
 	var h := _hull
 	_profile_tips = {"Integrity": ["Hull strength.", []], "Main drive": ["Main thrust.", []],
-		"RCS": ["Translation thrusters in any direction.", ["W A S D, E up, Q down", "Adds to the main drive"]],
+		"RCS": ["Translation thrusters in any direction.", []],
 		"Turn accel": ["How fast the hull starts and stops a turn.", []], "Turn rate": ["Fastest rotation of the hull.", []]}
 	for cap: String in PROFILE_STATS:
 		_field(grid, cap, "", "")
@@ -148,9 +148,9 @@ func _build_ship_panel() -> ConsolePanel:
 	var mod_section := ConsoleSection.new("Modules")
 	vb.add_child(mod_section)
 	var fitted_mods: Dictionary = config.get("modules", {})
-	for group: String in h.module_slots:
-		var ids: Array = fitted_mods.get(group, h.default_modules.get(group, []))
-		for i in int(h.module_slots[group]):
+	for group: String in ModuleDef.SLOTS:
+		var ids: Array = fitted_mods.get(group, ModuleDef.DEFAULTS.get(group, []))
+		for i in int(ModuleDef.SLOTS[group]):
 			vb.add_child(_module_row(group, i, String(ids[i]) if i < ids.size() else ""))
 	_update_profile()
 
@@ -185,12 +185,13 @@ func _build_ship_panel() -> ConsolePanel:
 
 ## One module slot: the group's name and a picker of its modules. docs/modules.md.
 func _module_row(group: String, slot: int, module_id: String) -> ConsoleCard:
-	var card := ConsoleCard.new(UiStyle.ACCENT)
+	# Module cards are green (2026-12-15, user).
+	var card := ConsoleCard.new(UiStyle.GOOD)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	card.add_child(row)
-	var key := UiStyle.caps_label(group.replace("_", " ") + ("  %d" % (slot + 1) if int(_hull.module_slots[group]) > 1 else ""), 11, UiStyle.TEXT_STRONG, false)
-	key.custom_minimum_size = Vector2(96, 0)
+	var key := UiStyle.caps_label(group.replace("_", " ") + ("  %d" % (slot + 1) if int(ModuleDef.SLOTS[group]) > 1 else ""), 11, UiStyle.TEXT_STRONG, false)
+	key.custom_minimum_size = Vector2(124, 0)  # fits "DAMAGE CONTROL"
 	key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(key)
 	var opt := OptionButton.new()
@@ -202,7 +203,12 @@ func _module_row(group: String, slot: int, module_id: String) -> ConsoleCard:
 		ids.append(m.id)
 		opt.add_item(m.display_name)
 	_module_ids[group] = ids
-	opt.select(maxi(ids.find(module_id), 0))
+	# Unknown id (a removed module in saved settings): the group's default.
+	var pick := ids.find(module_id)
+	if pick < 0:
+		var defaults: Array = ModuleDef.DEFAULTS.get(group, [])
+		pick = maxi(ids.find(String(defaults[slot])) if slot < defaults.size() else 0, 0)
+	opt.select(pick)
 	opt.item_selected.connect(func(_i: int) -> void:
 		_update_profile()
 		_refresh_all())
@@ -297,7 +303,7 @@ func _ability_row(cid: String, slot: int, slots: int, key_i: int, ability_id: St
 	var key := UiStyle.caps_label(cap, 11, UiStyle.TEXT_STRONG, false)
 	key.custom_minimum_size = Vector2(130, 0)
 	key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	Tooltips.attach(key, Tooltips.compose("In-battle ability slot"))
+	Tooltips.attach(key, Tooltips.compose("In-battle gear slot"))
 	row.add_child(key)
 	var opt := OptionButton.new()
 	opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -561,7 +567,7 @@ func _enemy_row(def: EnemyDef) -> ConsoleCard:
 ## "Railgun, Autocannon, Missiles" (+ " | or: ..." for loadout variants).
 func _weapon_summary(def: EnemyDef) -> String:
 	if def.randomized:
-		return "Random weapons and abilities every battle"
+		return "Random weapons and gear every battle"
 	var lines: Array[String] = []
 	for lo: Dictionary in [def.loadout] + def.loadout_variants:
 		var names: Array[String] = []

@@ -763,10 +763,10 @@ func _spawn_player() -> void:
 	player = Ship.new()
 	player.name = "Player"
 	player.is_player = true
-	player.setup(self, hull, config.get("loadout", hull.default_loadout), config.get("pd_modes", {}), PLAYER_TEAM, hull.display_name, Ship.module_list(hull, config.get("modules", {})))
+	player.setup(self, hull, config.get("loadout", hull.default_loadout), config.get("pd_modes", {}), PLAYER_TEAM, hull.display_name, Ship.module_list(config.get("modules", {})))
 	add_child(player)
 	player.auto_fire = true
-	player.abilities = Ability.list_for(hull, config.get("abilities", {}))
+	player.abilities = Ability.list_for(hull, config.get("abilities", {}), player.charge_rack)
 	player.global_position = Vector3.ZERO
 	player.desired_basis = player.global_basis
 	ships.append(player)
@@ -799,8 +799,8 @@ func _spawn_enemies() -> void:
 			kit_rng.seed = hash([seed_value, "kit", n])
 			var kit := def.roll_kit(kit_rng)
 			var label := "%s-%d" % [def.display_name.to_upper(), n]
-			s.setup(self, def.hull, kit["loadout"], kit["pd_modes"], ENEMY_TEAM, label, Ship.module_list(def.hull, kit["modules"]))
-			s.abilities = Ability.list_for(def.hull, kit["abilities"])
+			s.setup(self, def.hull, kit["loadout"], kit["pd_modes"], ENEMY_TEAM, label, Ship.module_list(kit["modules"]))
+			s.abilities = Ability.list_for(def.hull, kit["abilities"], s.charge_rack)
 			if def.randomized:
 				print("[Battle] %s kit: %s | PD %s | abilities %s | modules %s" % [label, str(kit["loadout"]), str(kit["pd_modes"]), str(kit["abilities"]), str(kit["modules"])])
 			add_child(s)

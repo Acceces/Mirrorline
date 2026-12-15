@@ -66,12 +66,12 @@ func roll_kit(rng: RandomNumberGenerator) -> Dictionary:
 		picked[cid] = got
 	# A random module for every slot.
 	var mods := {}
-	for group: String in hull.module_slots:
+	for group: String in ModuleDef.SLOTS:
 		var opts := GameDB.modules_in_group(group)
 		if opts.is_empty():
 			continue
 		var mod_ids: Array = []
-		for i in int(hull.module_slots[group]):
+		for i in int(ModuleDef.SLOTS[group]):
 			mod_ids.append(opts[rng.randi() % opts.size()].id)
 		mods[group] = mod_ids
 	return {"loadout": lo, "pd_modes": pd, "abilities": picked, "modules": mods}

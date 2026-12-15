@@ -6,20 +6,26 @@ extends Resource
 ## Applied in Ship.setup: hull_overrides replace fields on the ship's own copy of its HullDef, so
 ## simulation code reads them like any hull value.
 
+## Module slots, the same on every ship (2026-12-15, user: only hardpoints, cells and
+## countermeasures differ per hull): group -> slot count, in menu order, and the defaults fitted.
+const SLOTS := {"engine": 1, "armour": 1, "damage_control": 1, "charge_rack": 1}
+const DEFAULTS := {"engine": ["torch"], "armour": ["ar_standard"], "damage_control": ["dc_repair"], "charge_rack": ["rk_standard"]}
+
 @export var id: String = ""
 @export var display_name: String = ""
 ## Short name for the HUD (e.g. "TORCH").
 @export var short_name: String = ""
-## Slot group this module fits ("engine", "fire_control", "armour").
+## Slot group this module fits (a key of SLOTS; "fire_control" removed 2026-12-15).
 @export var group: String = "engine"
 @export_multiline var description: String = ""
 @export var pros: PackedStringArray = []
 @export var cons: PackedStringArray = []
-## HullDef field -> value (engine: main_accel, rcs_accel, max_turn_rate, turn_accel, drive_color,
-## drive_haze_color, rcs_jet_length).
+## HullDef field -> value (engine: drive_color, drive_haze_color, rcs_jet_length). Stats are
+## never overridden: they augment the hull's baseline through hull_multipliers (2026-12-15, user).
 @export var hull_overrides: Dictionary = {}
-## HullDef field -> multiplier, applied after every module's overrides (armour: Thin and Thick
-## trade max_integrity against agility).
+## HullDef field -> multiplier on the hull's baseline, applied after every module's overrides
+## (engine: main_accel, rcs_accel, max_turn_rate, turn_accel; armour and damage control:
+## max_integrity and agility). Each hull's baseline is its own (2026-12-15, user).
 @export var hull_multipliers: Dictionary = {}
 
 @export_group("Engine look and sound")
@@ -34,27 +40,22 @@ extends Resource
 @export var drive_pitch := 1.0
 @export var rcs_db := 0.0
 
-@export_group("Fire control")
-## Fire control (2026-12-15, user; docs/modules.md): how the weapons choose and spend shots.
-## Auto-fire opens at these hit odds (WeaponMount.FAW_CONFIDENCE / RAIL_AUTO_CONFIDENCE).
-@export var fc_fire_odds := 0.5
-@export var fc_rail_odds := 0.3
-## Strike missiles rate their odds good inside this share of max range (when they launch).
-@export var fc_missile_range := 0.7
-## AI ships scale their minimum odds by this (Predictive fires on worse odds too).
-@export var fc_ai_odds_scale := 1.0
-## Lead the target's current acceleration, not just its velocity; the railgun then also fires on
-## a target accelerating sideways (Predictive).
-@export var fc_lead_accel := false
-## Gun spread multiplier (Conservative: a steadier solution).
-@export var fc_spread := 1.0
-## > 0: strike launchers hold their missiles and release this many together (Salvo); 0 = stream.
-@export var fc_salvo := 0
-## Point defence: acquisition time and walk-in time multipliers, and whether PD-mode guns never
-## fall back to the enemy ship (PD priority).
-@export var fc_pd_acquire := 1.0
-@export var fc_pd_walk := 1.0
-@export var fc_pd_only := false
+@export_group("Damage control")
+## Damage control (2026-12-15, user; docs/modules.md). Repair: after `dc_repair_delay` s without a
+## hit, Integrity climbs `dc_repair_rate` per second up to `dc_repair_cap` x max (0 rate = none).
+@export var dc_repair_rate := 0.0
+@export var dc_repair_delay := 6.0
+@export var dc_repair_cap := 0.7
+## Emergency patch: the first time Integrity falls below `dc_patch_below` x max (and the ship
+## lives), it gets `dc_patch_amount` back at once. 0 = none.
+@export var dc_patch_amount := 0.0
+@export var dc_patch_below := 0.3
+
+@export_group("Charge rack")
+## Charge rack (2026-12-15, user): every charge ability (interceptors, flares) gets this many extra
+## charges (negative = fewer, never below 1) and its recharge time x `rk_recharge`.
+@export var rk_charges := 0
+@export var rk_recharge := 1.0
 
 @export_group("Armour")
 ## Armour (2026-12-15, user; docs/modules.md): damage multipliers by what hits.

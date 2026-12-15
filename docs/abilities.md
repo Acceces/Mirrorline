@@ -1,5 +1,9 @@
 # Player agency: auto-fire, abilities, enemy status (2026-12-07)
 
+**Shown to the player as "gear" since 2026-12-15 (user):** every in-game text says gear (key
+labels "Gear 1-3", the controls drawer, slot tooltips, charge rack texts). Code, config keys
+(`abilities`, `ability_1..3`, `Ability`) and these docs keep the word ability.
+
 Problem (user): the player had little agency and skill expression. The decisive things (weapons
 firing on hit odds, point defense, interceptors, never-missing missiles) happened without them.
 Answer: the ship handles routine fire; the player handles **timing and resources**.
@@ -54,6 +58,7 @@ ability belongs to one category (`Ability.DEFS[id]["category"]`, list in `Abilit
   unchanged). `EnemyDef.abilities` (category -> ids) overrides it. The Wildcard rolls each slot
   at random (repeats allowed). The AI's swarm-opening check sums the target's interceptor
   charges over all its racks.
+- **Charge rack module** (`modules.md`, 2026-12-15): changes every charge ability's charge count (+1 / -1) and recharge time (x1.4 / x0.6) via `Ability.charge_bonus` / `recharge_scale`.
 - Debug: `--cells=swarm,swarm` fits the player's cells.
 - The ability keys are rebindable in the loadout menu (`controls.md`, 2026-12-09).
 - Future (user, 2026-12-09): more hull types with different slot counts, and slots bought in the

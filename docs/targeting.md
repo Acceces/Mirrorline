@@ -15,7 +15,7 @@ the intended counterplay and the reason range matters.
 player pulsed the drive close in): a weapon with `WeaponDef.slew_rate` > 0 (autocannon 60°/s)
 keeps a barrel direction `WeaponMount.gun_local` (ship frame, so it turns with the hull) that
 turns toward `aim_dir` at that rate; rounds go along the barrel (`gun_dir()`), and it holds fire
-until the barrel is within max(0.03°, a fifth of the spread) of the solution (was 1°, which let rounds go 140 m wide at 8 km) (`on_target()`). Saved in rewind
+until the barrel is within max(0.03°, a fifth of the spread) of the solution (was 1°, which let rounds go 140 m wide at 8 km) (`on_target()`). No module, ability or upgrade may change the traverse rate (user, 2026-12-15). Saved in rewind
 snapshots like any mount variable. Slows point defense switching between missiles too.
 
 Then `FireControl.spread` adds a random cone of `spread_deg` around the barrel direction. Lasers aim straight at the point

@@ -82,29 +82,41 @@ var _radiators: Array = []
 
 
 ## Modules fitted (docs/modules.md); `engine` is the engine module (drives look, sound and AI dodge),
-## `fire_control` how the weapons choose shots (WeaponMount), `armour` how hits are taken.
+## `armour` how hits are taken.
 var engine: ModuleDef
-var fire_control: ModuleDef
 var armour: ModuleDef
 ## Ablative armour: raw damage taken so far (sets how hard the next hit lands).
 var ablated := 0.0
+## Damage control and charge rack modules (docs/modules.md; the rack is applied by Ability.list_for).
+var damage_control: ModuleDef
+var charge_rack: ModuleDef
+## Seconds since the last hit (repair crews wait for a quiet spell); battle time of the emergency
+## patch (-1 = not used yet) and whether repairs are running now (HUD event lines).
+var since_hit := 999.0
+var patch_time := -1.0
+var repairing := false
 
 
-## The module ids a ship fits: per group of the hull's slots, the configured ids (config /
-## enemy kit: group -> [ids]) or the hull's defaults, up to the slot count.
-static func module_list(p_hull: HullDef, configured: Dictionary) -> Array:
+## The module ids a ship fits: per module slot group (the same on every ship, ModuleDef.SLOTS),
+## the configured ids (config / enemy kit: group -> [ids]) or the defaults, up to the slot count.
+static func module_list(configured: Dictionary) -> Array:
 	var out: Array = []
-	for group: String in p_hull.module_slots:
-		var ids: Array = configured.get(group, p_hull.default_modules.get(group, []))
-		for i in mini(ids.size(), int(p_hull.module_slots[group])):
-			if GameDB.get_module(String(ids[i])) != null:
-				out.append(String(ids[i]))
+	for group: String in ModuleDef.SLOTS:
+		var ids: Array = configured.get(group, ModuleDef.DEFAULTS.get(group, []))
+		var defaults: Array = ModuleDef.DEFAULTS.get(group, [])
+		for i in mini(ids.size(), int(ModuleDef.SLOTS[group])):
+			var mid := String(ids[i])
+			# An id that no longer exists (a removed module in saved settings) falls back to the default.
+			if GameDB.get_module(mid) == null and i < defaults.size():
+				mid = String(defaults[i])
+			if GameDB.get_module(mid) != null:
+				out.append(mid)
 	return out
 
 
 func setup(p_battle: Battle, p_hull: HullDef, loadout: Dictionary, pd_modes: Dictionary, p_team: int, p_name: String, module_ids: Array = []) -> void:
 	battle = p_battle
-	# Modules override hull fields on this ship's own copy of the hull (docs/modules.md).
+	# Modules augment this ship's own copy of the hull baseline (docs/modules.md).
 	hull = p_hull.duplicate() if not module_ids.is_empty() else p_hull
 	var mods: Array[ModuleDef] = []
 	for mid: Variant in module_ids:
@@ -117,11 +129,13 @@ func setup(p_battle: Battle, p_hull: HullDef, loadout: Dictionary, pd_modes: Dic
 		match md.group:
 			"engine":
 				engine = md
-			"fire_control":
-				fire_control = md
 			"armour":
 				armour = md
-	# Multipliers after every override (an armour's on top of the engine's values).
+			"damage_control":
+				damage_control = md
+			"charge_rack":
+				charge_rack = md
+	# Multipliers after every override; they stack (engine x armour x damage control).
 	for md in mods:
 		for k: Variant in md.hull_multipliers:
 			hull.set(String(k), float(hull.get(String(k))) * float(md.hull_multipliers[k]))
@@ -168,6 +182,7 @@ func tick(dt: float) -> void:
 		_tick_crippled(dt)
 		return
 	_update_abilities(dt)
+	_update_damage_control(dt)
 	_update_rotation(dt)
 	_update_translation(dt)
 	for m in mounts:
@@ -176,6 +191,18 @@ func tick(dt: float) -> void:
 	for m in mounts:
 		m.update_fire(dt)
 	_update_visuals(dt)
+
+
+## Repair crews (damage control): after a quiet spell, Integrity climbs back up to the cap.
+func _update_damage_control(dt: float) -> void:
+	since_hit += dt
+	repairing = false
+	if damage_control == null or damage_control.dc_repair_rate <= 0.0 or not alive:
+		return
+	var cap := hull.max_integrity * damage_control.dc_repair_cap
+	if since_hit >= damage_control.dc_repair_delay and integrity < cap:
+		integrity = minf(integrity + damage_control.dc_repair_rate * dt, cap)
+		repairing = true
 
 
 func _update_abilities(dt: float) -> void:
@@ -339,6 +366,13 @@ func take_damage(amount: float, at: Vector3, src: WeaponDef = null) -> float:
 	if armour and armour.ar_ablate_start > 0.0:
 		ablated += raw
 	integrity -= amount
+	since_hit = 0.0
+	repairing = false
+	# Emergency patch (damage control): the first drop below the threshold, if the ship survives it.
+	if damage_control and damage_control.dc_patch_amount > 0.0 and patch_time < 0.0 and integrity > 0.0 \
+			and integrity < hull.max_integrity * damage_control.dc_patch_below:
+		integrity = minf(integrity + damage_control.dc_patch_amount, hull.max_integrity)
+		patch_time = battle.elapsed
 	# Once a side has won, nobody else dies (2026-12-09, user): hits still land and show, but
 	# Integrity stops at 1 (missiles and slugs still in flight used to kill the winner too).
 	if battle.result != "":

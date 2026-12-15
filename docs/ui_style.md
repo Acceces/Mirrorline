@@ -106,6 +106,8 @@ Applies to names, descriptions, pros / notes / cons and any tooltip text:
 - **No colons and no "steady"** (2026-12-15, user): "Dash: an instant kick" -> "Instant dash",
   "Right-click: back to the default" -> "Right-click resets to the default", "Strong, steady main
   drive" -> "Strong main drive". Applies to the F1 controls list too.
+- **"Gear", never "ability"** (2026-12-15, user): in-game texts call abilities gear ("Gear 1",
+  "charge gear"); "ability" stays in code and docs only.
 
 ## Motion
 Nothing appears or disappears in one frame. Fast (< 0.4 s), sharp-edged, ease-out at most.

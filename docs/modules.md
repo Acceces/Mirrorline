@@ -1,9 +1,12 @@
 # Ship modules (2026-12-09; framework + Engine group built)
 
-User direction: overhaul ship customisation with **module groups** (engine, fire control, ...)
+User direction: overhaul ship customisation with **module groups** (engine, armour, damage
+control, charge rack; fire control built and removed 2026-12-15, sensors rejected)
 alongside the weapon hardpoints and ability slots. Decisions (user, 2026-12-09):
-1. **Fixed slots**: each hull has a set number of slots per group (e.g. one engine, one fire
-   control); a slot takes any module of its group.
+1. **Fixed slots**: a set number of slots per group; a slot takes any module of its group.
+   **Since 2026-12-15 (user) every ship has the same module slots** (`ModuleDef.SLOTS` /
+   `DEFAULTS`: one each of engine, armour, damage control, charge rack); only hardpoints, cells
+   and countermeasures differ per hull.
 2. **Feeds the future campaign**: modules are items found, bought or unlocked between battles
    (`map.md`); the skirmish loadout offers all of them.
 3. **No mass or power systems**: modules are not balanced by a shared budget.
@@ -12,8 +15,18 @@ alongside the weapon hardpoints and ability slots. Decisions (user, 2026-12-09):
 The project is cutting features that aren't unique or don't give entertaining gameplay, and adds
 content back one **complete** feature at a time (mechanics + VFX + sound + HUD + AI + docs). A
 module group or a module only goes in if:
+- **The player can see or feel it working in a fight, within seconds** (2026-12-15, user). If
+  judging a module means comparing hit rates or timings across battles, it fails: the player
+  can't tell whether their pick is helping. Engines (how the ship flies) and armour (the damage
+  each hit takes off, the Integrity number) pass. Fire control (shot odds, lead models) and
+  sensors (warning timings) failed and were removed / never built.
 - **It changes a decision in combat**, not just a number. A different engine must change how
-  you dodge; a different fire control must change how missiles get through.
+  you dodge.
+- **Not tied to one weapon** (2026-12-15, user): no module that only matters for the railgun,
+  missiles or autocannon.
+- **No Frame group** (hull size / shape; user, 2026-12-15: never suggest it again).
+- **Nothing modifies turret traverse** (2026-12-15, user): `WeaponDef.slew_rate` is a fixed
+  property of the weapon, never changed by a module, ability or upgrade.
 - **It is a sidegrade.** With no mass or power budget, the cost lives inside the module: every
   option is better at something and worse at something else. No strictly-better upgrades
   (campaign progression can come from *more options*, not bigger numbers).
@@ -23,23 +36,31 @@ module group or a module only goes in if:
 
 ## Built (2026-12-09)
 - **Framework:** `ModuleDef` (`scripts/data/module_def.gd`), `data/modules/*.tres` loaded by
-  `GameDB` (`get_module`, `modules_in_group`); `HullDef.module_slots` / `default_modules`
-  (the Harrow: one engine, Torch by default); `Ship.setup(..., module_ids)` duplicates the hull
-  and applies each module's `hull_overrides`, storing the engine in `Ship.engine`;
-  `Ship.module_list(hull, config["modules"])`; `EnemyDef.modules` (the Wildcard rolls one per
-  slot); loadout menu **Modules** section (a picker per slot with the module's tooltip; the
+  `GameDB` (`get_module`, `modules_in_group`); slots `ModuleDef.SLOTS` / `DEFAULTS` (the same
+  on every ship since 2026-12-15; were `HullDef.module_slots` / `default_modules`); `Ship.setup(..., module_ids)` duplicates the hull
+  and applies each module's `hull_overrides` (looks only), then every module's
+  `hull_multipliers` on the hull's **baseline** stats, storing the engine in `Ship.engine`;
+  `Ship.module_list(config["modules"])`; `EnemyDef.modules` (the Wildcard rolls one per
+  slot); loadout menu **Modules** section (a green card per slot, 2026-12-15 user, with a picker and the module's tooltip; the
   Profile values follow the choice, and each value's tooltip lists what every fitted module
-  changes against the bare hull, e.g. "-48 Integrity from Thin", gains green / losses red, a
+  changes against the hull baseline, e.g. "-48 Integrity from Thin", gains green / losses red, a
   grey "Unmodified" note when no module touches it,
   2026-12-15 user); `config["modules"]`; debug `--engine=ID`. Modules live in
   the duplicated hull and `Ship.engine`, so rewind snapshots keep them.
-- **Engines** (names shown without "Drive" / "Cluster" since 2026-12-15, user):
+- **Hull baseline (2026-12-15, user):** each hull has its own drive and turning baseline
+  (Harrow: main drive 400 m/s², RCS 50, 100°/s, 200°/s²), and every module only multiplies it;
+  no module sets a stat outright, so no engine is the "default" one and a future hull differs
+  from the Harrow through its baseline. Engines were absolute overrides before (Torch equalled the
+  Harrow's old values and showed "Unmodified"); the multipliers below reproduce the same numbers
+  on the Harrow.
+- **Engines** (names shown without "Drive" / "Cluster" since 2026-12-15, user; multipliers on
+  the baseline, Harrow result in brackets):
 | Engine | Main drive | RCS | Turn rate / accel | Look | Sound | AI dodge (`ai_dodge`) |
 |---|---|---|---|---|---|---|
-| Torch (default) | 540 m/s² | 54 | 70°/s, 140°/s² | long blue plume | pitch 1.0 | `nose_burn`: crank between shots, burn along the nose |
-| Vector | 320 | 54 | 150°/s, 360°/s² | short wide violet plume (length 0.55, width 1.45) | pitch 1.3 | `turn_burn`: swing onto the dodge line and burn (no crank) |
-| Cold-gas | 280 | 170 | 80°/s, 170°/s² | small orange plume (0.45 / 0.85), RCS jets twice as long | pitch 0.85, RCS puffs +5 dB | `rcs`: sideways on thrusters, nose stays on target (no crank) |
-| **Pulse** (2026-12-09, user; named Orion Drive until 2026-12-15, user; id `orion`) | **dash**: an instant 800 m/s kick, then 1 s to load the next (user: "a really fast dash", then 1.5 s, then 1 s instead of 2 s; first version 350 m/s every 0.5 s); `main_accel` 800 x `pulse_interval` 1 | 40 | 60°/s, 120°/s² | each pulse: a white-hot point and an amber haze aft, a lens flare, the short wide plume (0.4 / 1.8) flashing to full and dying in 0.25 s | `orion_pulse` boom per pulse (ours through the hull, theirs from outside); no drive loop | `nose_burn` (crank, then a full pulse) |
+| Torch (picked by default) | x1.35 (540 m/s²) | x1.08 (54) | x0.7, x0.7 (70°/s, 140°/s²) | long blue plume | pitch 1.0 | `nose_burn`: crank between shots, burn along the nose |
+| Vector | x0.8 (320) | x1.08 (54) | x1.5, x1.8 (150°/s, 360°/s²) | short wide violet plume (length 0.55, width 1.45) | pitch 1.3 | `turn_burn`: swing onto the dodge line and burn (no crank) |
+| Cold-gas | x0.7 (280) | x3.4 (170) | x0.8, x0.85 (80°/s, 170°/s²) | small orange plume (0.45 / 0.85), RCS jets twice as long | pitch 0.85, RCS puffs +5 dB | `rcs`: sideways on thrusters, nose stays on target (no crank) |
+| **Pulse** (2026-12-09, user; named Orion Drive until 2026-12-15, user; id `orion`) | **dash**: an instant 800 m/s kick, then 1 s to load the next (user: "a really fast dash", then 1.5 s, then 1 s instead of 2 s; first version 350 m/s every 0.5 s); `main_accel` x2.0 (800) x `pulse_interval` 1 | x0.8 (40) | x0.6, x0.6 (60°/s, 120°/s²) | each pulse: a white-hot point and an amber haze aft, a lens flare, the short wide plume (0.4 / 1.8) flashing to full and dying in 0.25 s | `orion_pulse` boom per pulse (ours through the hull, theirs from outside); no drive loop | `nose_burn` (crank, then a full pulse) |
   Readout: the engine's short name on each HUD half (`hud.md`).
 - **Pulse** (id `orion`): `ModuleDef.pulse_interval` > 0 makes the main drive fire a
   pulse whenever it is on and the next charge is ready (`Ship._pulse_cd`, simulation state):
@@ -58,22 +79,18 @@ module group or a module only goes in if:
 - Checked: compiles; replay + rewind tests MATCH with each engine; screenshots show the three
   plume colours and the cold-gas jets. Balance not measured.
 
-## Fire control and Armour (2026-12-15, user)
-User: "add fire control ... give the harrow 1 fire control slot", "add armour ... for ablative make
-the later hits able to make the ship take more damage than normal". The Harrow now has one slot
-each of **engine**, **fire control** and **armour** (`HullDef.module_slots`), defaults Torch,
-Standard fire control and Standard armour. Both groups are values on `ModuleDef` (export groups "Fire control" and
-"Armour"); the two Standard modules are the behaviour from before.
+## Armour (2026-12-15, user)
+User: "add armour ... for ablative make the later hits able to make the ship take more damage
+than normal". The Harrow has one slot each of **engine** and **armour** (then per hull; now `ModuleDef.SLOTS`),
+defaults Torch and Standard armour. Armour values are the "Armour" export group on `ModuleDef`;
+Standard is the behaviour from before.
 
-- **Fire control** (`WeaponMount` copies `Ship.fire_control` at setup): how the weapons choose
-  and spend shots.
-| Module (id) | What changes | Strong | Weak |
-|---|---|---|---|
-| Standard (`fc_standard`) | auto-fire at 0.5 hit odds, railgun auto-charge at 0.3, missiles inside 70% of range, missile stream | - | - |
-| Predictive (`fc_predictive`) | odds 0.25 / railgun 0.15 / missiles inside 90%; AI minimum odds x0.5; **leads the target's current acceleration** (`FireControl.lead_accel`), so the railgun also fires on a sideways-accelerating target (player auto-fire and the AI's jink gate) | hits ships that keep burning, more pressure | a target that changes its burn makes it miss; many more misses |
-| Conservative (`fc_conservative`) | odds 0.75 / railgun 0.5 / missiles inside 50%; AI minimum odds x1.6; gun spread x0.6 | tighter, steadier fire | fires much less often, missiles only up close |
-| Salvo (`fc_salvo`) | strike launchers hold the stream and release **4 at once** (0.1 s apart, then 4 stream intervals x0.85-1.15 to the next) | salvos saturate interceptors and PD | long gaps with no missile pressure |
-| PD Priority (`fc_pd_priority`) | PD acquisition x0.5, autocannon walk-in x0.5; **PD-mode guns never fall back to the ship** | missiles die sooner | no autocannon fire at the ship while in PD mode |
+**Fire control was built the same day and removed the same day** (user: too abstract, the player
+can't judge whether the pick helps; see the rule above). It had Standard, Aggressive (was
+Predictive: fired at 0.25 odds and led the target's acceleration), Precise (was Conservative:
+0.75 odds, spread x0.6), Salvo (missiles released four at once; dropped as a near copy of the
+Missile Swarm ability) and PD Priority (removed first). Weapons fire by the fixed rules again
+(`WeaponMount.FAW_CONFIDENCE` etc.); `FireControl.lead_accel` remains for point defence.
 - **Armour** (`Ship.take_damage(amount, at, src)` x `Ship.armour_factor(src)`; it returns the
   damage dealt, which the stats record): what a hit does. Autocannon = uncharged kinetic,
   railgun = charged kinetic, missiles by warhead.
@@ -85,21 +102,46 @@ Standard fire control and Standard armour. Both groups are values on `ModuleDef`
 | Thin (`ar_thin`, Thin Hull until 2026-12-15) | `ModuleDef.hull_multipliers` (applied after every module's overrides): Integrity x0.7, turn rate x1.25, turn accel x1.3, main drive and RCS x1.15 |
 | Thick (`ar_thick`, 2026-12-15, user: the mirror of Thin) | Integrity x1.3, turn rate x0.75, turn accel x0.7, main drive and RCS x0.85 |
 - **Readable from the other side:** the opponent card lists a fixed opponent's modules
-  ("Modules: ..."); the fire pattern shows on the field (bursts of four, early or late PD,
-  constant fire vs. rare shots). Armour shows only through damage so far.
-- **AI:** fire control works for AI ships unchanged (same mount code; Predictive also lifts the
-  AI's "don't charge on a jinking target" gate). The Wildcard rolls both groups. Not built yet:
-  the AI reacting to the player's modules (saving interceptors against Salvo, preferring guns or
-  railgun against Whipple / Ablative).
+  ("Modules: ..."). Armour shows only through damage so far.
+- **AI:** the Wildcard rolls its armour. Not built yet: the AI reacting to the player's armour
+  (preferring guns or railgun against Whipple / Ablative).
 - Debug: `--modules=a,b` fits modules by id (any group).
-- Checked: compiles; replay + rewind tests MATCH on seeds 3 and 7 for Predictive + Whipple,
-  Conservative + Ablative, Salvo + Thin, PD Priority. Balance not measured.
+- Checked: compiles; replay + rewind tests MATCH on seeds 3 and 7 with each armour (tested
+  alongside the fire control modules, and again after their removal). Balance not measured.
+
+## Damage control and Charge rack (2026-12-15, user)
+Both pass the visibility rule: the Integrity number climbs or jumps back; the charge pips show
+how many charges there are and how fast they refill.
+- **Damage control** (`Ship._update_damage_control`, `Ship.take_damage`; `ModuleDef` "Damage
+  control" group):
+| Module (id) | Effect |
+|---|---|
+| Repair Crews (`dc_repair`, **default** since 2026-12-15, user; Standard `dc_standard` removed the same day) | after 6 s without a hit (`Ship.since_hit`), Integrity climbs 3 / s up to 70% of max (no Integrity cost since 2026-12-15, user; was x0.85) |
+| Emergency Patch (`dc_patch`) | the first time a hit leaves the ship alive below 30% of max, +40 at once (`Ship.patch_time`, once per battle; no Integrity cost since 2026-12-15, user; was x0.9) |
+  HUD: a `Repairing` event line while repairs run and `Emergency patch` for 2 s after it fires,
+  on both halves (green on yours, amber on the target's); the Integrity number flashes as usual.
+- **Charge rack** (`Ability.charge_bonus` / `recharge_scale`, set by `Ability.list_for` from
+  `Ship.charge_rack`; affects charge abilities only: interceptors, flares):
+| Module (id) | Effect |
+|---|---|
+| Standard (`rk_standard`) | nothing |
+| Large (`rk_deep`; named Deep until 2026-12-15, user) | +1 charge on each charge ability, recharge time x1.4 |
+| Quick (`rk_quick`) | -1 charge (never below 1), recharge time x0.6 |
+  The HUD's charge pips and seconds follow it (`Ability.max_charges`, `recharge_time`).
+- **AI:** fits them like any module (the Wildcard rolls both); its cautious pilots already break
+  off when damaged, which is when repair crews work. Not built: the AI choosing to break off *in
+  order to* repair.
+- Checked: compiles; a patch and repairs seen in the Integrity log; replay + rewind MATCH on
+  seeds 3 and 7 with Repair Crews + Large and Emergency Patch + Quick, and with the Wildcard.
+  Balance not measured.
+- **Removed modules in saved settings:** an id that no longer exists falls back to its group's
+  default (`Ship.module_list`, the menu picker), so an old `dc_standard` save gets Repair Crews.
 
 ## Data model (as designed)
 - `ModuleDef` resource (`data/modules/*.tres`, picked up by `GameDB` like weapons): `id`,
   `display_name`, `group`, `description`, pros / cons, and the group's stat overrides.
-- `HullDef.module_slots`: group -> slot count (the Harrow: `{"engine": 1, "fire_control": 1, "armour": 1}`),
-  `HullDef.default_modules`: group -> module id(s).
+- `ModuleDef.SLOTS`: group -> slot count, the same on every ship; `ModuleDef.DEFAULTS`: group ->
+  module id(s).
 - The hull keeps base values; a module **replaces or scales** the relevant ones when the ship is
   set up (`Ship.setup` applies them before anything reads them). Simulation code keeps reading
   the same fields, so modules need no special cases in the sim.
@@ -118,22 +160,15 @@ hull's main-drive thrust, turn rate / turn acceleration, RCS strength and drive 
 | Cold-gas RCS cluster | strong RCS (sideways jinks without turning) | weak main drive | small plume; loud RCS puffs |
 Changes the AI's dodge choice (burn vs. RCS) and the player's.
 
-### 2. Fire control (second; built 2026-12-15 with different modules, see above)
-Pairs with the point-defence counterplay ideas: turret slew rate, spin-up, track capacity.
-| Fire control | Strong | Weak |
-|---|---|---|
-| Fast tracker | quick slew, short acquire | tracks 1 missile per gun |
-| Wide tracker | tracks several missiles at once (`TRACKS 3/3` on the HUD) | slow slew: wide-angle swarms leak |
-| Gunnery suite | better railgun lead (accounts for target acceleration) | slower PD acquire |
-Needs the PD mechanics it tunes (slew rate etc.) built first, as their own complete feature.
+### 2. ~~Fire control~~ (built and removed 2026-12-15, user: too abstract to judge in play)
 
 ### 3. Later, if they pass the bar
 - **Armour** (built 2026-12-15, see above): Integrity vs. something in combat (e.g. heavy plating that slows turning). Must
   avoid being a plain +HP pick.
 - ~~Magazine~~: dropped, magazines and ammo were removed from the game (2026-12-09).
-- **Sensors**: lock range / missile warning range vs. own signature (only if detection becomes a
-  mechanic). 2026-12-15: options discussed (Long Baseline, Tight Lock, Passive Suite, Burn
-  Tracker, Missile Plot, Threat Board, Low-Signature Coating); the user put sensors off.
+- ~~Sensors~~: rejected 2026-12-15 (user) under the visibility rule: every option (Long Baseline,
+  Tight Lock, Passive Suite, Burn Tracker, Missile Plot, Threat Board, Low-Signature Coating)
+  shifts warning timings or odds the player can't judge in a fight.
 - **Reactor**: left out while there is no power system (decision 3).
 
 ## Build order
@@ -141,8 +176,7 @@ Needs the PD mechanics it tunes (slew rate etc.) built first, as their own compl
    modules) together with the **Engine** group and its three engines, complete: stats,
    distinct plume / sound per engine, AI dodge choice per engine, HUD/readout of the enemy's
    engine, docs.
-2. PD counterplay mechanics (slew rate, spin-up or track capacity), then the **Fire control**
-   group on top of them.
+2. ~~Fire control~~ (built, then removed 2026-12-15). Armour built instead.
 3. Re-evaluate before adding more groups.
 
 ## Open questions

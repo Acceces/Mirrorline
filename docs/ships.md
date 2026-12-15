@@ -8,7 +8,7 @@ Every ship — player or AI — is the same class. A controller writes these inp
 ability requests and the missile hold.
 
 ## Translation: main drive and RCS (revised 2026-12-06)
-- **Main drive** — **Shift**. Lights the drive at `main_accel` (Harrow 540 m/s², ≈55 g; 9x the
+- **Main drive** — **Shift**. Lights the drive at `main_accel` (Harrow baseline 400 m/s², 540 with Torch, ≈55 g; 9x the
   original after two tripling passes on 2026-12-06) and pushes the ship **wherever the nose
   points**. Adds `drive_heat_per_second` while it burns.
 - **RCS** — **W/A/S/D/E/Q**: translation thrusters in any direction at `rcs_accel`, relative to the
@@ -70,7 +70,7 @@ Only the Harrow (2026-12-07): the Kite, Mauler and Harrier hulls were removed; t
 Glass cannon (2026-12-06, `glass_cannon.md`): fragile hulls, no APS.
 | Hull | Role | Integrity | Main drive / RCS | Turn | Hardpoints |
 |---|---|---|---|---|---|---|
-| Harrow (player) | corvette | 160 | 540 / 54 m/s² | 70°/s | spinal L, dorsal turret M, ventral turret M, cells M |
+| Harrow (player) | corvette | 160 | baseline 400 / 50 m/s² (engines multiply it) | baseline 100°/s | spinal L, dorsal turret M, ventral turret M, cells M |
 
 ## Harrow model (2026-12-06)
 Rebuilt from a user reference image (a real show's ship, so only its general style was used: no
