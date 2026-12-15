@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_md")
 id = "torch"
-display_name = "Torch Drive"
+display_name = "Torch"
 short_name = "TORCH"
 group = "engine"
 description = "Standard drive."

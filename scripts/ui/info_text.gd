@@ -35,6 +35,13 @@ static func enemy(e: EnemyDef) -> String:
 	]
 	var pros: Array = []
 	var cons: Array = []
+	if not e.randomized:
+		# Its modules (docs/modules.md: readable from the other side).
+		var mods: Array = []
+		for mid: Variant in Ship.module_list(h, e.modules):
+			mods.append(GameDB.get_module(String(mid)).display_name)
+		if not mods.is_empty():
+			notes.append("Modules: %s" % ", ".join(mods))
 	if not e.loadout_variants.is_empty():
 		notes.append("Loadout varies between encounters")
 	if e.pilot.aggression >= 0.7:

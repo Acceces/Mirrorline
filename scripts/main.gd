@@ -13,6 +13,7 @@ extends Node
 ##   --post=N             start with post-processing preset N (0 Baseline, 1 Jupiter; F2 cycles)
 ##   --cells=a,b          fit these cell abilities (e.g. swarm,swarm; docs/abilities.md)
 ##   --engine=ID          fit this engine module (torch / vector / coldgas; docs/modules.md)
+##   --modules=a,b        fit these modules (any group, e.g. fc_salvo,ar_whipple; docs/modules.md)
 ##   --seed=N             fixed battle seed (with --fixed-fps: the same battle every run)
 ##   --flee               with --autopilot: the player burns away from its target (missile pursuit test)
 ##   --log                print a ship-state line every 2 s
@@ -57,6 +58,15 @@ func _ready() -> void:
 		config["abilities"] = ab
 	if _args.has("engine"):
 		config["modules"] = {"engine": [String(_args["engine"])]}
+	if _args.has("modules"):
+		var mods: Dictionary = config.get("modules", {})
+		for mid: String in String(_args["modules"]).split(","):
+			var md := GameDB.get_module(mid)
+			if md:
+				mods[md.group] = [mid]
+			else:
+				push_warning("Unknown module '%s'" % mid)
+		config["modules"] = mods
 	if _args.has("duel"):
 		config["enemies"] = {String(_args["duel"]): 1}
 		_args["autostart"] = ""

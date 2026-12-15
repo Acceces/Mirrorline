@@ -6,6 +6,8 @@
 script = ExtResource("1_hd")
 id = "harrow"
 display_name = "Harrow"
+module_slots = {"engine": 1, "fire_control": 1, "armour": 1}
+default_modules = {"engine": ["torch"], "fire_control": ["fc_standard"], "armour": ["ar_standard"]}
 class_label = "Harrow-class corvette"
 description = "Railgun corvette with two turrets and missile cells."
 half_extents = Vector3(5, 4, 27)

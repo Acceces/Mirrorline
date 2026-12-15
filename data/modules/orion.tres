@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_md")
 id = "orion"
-display_name = "Orion Drive"
-short_name = "ORION"
+display_name = "Pulse"
+short_name = "PULSE"
 group = "engine"
 description = "Pulse propulsion: a charge goes off behind the pusher plate and the ship dashes forward."
 pros = PackedStringArray("Dash: an instant 800 m/s kick forward")

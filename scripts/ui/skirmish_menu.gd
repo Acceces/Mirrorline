@@ -229,6 +229,12 @@ func _update_profile() -> void:
 			for k: Variant in m.hull_overrides:
 				h.set(String(k), m.hull_overrides[k])
 			Tooltips.attach(opt, Tooltips.compose(m.description, Array(m.pros), [], Array(m.cons)))
+	for group: String in _module_opts:
+		for opt: OptionButton in _module_opts[group]:
+			var m := GameDB.get_module(String(_module_ids[group][opt.selected]))
+			if m != null:
+				for k: Variant in m.hull_multipliers:
+					h.set(String(k), float(h.get(String(k))) * float(m.hull_multipliers[k]))
 	var drive := "%s m/s²" % UiStyle.fmt_int(h.main_accel)
 	for group: String in _module_opts:
 		for opt: OptionButton in _module_opts[group]:
@@ -236,7 +242,7 @@ func _update_profile() -> void:
 			if em != null and em.pulse_interval > 0.0:
 				# Pulse drive (Orion): a dash of main_accel x interval every interval.
 				drive = "%s m/s dash / %s s" % [UiStyle.fmt_int(h.main_accel * em.pulse_interval), InfoText._num(em.pulse_interval)]
-	var vals := {"Main drive": drive, "RCS": "%s m/s²" % UiStyle.fmt_int(h.rcs_accel),
+	var vals := {"Integrity": UiStyle.fmt_int(h.max_integrity), "Main drive": drive, "RCS": "%s m/s²" % UiStyle.fmt_int(h.rcs_accel),
 		"Turn accel": "%s°/s²" % UiStyle.fmt_int(h.turn_accel), "Turn rate": "%s°/s" % UiStyle.fmt_int(h.max_turn_rate)}
 	for cap: String in vals:
 		if _profile_vals.has(cap):

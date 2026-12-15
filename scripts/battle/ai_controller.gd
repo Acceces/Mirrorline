@@ -222,7 +222,8 @@ func tick(dt: float) -> void:
 	# accelerating sideways (jink / dodge) is not: the lead assumes constant velocity and a slug
 	# takes ~1 s, so don't start a charge then.
 	var side_accel := t.last_accel - dir * t.last_accel.dot(dir)
-	if side_accel.length() > 12.0:
+	var fc_leads := ship.fire_control != null and ship.fire_control.fc_lead_accel
+	if side_accel.length() > 12.0 and not fc_leads:  # Predictive fire control leads the jink
 		ship.ai_railgun_min_odds = 2.0 if side_accel.length() > 12.0 else pilot.railgun_min_odds
 	else:
 		ship.ai_railgun_min_odds = pilot.railgun_min_odds * (0.6 if _target_burn_time > 1.5 else 1.0)

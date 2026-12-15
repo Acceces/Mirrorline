@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_md")
 id = "vector"
-display_name = "Vector Drive"
+display_name = "Vector"
 short_name = "VECTOR"
 group = "engine"
 description = "Gimballed drive and heavy reaction wheels."

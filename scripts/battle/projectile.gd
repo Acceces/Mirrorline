@@ -235,8 +235,8 @@ func _check_hits(a: Vector3, b: Vector3, dt: float) -> bool:
 			continue
 		var p := a_rel.lerp(b, t)
 		global_position = p
-		s.take_damage(def.damage, p)
-		battle.record_damage(team, def.id, def.damage)
+		var dealt := s.take_damage(def.damage, p, def)
+		battle.record_damage(team, def.id, dealt)
 		battle.spawn_impact(p, def, velocity, s.velocity)
 		_remove()
 		return true

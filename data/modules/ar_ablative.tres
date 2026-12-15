@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ModuleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/module_def.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+id = "ar_ablative"
+display_name = "Ablative"
+short_name = "ABLATIVE"
+group = "armour"
+description = "A layer that burns away as it is hit."
+pros = PackedStringArray("First hits do 30% damage")
+cons = PackedStringArray("Hits grow stronger as the layer wears", "Worn through, hits do 160% damage")
+ar_ablate_start = 0.3
+ar_ablate_end = 1.6
+ar_ablate_ramp = 1.0

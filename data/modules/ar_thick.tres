@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ModuleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/module_def.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+id = "ar_thick"
+display_name = "Thick"
+short_name = "THICK"
+group = "armour"
+description = "Extra hull mass for a tanking build."
+pros = PackedStringArray("30% more Integrity")
+cons = PackedStringArray("Turns 25% slower", "15% less thrust")
+hull_multipliers = {"max_integrity": 1.3, "max_turn_rate": 0.75, "turn_accel": 0.7, "main_accel": 0.85, "rcs_accel": 0.85}

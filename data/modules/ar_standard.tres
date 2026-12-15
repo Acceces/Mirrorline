@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ModuleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/module_def.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+id = "ar_standard"
+display_name = "Standard"
+short_name = "STANDARD"
+group = "armour"
+description = "Standard hull plating."
+pros = PackedStringArray("Every hit does normal damage")
+cons = PackedStringArray()

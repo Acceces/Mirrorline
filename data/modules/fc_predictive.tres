@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ModuleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/module_def.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+id = "fc_predictive"
+display_name = "Predictive"
+short_name = "PREDICT"
+group = "fire_control"
+description = "Leads where the target is accelerating to, and opens fire on worse odds."
+pros = PackedStringArray("Hits targets that keep burning", "Railgun fires on jinking targets too", "Missiles launch from further out")
+cons = PackedStringArray("Fooled by a target that changes its burn", "Many more misses")
+fc_fire_odds = 0.25
+fc_rail_odds = 0.15
+fc_missile_range = 0.9
+fc_ai_odds_scale = 0.5
+fc_lead_accel = true

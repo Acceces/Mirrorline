@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ModuleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/module_def.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+id = "fc_pd_priority"
+display_name = "PD Priority"
+short_name = "PD-PRIO"
+group = "fire_control"
+description = "Point-defense first: guns lock onto missiles faster."
+pros = PackedStringArray("Point defense acquires missiles twice as fast", "Walks fire onto a missile sooner")
+cons = PackedStringArray("Point-defense guns never fire at the ship")
+fc_pd_acquire = 0.5
+fc_pd_walk = 0.5
+fc_pd_only = true

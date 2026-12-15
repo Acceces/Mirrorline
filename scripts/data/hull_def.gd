@@ -27,8 +27,8 @@ extends Resource
 @export_group("Modules")
 ## Fixed module slots (docs/modules.md): group -> slot count, and the module ids fitted by default
 ## (group -> [ids]).
-@export var module_slots: Dictionary = {"engine": 1}
-@export var default_modules: Dictionary = {"engine": ["torch"]}
+@export var module_slots: Dictionary = {"engine": 1, "fire_control": 1, "armour": 1}
+@export var default_modules: Dictionary = {"engine": ["torch"], "fire_control": ["fc_standard"], "armour": ["ar_standard"]}
 ## Ability slots per category (docs/abilities.md; Ability.CATEGORIES), and the defaults fitted.
 ## Future hulls get different counts; the campaign may buy more.
 @export var ability_slots: Dictionary = {"cells": 2, "countermeasures": 1}

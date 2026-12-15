@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_md")
 id = "coldgas"
-display_name = "Cold-gas Cluster"
+display_name = "Cold-gas"
 short_name = "COLD-GAS"
 group = "engine"
 description = "A small main drive and oversized cold-gas thruster clusters."

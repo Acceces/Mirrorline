@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ModuleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/module_def.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+id = "fc_salvo"
+display_name = "Salvo"
+short_name = "SALVO"
+group = "fire_control"
+description = "Holds missiles and releases them four at a time."
+pros = PackedStringArray("Salvos overwhelm interceptors and point defense")
+cons = PackedStringArray("Long gaps with no missile pressure")
+fc_salvo = 4

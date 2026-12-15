@@ -81,8 +81,13 @@ var _drive_light: OmniLight3D
 var _radiators: Array = []
 
 
-## Modules fitted (docs/modules.md); `engine` is the engine module (drives look, sound and AI dodge).
+## Modules fitted (docs/modules.md); `engine` is the engine module (drives look, sound and AI dodge),
+## `fire_control` how the weapons choose shots (WeaponMount), `armour` how hits are taken.
 var engine: ModuleDef
+var fire_control: ModuleDef
+var armour: ModuleDef
+## Ablative armour: raw damage taken so far (sets how hard the next hit lands).
+var ablated := 0.0
 
 
 ## The module ids a ship fits: per group of the hull's slots, the configured ids (config /
@@ -101,14 +106,25 @@ func setup(p_battle: Battle, p_hull: HullDef, loadout: Dictionary, pd_modes: Dic
 	battle = p_battle
 	# Modules override hull fields on this ship's own copy of the hull (docs/modules.md).
 	hull = p_hull.duplicate() if not module_ids.is_empty() else p_hull
+	var mods: Array[ModuleDef] = []
 	for mid: Variant in module_ids:
 		var md := GameDB.get_module(String(mid))
 		if md == null:
 			continue
+		mods.append(md)
 		for k: Variant in md.hull_overrides:
 			hull.set(String(k), md.hull_overrides[k])
-		if md.group == "engine":
-			engine = md
+		match md.group:
+			"engine":
+				engine = md
+			"fire_control":
+				fire_control = md
+			"armour":
+				armour = md
+	# Multipliers after every override (an armour's on top of the engine's values).
+	for md in mods:
+		for k: Variant in md.hull_multipliers:
+			hull.set(String(k), float(hull.get(String(k))) * float(md.hull_multipliers[k]))
 	team = p_team
 	display_name = p_name
 	integrity = hull.max_integrity
@@ -314,9 +330,14 @@ func burn_dv(dt: float) -> float:
 # ------------------------------------------------------------------ damage
 # (No APS since 2026-12-09: missile defence is the PD autocannons plus interceptors and flares.)
 
-func take_damage(amount: float, at: Vector3) -> void:
+## Applies a hit (after armour) and returns the damage actually dealt. `src` = the weapon that hit.
+func take_damage(amount: float, at: Vector3, src: WeaponDef = null) -> float:
 	if not alive or amount <= 0.0:
-		return
+		return 0.0
+	var raw := amount
+	amount *= armour_factor(src)
+	if armour and armour.ar_ablate_start > 0.0:
+		ablated += raw
 	integrity -= amount
 	# Once a side has won, nobody else dies (2026-12-09, user): hits still land and show, but
 	# Integrity stops at 1 (missiles and slugs still in flight used to kill the winner too).
@@ -326,6 +347,26 @@ func take_damage(amount: float, at: Vector3) -> void:
 	if integrity <= 0.0:
 		integrity = 0.0
 		_die()
+	return amount
+
+
+## Armour (docs/modules.md): the multiplier on the next hit from `src`. Autocannon rounds are
+## uncharged kinetic weapons, railgun slugs charged ones; missiles by warhead.
+func armour_factor(src: WeaponDef) -> float:
+	if armour == null:
+		return 1.0
+	var k := 1.0
+	if src:
+		if src.kind == WeaponDef.Kind.MISSILE:
+			k = armour.ar_missile
+		elif src.charge_time > 0.0:
+			k = armour.ar_railgun
+		else:
+			k = armour.ar_kinetic
+	if armour.ar_ablate_start > 0.0:
+		var worn := clampf(ablated / maxf(armour.ar_ablate_ramp * hull.max_integrity, 1.0), 0.0, 1.0)
+		k *= lerpf(armour.ar_ablate_start, armour.ar_ablate_end, worn)
+	return k
 
 
 func _die() -> void:
