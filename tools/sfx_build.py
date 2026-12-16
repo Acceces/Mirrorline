@@ -39,6 +39,13 @@ def src_file(fname, af=""):
 	return [x / 32768.0 for x in a]
 
 
+def src_cut(fname, ss, t, af=""):
+	"""Samples of non-freesound file `fname` in assets/sfx/source/, from ss for t seconds, then
+	through filter chain `af` (mono 44.1 kHz)."""
+	chain = "atrim=start=%f:duration=%f,asetpts=PTS-STARTPTS" % (ss, t)
+	return src_file(fname, chain + ("," + af if af else ""))
+
+
 def src(fid, ss=0.0, t=None, af=""):
 	"""Samples (floats -1..1) of freesound file `fid`, from ss for t seconds, through ffmpeg
 	filter chain `af`, as mono 44.1 kHz."""
@@ -240,8 +247,8 @@ def hit_metal(short):
 	return fade(norm(s), 0.002, 0.25 if short else 0.4)
 
 
-def hull_stress():
-	return fade(norm(src(155576, 0.2, 6.3, "lowpass=f=8000")), 0.002, 2.5)
+def hull_stress(ss=0.2):
+	return fade(norm(src(155576, ss, 6.3, "lowpass=f=8000")), 0.002, 2.5)
 
 
 def rail_warning():
@@ -277,21 +284,30 @@ def build():
 	# Stitched from random slices of the steady fire into a 3 s loop, splices at the best waveform
 	# match (user: "a wave sound pattern" in continuous fire: the 0.93 s crossfaded loop's
 	# phasing seam / audible repetition, 2026-12-08).
-	save("autocannon_loop", stitch_loop(src(163119, 0.25, 1.05, "lowpass=f=5000"), 3.0))
-	save("autocannon_tail", fade(src(163119, 1.30, 2.2, "lowpass=f=5000"), 0.005, 0.7))
+	# Autocannon (user, 2026-12-17: Seidhepriest's "M61A2 Minigun", 611449, 4.6 s: spin-up and
+	# first rounds to 0.8 s, a steady stream 0.85-3.0 s, then the cut-off and spin-down to ~4.1 s;
+	# was the Phalanx CIWS recording, 163119, and for a day the user's own burst recording). Loop:
+	# the steady 0.9-3.0 s stitched into 3 s (stitch_loop: no phasing, no audible cycle); tail: the
+	# stop and spin-down from 2.95 s.
+	save("autocannon_loop", stitch_loop(src(611449, 0.9, 2.1, "lowpass=f=5000"), 3.0))
+	save("autocannon_tail", fade(src(611449, 2.95, 1.55, "lowpass=f=5000"), 0.005, 0.5))
 	launch = src(398213, 0.0, None, hull)
 	save("missile_launch", fade(launch, 0.002, 0.4))
 	save("interceptor_launch", fade(src(398213, 0.0, 0.9, "asetrate=%d,aresample=%d,lowpass=f=7000" % (int(SR * 1.3), SR)), 0.002, 0.3))
 	save("swarm_launch", fade(src(398213, 0.0, 0.6, "asetrate=%d,aresample=%d,lowpass=f=6500" % (int(SR * 1.18), SR)), 0.002, 0.25))
-	# Movement. The main drive is one recording cut three ways (user, 2026-12-08: Sanderboah's
-	# "Rocket launch", 803852): its sputter and catch (0.1-0.5 s), its steady burn (0.5-14 s),
-	# and a cut-off built from the burn, since the recording itself ends by receding into the
-	# distance (28-63 s), not by shutting down.
-	engine = "lowpass=f=3000"
-	save("drive_ignite", fade(src(803852, 0.05, 1.55, engine), 0.002, 0.6))
-	save("drive_loop", loop(src(803852, 2.0, 10.0, engine), 1.0))
-	burn = src(803852, 13.4, 1.6, engine)
-	rumble = src(803852, 13.4, 1.6, "lowpass=f=450")
+	# Movement. The main drive (every engine but Pulse) is one recording cut three ways (user,
+	# 2026-12-16: the user's own file, source/engine_rocket.ogg, "Rocket engine. Steady rumble.
+	# Flame Crackle", 35 s; was Sanderboah's "Rocket launch", 803852, since 2026-12-08). It swells
+	# in over ~1.3 s, then holds a steady roar to the end, with no shut-down. Ignition: the swell
+	# (0.25-1.9 s); loop: 2-34 s of steady roar; cut-off built from the burn (treble first, then the
+	# rumble). Low end boosted +9 dB around 90 Hz for more rumble (user, 2026-12-16).
+	engine = "lowpass=f=3000,bass=g=9:f=90:w=0.7"
+	def rocket(ss, t, af):
+		return src_cut("engine_rocket.ogg", ss, t, af)
+	save("drive_ignite", fade(rocket(0.25, 1.65, engine), 0.002, 0.6))
+	save("drive_loop", loop(rocket(2.0, 32.0, engine), 1.0))
+	burn = rocket(20.0, 1.6, engine)
+	rumble = rocket(20.0, 1.6, "lowpass=f=450,bass=g=9:f=90:w=0.7")
 	cut = []
 	for i in range(len(burn)):
 		t = i / SR
@@ -317,6 +333,8 @@ def build():
 	# A lot of damage at once (2026-12-09, user's pick): felix.blume's mast struck, recorded by a
 	# contact microphone (155576): the first strike and 6.3 s of its ring, fading out.
 	save("hull_stress", hull_stress())
+	# A second strike from the same recording (25.2 s), for variety (2026-12-17, user).
+	save("hull_stress_2", hull_stress(24.95))
 	# Hits on our hull and explosions
 	# Hits (beefier 2026-12-08, user: "less like soft chimes"): every hit is a pitch-dropping low
 	# thump + a noise crunch, bigger ones layer recorded impacts, all soft-saturated. No ringing

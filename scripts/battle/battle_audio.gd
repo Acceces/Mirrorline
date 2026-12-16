@@ -9,7 +9,7 @@ extends Node
 
 var battle: Battle
 ## Autocannon stream and tail level (dB).
-const AUTOCANNON_DB := -14.0
+const AUTOCANNON_DB := -9.0
 ## Edge detection: key -> last value.
 var _prev: Dictionary = {}
 var _listener: Ship
@@ -25,10 +25,13 @@ var _blip_due := 0
 const BLIP_GAP_MS := 120
 var _stress_at := -100.0
 ## Hull stress (2026-12-09, user): this share of max Integrity lost within STRESS_WINDOW s plays the
-## mast-strike groan, at most once per STRESS_COOLDOWN s.
+## mast-strike groan. Since 2026-12-17 (user: several missile hits in a row should each trigger it)
+## it can play on top of itself: the damage that triggered it is used up, so the next trigger
+## needs its own STRESS_SHARE, and STRESS_COOLDOWN only keeps hits in the same instant from
+## doubling it (was 6 s, at most one groan per 6 s).
 const STRESS_SHARE := 0.25
 const STRESS_WINDOW := 2.0
-const STRESS_COOLDOWN := 6.0
+const STRESS_COOLDOWN := 0.15
 
 
 ## The engine module's drive pitch (docs/modules.md): Torch 1.0, Vector higher, Cold-gas lower.
@@ -108,7 +111,9 @@ func _process(delta: float) -> void:
     Sfx.loop("rail_charge", "railgun_charge", charge >= 0.0, "Ship", -4.0, 0.7 + 0.9 * maxf(charge, 0.0))
     # Stream loop while firing (gaps up to 0.35 s, e.g. settling onto the next missile, count as
     # continuous); the burst's tail when it stops.
-    # Level AUTOCANNON_DB: -14 dB (was -5, then -9; user 2026-12-08: "reduce ... by a bit", "quieter").
+    # Level AUTOCANNON_DB: -9 dB since 2026-12-17 (the M61A2 minigun recording); the same average
+    # loudness the user's burst recording had at -5 after "can barely hear it" (2026-12-16). Was -14
+    # for the Phalanx one (-5, then -9, then -14 on 2026-12-08).
     if not stream and bool(_prev.get("stream", false)):
         Sfx.play("autocannon_tail", "Ship", AUTOCANNON_DB, 1.0, 0.02)
     _prev["stream"] = stream
@@ -203,9 +208,11 @@ func ship_hit(ship: Ship, amount: float) -> void:
             sum += float(h[1])
     if sum >= ship.hull.max_integrity * STRESS_SHARE and now - _stress_at >= STRESS_COOLDOWN:
         _stress_at = now
+        _recent_hits.clear()
         # Clear, not muffled (2026-12-09, user): the Explosion bus's light treatment instead of the
         # Ship bus's 2.8 kHz low-pass, with the rest of the fight ducked under it.
-        Sfx.play("hull_stress", "Explosion", 0.0, 1.0, 0.0, true)
+        # Variation (2026-12-17, user): one of two strikes, pitch 0.85-1.1x, level +-2 dB.
+        Sfx.play(Sfx.pick(["hull_stress", "hull_stress_2"]), "Explosion", Sfx.vary_db(2.0), 0.975, 0.13, true)
         Sfx.duck()
 
 

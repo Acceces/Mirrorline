@@ -157,6 +157,16 @@ func stream(name: String) -> AudioStream:
 ## `dedicated`: its own player outside the pool, freed when done. For long, important sounds
 ## (the ship explosion, 12.7 s): in the pool a fight's hits and pops took its voice over within
 ## a second, so it was never heard (fixed 2026-12-08).
+## One of `names`, at random (Sfx's own RNG: presentation only).
+func pick(names: Array) -> String:
+    return String(names[_rng.randi() % names.size()])
+
+
+## Random offset within +-`range_db` (Sfx's own RNG).
+func vary_db(range_db: float) -> float:
+    return _rng.randf_range(-range_db, range_db)
+
+
 func play(name: String, bus := "Ship", db := 0.0, pitch := 1.0, pitch_var := 0.04, dedicated := false) -> AudioStreamPlayer:
     if _silent:
         return null
