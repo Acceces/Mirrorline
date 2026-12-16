@@ -24,6 +24,11 @@ var _recent_hits: Array = []
 var _blip_due := 0
 const BLIP_GAP_MS := 120
 var _stress_at := -100.0
+## Railgun sounds (2026-12-17, user; docs/audio.md): when our railgun last fired (a charge that
+## ends without a shot was cancelled: power-down).
+var _rail_fired_at := -100.0
+## Our railgun's charge share at which the top-off chirp plays (it fires by itself at 100%).
+const RAIL_TOPOFF := 0.8
 ## Hull stress (2026-12-09, user): this share of max Integrity lost within STRESS_WINDOW s plays the
 ## mast-strike groan. Since 2026-12-17 (user: several missile hits in a row should each trigger it)
 ## it can play on top of itself: the damage that triggered it is used up, so the next trigger
@@ -109,6 +114,14 @@ func _process(delta: float) -> void:
         if m.def.kind == WeaponDef.Kind.KINETIC and m.def.charge_time <= 0.0 and battle.elapsed - m.last_fire < 0.35:
             stream = true
     Sfx.loop("rail_charge", "railgun_charge", charge >= 0.0, "Ship", -4.0, 0.7 + 0.9 * maxf(charge, 0.0))
+    # Railgun (2026-12-17, user): a chirp as the capacitors top off (80%; it fires itself at 100%),
+    # and a power-down when a charge ends without a shot (cancelled: the charge resets).
+    var last_charge := float(_prev.get("rail_charge", -1.0))
+    if charge >= RAIL_TOPOFF and last_charge < RAIL_TOPOFF and last_charge >= 0.0:
+        Sfx.play("railgun_topoff", "Ui", -10.0, 1.0, 0.0)
+    if charge < 0.0 and last_charge >= 0.05 and alive and battle.elapsed - _rail_fired_at > 0.15:
+        Sfx.play("railgun_powerdown", "Ship", -6.0, 0.7 + 0.9 * last_charge, 0.0)
+    _prev["rail_charge"] = charge
     # Stream loop while firing (gaps up to 0.35 s, e.g. settling onto the next missile, count as
     # continuous); the burst's tail when it stops.
     # Level AUTOCANNON_DB: -9 dB since 2026-12-17 (the M61A2 minigun recording); the same average
@@ -179,7 +192,13 @@ func weapon_fired(m: WeaponMount) -> void:
             emit(m.ship, "missile_launch", -4.0)
         _:
             if m.def.charge_time > 0.0:
-                emit(m.ship, "railgun_shot", 0.0)
+                # Ours on the Explosion bus (2026-12-17, user): the electric crack needs its treble,
+                # which the Ship bus's 2.8 kHz low-pass would take. Slight pitch variation per shot.
+                if m.ship == battle.view() and not muted():
+                    _rail_fired_at = battle.elapsed
+                    Sfx.play("railgun_shot", "Explosion", -3.0, 1.0, 0.05)
+                else:
+                    emit(m.ship, "railgun_shot", 0.0)
 
 
 ## A hit on `ship`: picked by damage (light rounds ping, missiles thud, a railgun slug booms).

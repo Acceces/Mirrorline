@@ -242,6 +242,76 @@ def metal_ping(base, dur=0.25):
 
 # ------------------------------------------------------------------ the sounds
 
+def delay(s, sec):
+	return [0.0] * int(sec * SR) + s
+
+
+def glide(s, r0, r1, dur):
+	"""Plays `s` at a rate sliding from r0 to r1 over `dur` s (pitch and speed together, like a
+	motor or a whine spinning down). Linear interpolation."""
+	n = int(dur * SR)
+	out = []
+	pos = 0.0
+	for i in range(n):
+		j = int(pos)
+		if j + 1 >= len(s):
+			break
+		f = pos - j
+		out.append(s[j] * (1.0 - f) + s[j + 1] * f)
+		pos += r0 + (r1 - r0) * (i / n)
+	return out
+
+
+def gate(s, hold, decay):
+	"""Keeps the first `hold` s, then fades exponentially (time constant `decay`): cuts a bang
+	away from the steady background hiss its recording carries."""
+	return [x * (1.0 if i / SR < hold else math.exp(-(i / SR - hold) / decay)) for i, x in enumerate(s)]
+
+
+def rail_ring(dur=1.4):
+	"""The rails and barrel ringing after a shot: inharmonic partials of a long steel bar, each
+	sagging 3% in pitch as it decays (2026-12-17)."""
+	parts = [tone(f, dur, a, decay=d, attack=0.004, f_end=f * 0.97) for f, a, d in
+		[(410, 1.0, 0.55), (1131, 0.7, 0.4), (2217, 0.45, 0.28), (3665, 0.3, 0.18), (5480, 0.18, 0.1)]]
+	return mix(*parts)
+
+
+def railgun_shot():
+	"""Railgun discharge (2026-12-17, user: like the Lorentz plasma cannon in LightningOnDemand's
+	video, a Marx capacitor bank firing; then "more punchy, more like a gunpowder weapon" the same
+	day). The cannon recording (qubodup's "Railgun - Extremely LOUD Cannon", 162260, the shot
+	before) gated to a 0.6 s boom gives the gunpowder body; on top, two real high-voltage spark
+	bangs 4 ms apart (follytowers' "high-voltage-discharge" 2 and 1, 415962 / 415960) for the
+	electric crack, a heavy recoil (55 -> 38 Hz sub, 140 -> 55 Hz knock), the rails ringing
+	quietly (the "ding": removed and put back the same day, user), and hard saturation that
+	compresses it all into one punch."""
+	# The recordings carry steady hiss / rumble: each is gated to its bang and decay.
+	boom = gate(norm(src(162260, 0.015, 1.0, "lowpass=f=7000")), 0.1, 0.2)
+	crack = gate(norm(src(415962, 7.35, 0.5, "highpass=f=120,lowpass=f=9000")), 0.02, 0.07)
+	crack2 = gate(norm(src(415960, 10.585, 0.4, "highpass=f=120,lowpass=f=9000")), 0.03, 0.09)
+	sub = tone(55, 0.6, 1.0, decay=0.16, f_end=38)
+	knock = tone(140, 0.3, 1.0, decay=0.07, attack=0.0005, f_end=55)
+	body = mix(gain(boom, -1), gain(crack, -2), gain(delay(crack2, 0.004), -8), sub, gain(knock, -1),
+		gain(delay(rail_ring(), 0.008), -19))
+	return fade(saturate(body, 2.4), 0.0005, 0.5)
+
+
+def railgun_powerdown():
+	"""Charge dumped (2026-12-17): the charge whine spinning down (0.6 s of the charge loop slid
+	from 1.0x to 0.3x) and a short electric fizzle (jensfelger's 160 kV sliding discharge, 367458)."""
+	whine = glide(src(785400, 0.0, 2.0, "lowpass=f=5000"), 1.0, 0.3, 0.6)
+	env = [math.exp(-(i / SR) / 0.25) for i in range(len(whine))]
+	whine = [x * e for x, e in zip(whine, env)]
+	fizz = fade(src(367458, 2.0, 0.35, "highpass=f=600,lowpass=f=6000"), 0.005, 0.25)
+	return fade(mix(norm(whine), gain(norm(fizz), -10)), 0.002, 0.15)
+
+
+def railgun_topoff():
+	"""Capacitors nearly full (80%): a click and two quick rising chirps (2026-12-17)."""
+	click = lowpass(noise(0.006, decay=0.0015), 7000)
+	return fade(mix(click, delay(tone(1500, 0.05, 0.5, decay=0.02), 0.004), delay(tone(2100, 0.06, 0.5, decay=0.025), 0.05)), 0.0005, 0.02)
+
+
 def hit_metal(short):
 	s = src(209772, 0.18, 0.4 if short else 1.35, "lowpass=f=6000")
 	return fade(norm(s), 0.002, 0.25 if short else 0.4)
@@ -273,8 +343,10 @@ def build():
 	os.makedirs(OUT, exist_ok=True)
 	hull = "lowpass=f=6000"
 	# Own weapons
-	sub = tone(55, 0.6, 1.0, decay=0.18, f_end=38)
-	save("railgun_shot", fade(mix(src(162260, 0.0, 2.6, hull), gain(sub, -4)), 0.001, 0.9))
+	# Railgun (2026-12-17, user): an electric discharge instead of the cannon recording (162260).
+	save("railgun_shot", railgun_shot())
+	save("railgun_powerdown", railgun_powerdown())
+	save("railgun_topoff", railgun_topoff(), peak_db=-6.0)
 	save("railgun_charge", loop(src(785400, 0.0, None, "lowpass=f=5000"), 0.12))
 	# The Phalanx recording is one burst. Measured per band (low / mid / high): steady fire only
 	# 0.20-1.30 s; the treble collapses at 1.35 s and the mids at 1.5 s (the gun stopping), then

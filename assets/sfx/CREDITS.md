@@ -10,8 +10,11 @@ supplied by the project owner, 2026-12-16) for `drive_ignite`, `drive_loop`, `dr
 
 | Freesound ID | Title | Author | Used for |
 |---|---|---|---|
-| [162260](https://freesound.org/s/162260/) | Railgun - Extremely LOUD Cannon | qubodup | `railgun_shot` |
-| [785400](https://freesound.org/s/785400/) | Railgun_ChargeLoop | BaggoNotes | `railgun_charge` |
+| [162260](https://freesound.org/s/162260/) | Railgun - Extremely LOUD Cannon | qubodup | `railgun_shot` (its boom, under the electric crack since 2026-12-17) |
+| [415962](https://freesound.org/s/415962/) | high-voltage-discharge-2.wav | follytowers | `railgun_shot` (2026-12-17) |
+| [415960](https://freesound.org/s/415960/) | high-voltage-discharge-1.wav | follytowers | `railgun_shot` (2026-12-17) |
+| [367458](https://freesound.org/s/367458/) | sliding discharge 160KV_2.wav | jensfelger | `railgun_powerdown` fizzle (2026-12-17) |
+| [785400](https://freesound.org/s/785400/) | Railgun_ChargeLoop | BaggoNotes | `railgun_charge`, `railgun_powerdown` |
 | [163119](https://freesound.org/s/163119/) | Navy MK 15 Phalanx CIWS Anti-Air Fast Burst | qubodup | the autocannon until 2026-12-16 (source kept, no longer used) |
 | [611449](https://freesound.org/s/611449/) | M61A2 Minigun | Seidhepriest | `autocannon_loop`, `autocannon_tail` (user's pick, 2026-12-17) |
 | [398213](https://freesound.org/s/398213/) | CAS Missile Launching | morganpurkis | `missile_launch`, `interceptor_launch`, `swarm_launch` |
