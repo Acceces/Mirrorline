@@ -345,6 +345,12 @@ func _retarget() -> bool:
 	return true
 
 
+## Lock broken (a target's Kick / Retro, Ability.BOOST_LOCK_BREAK_RANGE): misses like any miss.
+func lose_lock() -> void:
+	if is_missile and alive and not missed:
+		_miss()
+
+
 ## Missed (passed its target, or the target is gone): motor off, greyed out, disarmed; coasts and
 ## self-destructs a few seconds later.
 func _miss() -> void:

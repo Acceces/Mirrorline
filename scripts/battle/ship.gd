@@ -273,11 +273,13 @@ func _update_abilities(dt: float) -> void:
 						d = forward()
 					d = d.normalized()
 					velocity += d * Ability.KICK_DV
+					battle.break_missile_locks(self, Ability.BOOST_LOCK_BREAK_RANGE)
 					battle.on_boost(self, d, 1.0, d * Ability.KICK_DV)
 				"retro":
 					var rel := velocity - (target.velocity if target != null and target.alive else Vector3.ZERO)
 					var dv := -rel.limit_length(Ability.RETRO_DV)
 					velocity += dv
+					battle.break_missile_locks(self, Ability.BOOST_LOCK_BREAK_RANGE)
 					battle.on_boost(self, dv.normalized() if dv.length_squared() > 1.0 else -forward(), clampf(dv.length() / Ability.RETRO_DV, 0.4, 1.0), dv)
 				"overburn":
 					overburn_left = float(a.def().get("duration", 3.0))

@@ -102,7 +102,12 @@ floating plates and other things left in space are useless at this scale and spe
 |---|---|---|
 | **Kick** (default) | 2 charges, one back every 20 s, 1 s apart | Instant 300 m/s velocity change toward the held movement keys (`thrust_input`), forward with none held; the AI sets `Ship.boost_dir` |
 | **Retro** | 1 charge, back in 25 s | Instantly cancels up to 400 m/s of velocity relative to the target (absolute with no live target) |
-| **Overburn** | 20 s cooldown | Main drive x2 for 3 s (`Ship.drive_mult`, also pulses and `burn_dv`), then the drive is **cold** for 3 s (no main drive); plume 1.6x longer, 1.3x wider while it runs |
+| **Overburn** | 20 s cooldown | Main drive **x4** for 3 s (x2 until 2026-12-17, user: quadruple) (`Ship.drive_mult`, also pulses and `burn_dv`), then the drive is **cold** for 3 s (no main drive); plume 1.6x longer, 1.3x wider while it runs |
+- **Missile locks (2026-12-17, user):** Kick and Retro break the lock of every missile homing on
+  the ship within 3 km (`Ability.BOOST_LOCK_BREAK_RANGE`, `Battle.break_missile_locks`,
+  `Projectile.lose_lock`): the jump in velocity throws the seeker off and it misses like any miss
+  (greys out, self-destructs 3 s later). At 7-10 km/s closing that is the last ~0.3-0.4 s, so it
+  takes timing. The AI doesn't use it yet (its Kick goes with railgun dodges only).
 - **Look and sound:** Kick and Retro set off the **retired APS blast** (2026-12-16, user; the APS
   hard kill's effect from `git show 4d7d4be^:scripts/battle/battle.gd`, `spawn_aps_kill`) on the
   side opposite the push: a launcher flash and spark spray on the hull, a white-hot core, a ragged

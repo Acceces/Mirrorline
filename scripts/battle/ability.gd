@@ -71,7 +71,7 @@ const DEFS := {
 		"charges": 2,
 		"recharge": 20.0,
 		"desc": "Instant 300 m/s push toward the held movement keys, forward with none held.",
-		"pros": ["2 charges", "Effective against railgun shots"],
+		"pros": ["2 charges", "Effective against railgun shots", "Breaks the lock of missiles close in"],
 		"cons": ["One charge back every 20 s"],
 	},
 	"retro": {
@@ -85,7 +85,7 @@ const DEFS := {
 		"charges": 1,
 		"recharge": 25.0,
 		"desc": "Instantly cancels up to 400 m/s of velocity relative to the target.",
-		"pros": ["Effective against ships closing fast"],
+		"pros": ["Effective against ships closing fast", "Breaks the lock of missiles close in"],
 		"cons": ["One charge back every 25 s"],
 	},
 	"overburn": {
@@ -95,7 +95,7 @@ const DEFS := {
 		"abbr": "OVB",
 		"duration": 3.0,
 		"cooldown": 20.0,
-		"desc": "Main drive at double thrust for 3 s, then cold for 3 s.",
+		"desc": "Main drive at four times thrust for 3 s, then cold for 3 s.",
 		"pros": [],
 		"cons": ["No main drive for 3 s after"],
 	},
@@ -104,8 +104,11 @@ const DEFS := {
 ## multiplier and the seconds the drive stays cold after it.
 const KICK_DV := 300.0
 const RETRO_DV := 400.0
-const OVERBURN_MULT := 2.0
+const OVERBURN_MULT := 4.0  # 2.0 until 2026-12-17 (user: quadruple)
 const OVERBURN_COLD := 3.0
+## Kick and Retro break the lock of every missile homing on the ship within this range: the
+## sudden jump in velocity throws its seeker off and it misses (2026-12-17, user).
+const BOOST_LOCK_BREAK_RANGE := 3000.0
 ## Missile Swarm: missiles per activation, launched SWARM_STEP s apart in pairs.
 const SWARM_COUNT := 14
 const SWARM_STEP := 0.1

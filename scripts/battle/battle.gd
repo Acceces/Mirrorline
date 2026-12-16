@@ -1215,6 +1215,15 @@ func on_drive_pulse(ship: Ship, k: float) -> void:
 		audio.drive_pulse(ship, k)
 
 
+## Kick / Retro (docs/abilities.md): every missile homing on `ship` within `radius` loses its lock
+## and misses (2026-12-17, user). Simulation.
+func break_missile_locks(ship: Ship, radius: float) -> void:
+	for p in missiles:
+		if p.alive and p.is_missile and not p.missed and p.target == ship \
+				and p.global_position.distance_to(ship.global_position) <= radius:
+			p.lose_lock()
+
+
 ## A booster fired (Kick / Retro, docs/abilities.md): the retired APS blast (2026-12-16, user; the
 ## APS hard kill's effect from before APS was removed 2026-12-09), set off on the side opposite the
 ## push where the strap-on rocket burns. A launcher flash and spark spray on the hull, then a
