@@ -10,7 +10,10 @@ plays back exactly as it happened, from any camera, at any speed.
   simulation step's dt (64-bit), and the player ship's control state per step (main drive,
   throttle cap, RCS thrust, desired orientation as an exact `Basis`, tracking, target index, aim
   point, the manual-fire trigger, ability requests, the missile hold, and the AI firing gates so an
-  autopilot battle replays too). Recording stops 4 s after the result (`RECORD_AFTER_END`).
+  autopilot battle replays too, and Kick's direction `boost_dir` since 2026-12-17: the autopilot sets
+  it, and without it a replayed Kick went along the RCS input and the replay drifted by ~1e-6,
+  enough to diverge later). **Any new control state a controller writes must be recorded here.**
+  Recording stops 4 s after the result (`RECORD_AFTER_END`).
 - `Battle._sim_step(dt)` is the whole simulation step. Live: the player controller writes the
   controls and the step is recorded. Replay: `_apply_player_frame` writes the recorded controls
   instead; enemy AIs run normally.

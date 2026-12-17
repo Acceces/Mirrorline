@@ -252,8 +252,8 @@ func _update_abilities(dt: float) -> void:
 				threat = battle.interceptor_target(self)
 				if threat == null:
 					continue
-			# Swarm: needs a live target (the cooldown isn't spent otherwise).
-			if a.id == "swarm" and (target == null or not target.alive):
+			# Swarm, torpedo: need a live target (the cooldown isn't spent otherwise).
+			if (a.id == "swarm" or a.id == "torpedo") and (target == null or not target.alive):
 				continue
 			# Overburn: not while it runs or the drive is cold.
 			if a.id == "overburn" and (overburn_left > 0.0 or drive_cold_left > 0.0):
@@ -276,6 +276,8 @@ func _update_abilities(dt: float) -> void:
 					if _swarm_left <= 0:
 						_swarm_t = 0.0
 					_swarm_left += Ability.SWARM_COUNT
+				"torpedo":
+					battle.launch_torpedo(self)
 				"kick":
 					var d := boost_dir if boost_dir.length_squared() > 0.01 else thrust_input
 					if d.length_squared() < 0.01:

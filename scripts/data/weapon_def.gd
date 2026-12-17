@@ -43,6 +43,10 @@ const MOUNT_NAMES := {"spinal": "Spinal", "turret": "Turret", "launcher": "Cells
 @export var slew_rate := 0.0
 @export var max_range := 5000.0
 
+## Fires whenever it has a solution in range, whatever the hit odds (2026-12-17, the cannon:
+## constant pressure at railgun range; other guns wait for good odds).
+@export var pressure_fire := false
+
 @export_group("Projectile")
 ## Muzzle speed relative to the firing ship (projectiles inherit ship velocity).
 @export var muzzle_speed := 1500.0
@@ -73,6 +77,8 @@ const MOUNT_NAMES := {"spinal": "Spinal", "turret": "Turret", "launcher": "Cells
 ## Point-defense gun rounds it takes to kill (2026-12-17, the armoured torpedo; 1 = any hit).
 ## Interceptors still kill it outright, flares still decoy it.
 @export var missile_pd_hits := 1
+## Flares don't pull it off its target (2026-12-17, the torpedo).
+@export var missile_ignores_flares := false
 
 @export_group("Point defense")
 ## Can be switched into PD mode (engages incoming missiles automatically).

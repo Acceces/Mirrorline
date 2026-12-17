@@ -586,7 +586,7 @@ func _capture_player_frame() -> Array:
 	return [p.main_drive, p.throttle_cap, p.thrust_input, p.desired_basis,
 		p.tracking, ships.find(p.target), p.aim_local,
 		[p.ai_fire_all, p.ai_min_odds, p.ai_railgun_min_odds],
-		p.ability_requests.duplicate(), p.manual_fire]
+		p.ability_requests.duplicate(), p.manual_fire, p.boost_dir]
 
 
 func _apply_player_frame(f: Array) -> void:
@@ -605,6 +605,9 @@ func _apply_player_frame(f: Array) -> void:
 	p.ai_railgun_min_odds = a[2]
 	p.ability_requests.assign(f[8])
 	p.manual_fire = f[9]
+	# Kick's direction (2026-12-17): the autopilot sets it; it wasn't recorded, so a replayed Kick
+	# went along the RCS input instead and the replay drifted.
+	p.boost_dir = f[10] if f.size() > 10 else Vector3.ZERO
 
 
 func _step_fingerprint() -> Array:
@@ -1017,6 +1020,22 @@ func launch_swarm(ship: Ship, n: int) -> void:
 		spawn_flash(pos, Color(1.0, 0.95, 0.85), maxf(0.4, Fx.pixel_world(pos) * 1.2), 0.06, 3.0, ship.velocity)
 
 
+## Torpedo gear (2026-12-17, docs/abilities.md): one torpedo at the target, thrown up off the hull.
+func launch_torpedo(ship: Ship) -> void:
+	var t := ship.target
+	if t == null or not t.alive:
+		return
+	if audio:
+		audio.ability_used(ship, "torpedo")
+	var def := GameDB.get_weapon("torpedo")
+	var dir := (ship.global_basis.y * 0.8 + FireControl.random_unit() * 0.3).normalized()
+	var pos := ship.global_position + dir * ship.radius() * 0.5
+	spawn_projectile(def, ship, pos, ship.velocity + dir * def.missile_launch_speed, t)
+	var st := _team_stats(ship.team)
+	st["shots"][def.id] = int(st["shots"].get(def.id, 0)) + 1
+	spawn_flash(pos, Color(1.0, 0.95, 0.85), maxf(0.6, Fx.pixel_world(pos) * 1.8), 0.08, 4.0, ship.velocity)
+
+
 ## Flares ability: throws out decoys and pulls homing missiles onto them (docs/abilities.md).
 ## Gameplay randomness (directions, which missiles bite) uses the global RNG.
 func deploy_flares(ship: Ship) -> void:
@@ -1025,7 +1044,7 @@ func deploy_flares(ship: Ship) -> void:
 		audio.ability_used(ship, "flares")
 	add_flare(ship.global_position, Decoy.COLOR.lerp(Color.WHITE, 0.3), 0.8, 0.4, ship.velocity)
 	for p in missiles:
-		if p.alive and p.is_missile and not p.missed and p.target == ship:
+		if p.alive and p.is_missile and not p.missed and p.target == ship and not p.def.missile_ignores_flares:
 			if rng.randf() < Ability.FLARE_DECOY_CHANCE:
 				p.target = made[rng.randi() % made.size()]
 

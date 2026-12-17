@@ -368,5 +368,7 @@ func ability_used(ship: Ship, id: String) -> void:
             emit(ship, "interceptor_launch", -6.0)
         "swarm":
             emit(ship, "swarm_launch", -8.0)
+        "torpedo":
+            emit(ship, "torpedo_launch", -4.0)
         "flares":
             emit(ship, "flares_launch", -4.0)

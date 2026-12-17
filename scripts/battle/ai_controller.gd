@@ -409,6 +409,11 @@ func _use_abilities(t: Ship) -> void:
 		_request("flares")
 	if near_unclaimed > 0 and (near_unclaimed > pd or hurt or rng.randf() < 0.15):
 		_request("interceptors")
+	# Torpedo (2026-12-17): on the same openings as the swarm (interceptors nearly out, flares
+	# spent), or now and then, inside 35 km; its 25 s cooldown paces it.
+	if t.alive and t.global_position.distance_to(ship.global_position) < 35000.0 and battle.elapsed >= _swarm_not_before:
+		if _swarm_opening(t) or rng.randf() < 0.06:
+			_request("torpedo")
 	# Boosters: Retro when closing 200 m/s faster than it ever wants to (after a kick or a long burn); Overburn on a long
 	# burn from range or a dodge along the nose (Kick goes with the railgun dodges, _kick).
 	if t.alive:

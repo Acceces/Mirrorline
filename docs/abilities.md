@@ -38,7 +38,7 @@ slots of each it has (`HullDef.ability_slots`, defaults in `HullDef.default_abil
 ability belongs to one category (`Ability.DEFS[id]["category"]`, list in `Ability.CATEGORIES`):
 | Category | Harrow slots | Keys | Abilities | Default |
 |---|---|---|---|---|
-| **Cells** | 2 | 1, 2 | Interceptors, Missile Swarm | Interceptors, Missile Swarm |
+| **Cells** | 2 | 1, 2 | Interceptors, Missile Swarm, Torpedo (2026-12-17) | Interceptors, Missile Swarm |
 | **Countermeasures** | 1 | 3 | Flares (more to come; one option for now, user's call) | Flares |
 | **Boosters** (2026-12-15, user) | 1 | 4 | Kick, Retro, Overburn | Kick |
 - **The same ability may fill several slots of its category** (the "no ability twice" rule of
@@ -91,6 +91,15 @@ AI (`AIController._use_abilities`, every reaction time): flares when 2+ missiles
 inside 6 km (1 when below half Integrity), with `dodge_chance`; coolant at 75% heat or
 overheated; overclock while pressing a weak target with heat below 35%, with `aggression`.
 Opponents list their abilities in `EnemyDef.abilities` (default all three).
+
+## Torpedo (2026-12-17, user)
+A cells gear since the same day it was added as a cell weapon (user: "convert torpedo into
+gear"): one armoured heavy missile at the target (`Battle.launch_torpedo`, the hidden weapon
+`data/weapons/torpedo.tres`: 90 damage, 1800 m/s², 15 point-defense gun hits to kill, no evasion;
+interceptors kill it outright, Kick / Retro break its lock; **flares don't decoy it** since the same day, user: `WeaponDef.missile_ignores_flares`). 25 s cooldown, needs
+a live target. AI (`AIController._use_abilities`): inside 35 km on the swarm's openings
+(interceptors nearly out, or flares spent) or a 6% chance per think; the Wildcard can roll it,
+the Rival's pilot cells (`Ability.cells_for_pilot`) don't include it. Sound `torpedo_launch`.
 
 ## Boosters (2026-12-15, user)
 Strap-on rockets for one hard push, all acting on the ship itself: **no deployables** (user: mines,

@@ -45,6 +45,19 @@ const DEFS := {
 		"pros": ["Saturates interceptors and point defense"],
 		"cons": ["Small warheads"],
 	},
+	# Torpedo (2026-12-17, user: was a cell weapon the same day): one armoured heavy missile at the
+	# target (data/weapons/torpedo.tres, hidden). docs/abilities.md.
+	"torpedo": {
+		"category": "cells",
+		"name": "Torpedo",
+		"short": "TORPEDO",
+		"abbr": "TRP",
+		"duration": 0.0,
+		"cooldown": 25.0,
+		"desc": "Launches one heavy, armoured missile at the target.",
+		"pros": ["Heavy warhead", "Takes several point defense hits", "Ignores flares"],
+		"cons": ["Stopped by interceptors"],
+	},
 	"flares": {
 		"category": "countermeasures",
 		"name": "Flares",

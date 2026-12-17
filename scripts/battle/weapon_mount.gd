@@ -169,17 +169,15 @@ func update_fire(dt: float) -> void:
 	var pd_engaging := pd_mode and engaged_target is Projectile and _pd_settle <= 0.0
 	var wants := pd_engaging
 	if not wants and fire_level > 0:
-		wants = fire_level >= 2 or confidence >= FAW_CONFIDENCE or (charging and def.charge_time > 0.0)
+		wants = fire_level >= 2 or confidence >= FAW_CONFIDENCE or (charging and def.charge_time > 0.0) or def.pressure_fire
 		if fire_level == 1 and def.charge_time > 0.0 and not charging:
 			wants = confidence >= RAIL_AUTO_CONFIDENCE and _target_side_accel() <= RAIL_AUTO_MAX_SIDE_ACCEL
 		if ship.ai_fire_all and not charging:
-			# Spinal guns (railgun, coilgun) wait for railgun odds; the coilgun also holds while the
-			# target accelerates sideways (2026-12-17: it sprayed bursts at 10% odds and hit 1 in 30).
+			# Spinal guns (railgun, coilgun) wait for railgun odds (2026-12-17: the coilgun sprayed
+			# bursts at 10% odds). Pressure guns (the cannon) fire at any odds.
 			var spinal := def.charge_time > 0.0 or mount_type() == "spinal"
 			var min_odds := ship.ai_railgun_min_odds if spinal else ship.ai_min_odds
-			if confidence < maxf(min_odds, AI_MIN_CONFIDENCE):
-				wants = false
-			if spinal and def.charge_time <= 0.0 and _target_side_accel() > RAIL_AUTO_MAX_SIDE_ACCEL:
+			if confidence < maxf(min_odds, AI_MIN_CONFIDENCE) and not def.pressure_fire:
 				wants = false
 	if engaged_target is Projectile and _pd_settle > 0.0:
 		wants = false  # still acquiring the missile
