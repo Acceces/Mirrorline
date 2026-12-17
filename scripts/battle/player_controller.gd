@@ -55,6 +55,9 @@ const DOUBLE_CLICK_MS := 300
 var _track_locked := false
 var _match_locked := false
 var _track_press := -100000
+## Gear presses made during the short gap between charges (slot -> seconds left to fire them).
+var _buffered: Dictionary = {}
+const PRESS_BUFFER := 0.4
 var _match_press := -100000
 
 
@@ -128,6 +131,11 @@ func _unhandled_input(event: InputEvent) -> void:
 					ship.ability_requests.append(i)
 				if i < ship.abilities.size() and ship.abilities[i].ready():
 					any_ready = true
+				elif i < ship.abilities.size() and ship.abilities[i].charges >= 1.0:
+					# Charges left, only the short gap between uses (Ability.CHARGE_GAP) running:
+					# remember the press so a quick second tap isn't lost (2026-12-17, user).
+					_buffered[i] = PRESS_BUFFER
+					any_ready = true
 		if hit and not any_ready:
 			Sfx.play("denied", "Ui", -8.0, 1.0, 0.0)
 
@@ -159,6 +167,16 @@ func tick(dt: float) -> void:
 	for i in Ability.KEYS:
 		if Input.is_action_pressed("ability_%d" % (i + 1)) and not ship.ability_requests.has(i):
 			ship.ability_requests.append(i)
+	# Buffered presses ask every step until they go off or expire (PRESS_BUFFER).
+	for i: int in _buffered.keys():
+		_buffered[i] = float(_buffered[i]) - dt
+		var gone: bool = i >= ship.abilities.size() or ship.abilities[i].charges < 1.0
+		if float(_buffered[i]) <= 0.0 or gone:
+			_buffered.erase(i)
+		elif ship.abilities[i].ready():
+			if not ship.ability_requests.has(i):
+				ship.ability_requests.append(i)
+			_buffered.erase(i)
 	var want_match := (Input.is_action_pressed("match_velocity") or _match_locked) and t != null
 	if want_match != matching:
 		matching = want_match

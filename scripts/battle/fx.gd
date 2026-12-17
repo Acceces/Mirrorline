@@ -289,6 +289,9 @@ class FxFade extends MeshInstance3D:
 ## motion-stretched points that cool over their life (white, orange, dull red, dark).
 class Debris extends MultiMeshInstance3D:
 	var twinkle := true
+	## Ring mode (2026-12-17, ship death blasts): set before setup(); particles fly out in the
+	## plane perpendicular to this axis (a flat expanding ring) instead of a sphere or a cone.
+	var ring_normal := Vector3.ZERO
 	var _pos := PackedVector3Array()
 	var _vel := PackedVector3Array()
 	var _life := PackedFloat32Array()
@@ -317,7 +320,9 @@ class Debris extends MultiMeshInstance3D:
 		var d := dir.normalized() if dir.length_squared() > 0.0001 else Vector3.ZERO
 		for i in n:
 			var v: Vector3
-			if d == Vector3.ZERO:
+			if ring_normal != Vector3.ZERO:
+				v = ring_normal.cross(Fx.vrand_unit()).normalized()
+			elif d == Vector3.ZERO:
 				v = Fx.vrand_unit()
 			else:
 				v = Fx.vspread(d, cone_deg)

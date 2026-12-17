@@ -137,6 +137,21 @@ A screen-space black outline around models, then a faint fresnel rim light on th
 and both removed at the user's call. (The outline read as illustrated rather than photographic and
 did nothing against black space; the rim light traced backlit ships' silhouettes.)
 
+## Hidden enemy silhouette (2026-12-17, user)
+When something hides an enemy ship (the player's own hull, which the chase camera often puts in
+front of it, or a wreck), the hidden part of the enemy shows as a flat red silhouette laid over
+whatever is in front, stronger at its rim (`shaders/xray_silhouette.gdshader`,
+`ShipModelBuilder.add_xray`, `Ship.XRAY_COLOR` / `XRAY_STRENGTH` 0.55).
+- **How:** stencil. Each opaque hull part of an enemy gets its own copy of its material that
+  writes 2 into the stencil where the hull is visible (the panel shader gets a variant with a
+  `stencil_mode write` line; the cached materials are shared with the player's ship, which must
+  not write it), with the silhouette as next pass: no depth test, drawn only where the stencil
+  isn't 2, and writing 2 itself, so the ship's own parts never show through each other and
+  overlapping parts tint once. Glowing (additive) parts are left out.
+- Mixed (alpha), not added: added red on the near-white sunlit hull read as pale pink.
+- Goes out when the ship dies (its wreck chunks keep the materials; `Ship._update_visuals`).
+  Enemies only. Presentation only (no simulation state).
+
 ## Rules for new effects
 - **Rounds are dots, not lines** (user feedback 2026-12-06, twice). Each gun round is a soft
   glowing dot (`WeaponDef.tracer_dot_px`: autocannon 3.5, flak 4.5, railgun 6 px at 1080p) with
@@ -175,7 +190,7 @@ did nothing against black space; the rim light traced backlit ships' silhouettes
 | Railgun shot, our own | `Battle.on_weapon_fired` | a flash in the slug colour, 14 hot fragments off the rails, a 0.9 lens flare and a **camera shake of 0.55** (0.35 until 2026-12-17, user: "a bit of screenshake"; the shake scales with its square and fades at 1.5 / s) |
 | Railgun hit marker (2026-12-15, user) | `Battle.spawn_impact` | railgun hits only: white flash (4 px, 0.1 s) inside a flash in the slug colour (9 px, 0.25 s), plus a 1.2 lens flare; sized in screen pixels so it reads at any range |
 | Autocannon / missile hit markers (2026-12-15, user) | `Battle.spawn_impact` | autocannon: a 2.5 px pinpoint per round in the tracer colour (0.05 s); missiles: the shoot-down blast (`spawn_missile_kill`, k = damage / 40, 0.5–1) plus an orange 8 px x k flash (0.2 s) |
-| Ship death | `Battle.spawn_explosion` | flare + three soft flashes (white, orange, deep orange, up to 0.9 s), 120 fragments 150–450 m/s, 80 sparks, 220 glints 10–110 m/s for 3–7 s, 24-energy light; camera shake 0.15–0.7 by distance. All move with the dying ship |
+| Ship death | `Battle.spawn_explosion` | **sharpened 2026-12-17** (user: the blast was a flat white disc over a third of the screen): flare (strength radius/10, 1.5–3.5) + three small, short flashes (white 0.35x radius for 0.1 s, orange 0.3x for 0.25 s, deep orange 0.22x for 0.5 s; were 1.1x / 0.6x / 0.4x for up to 0.9 s), on the main blast a flat **ring of glints** (160 at 560–620 m/s in a random plane, 0.5–0.75 s; `Fx.Debris.ring_normal`), 120 fragments 150–450 m/s, 80 sparks, 220 glints 10–110 m/s for 3–7 s, 24-energy light fading in 1 s; camera shake 0.15–0.7 by distance. All move with the dying ship. Before it, a **chain reaction** of four pops along the hull, and after it wreck chunks with **hot torn ends** and **venting** (`ships.md`, Destruction) |
 | Wreck chunks | `Wreck` (`ships.md` Destruction) | 4–6 tumbling hull chunks, hot glow + spark trails, 0–2 secondary blasts (`Battle.spawn_secondary`) |
 | Drive plume | `Ship`, `drive_plume.gdshader` | 70 m x drive scale long (35% at idle-off fade), radius 2 -> 7.5 m x drive scale, lights in 0.12 s, dies in 0.45 s |
 | Radiators | `Ship._update_visuals` | emission 0.25 + 3 x heat^2, deep red |
@@ -210,6 +225,8 @@ Colours are per hull (`HullDef.drive_color`, `drive_haze_color`):
 | Harrow | cyan-blue | lavender |
 
 The drive light and lens flares use the core colour.
+
+**Overburn** (2026-12-17, user): besides the 1.6x longer, 1.3x wider plume, the drive gets a large lens flare (`LensFlares`: strength x3, at least 2.2 by apparent size from any side, capped at 4; thicker, brighter spikes plus the anamorphic streak and ghosts, which a drive otherwise doesn't get). While the drive is **cold** after it, the glowing discs inside the engine bell (hull parts tagged `drive_core`, `Ship._drive_cores`) go dark.
 
 ## Attitude-thruster (RCS) puffs (2026-12-06)
 Ships have no translation RCS, but their attitude thrusters are shown. `Ship._update_rcs` takes the

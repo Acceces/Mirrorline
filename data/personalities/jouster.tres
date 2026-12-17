@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="Personality" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/personality.gd" id="1_ps"]
+
+[resource]
+script = ExtResource("1_ps")
+id = "jouster"
+display_name = "Jouster"
+description = "Charges in, flies past at high speed and comes back around."
+range_min = 3000.0
+range_max = 25000.0
+range_loyalty = 0.0
+joust = true
+joust_speed = 3500.0
+joust_out = 25000.0
+max_closing = 3700.0
+burn_threshold = 250.0
+aggression = 0.85
+caution = 0.3
+jink_interval = Vector2(1.5, 3.0)
+jink_strength = 0.6
+min_odds = 0.08
+railgun_min_odds = 0.9
+variance = 30
+module_weights = {"engine": {"torch": 3.0, "orion": 2.0}, "armour": {"ar_standard": 2.0, "ar_whipple": 1.0, "ar_thin": 1.0}, "damage_control": {"dc_repair": 2.0, "dc_patch": 1.0}, "charge_rack": {"rk_standard": 2.0, "rk_quick": 1.0}}
+gear_weights = {"cells": {"interceptors": 2.0, "swarm": 2.0}, "countermeasures": {"flares": 1.0}, "boosters": {"kick": 5.0, "overburn": 2.0}}
+pd_chance = {"dorsal": 0.7, "ventral": 0.7}

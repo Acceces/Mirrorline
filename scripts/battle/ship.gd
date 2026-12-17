@@ -30,6 +30,13 @@ var death_time := -1.0
 ## (Fx.vrng, the model node), so replays are unaffected.
 const CRIPPLE_TIME := 0.51
 const AFTERSHOCKS := [1.43, 1.68, 2.20, 2.76]
+## Chain reaction before the blast (2026-12-17, user): battle-seconds after the kill of the pops
+## that run along the hull, from one end toward the other (presentation only).
+const CHAIN_POPS := [0.10, 0.22, 0.32, 0.42]
+var _pop_i := 0
+var _pop_from := 1.0
+## The wreck tear, cut on a worker thread while crippled (WreckCutter.Job; presentation only).
+var _tear: WreckCutter.Job
 var _crippled := false
 var _aftershock_i := 0
 var _cripple_spin := Vector3.ZERO
@@ -87,6 +94,15 @@ var _model: Node3D
 var _plumes: Array[Node3D] = []
 var _drive_light: OmniLight3D
 var _radiators: Array = []
+## The glowing discs inside the engine bell (model parts tagged "drive_core"): dark while the
+## drive is cold after Overburn (2026-12-17, user). Presentation only.
+var _drive_cores: Array = []
+## See-through silhouette of an enemy hidden behind something (ShipModelBuilder.add_xray,
+## docs/visual_style.md); null on the player's ship. Presentation only.
+var _xray: ShaderMaterial
+var _xray_on := true
+const XRAY_COLOR := Color(1.0, 0.42, 0.32)
+const XRAY_STRENGTH := 0.55
 
 
 ## Modules fitted (docs/modules.md); `engine` is the engine module (drives look, sound and AI dodge),
@@ -168,6 +184,10 @@ func setup(p_battle: Battle, p_hull: HullDef, loadout: Dictionary, pd_modes: Dic
 	_model = ShipModelBuilder.build(hull, team)
 	add_child(_model)
 	_radiators = _model.get_meta("radiators", [])
+	_drive_cores = _model.get_meta("drive_cores", [])
+	if team != Battle.PLAYER_TEAM:
+		_xray = ShipModelBuilder.add_xray(_model, XRAY_COLOR)
+		_xray_on = true
 	_build_drive()
 	_build_rcs()
 
@@ -263,6 +283,8 @@ func _update_abilities(dt: float) -> void:
 			a.start()
 			var used: Dictionary = battle._team_stats(team)["abilities"]
 			used[a.id] = int(used.get(a.id, 0)) + 1
+			if battle.fight_log:
+				battle.fight_log.gear(self, a.id)
 			match a.id:
 				"flares":
 					battle.deploy_flares(self)
@@ -286,12 +308,6 @@ func _update_abilities(dt: float) -> void:
 					velocity += d * Ability.KICK_DV
 					battle.break_missile_locks(self, Ability.BOOST_LOCK_BREAK_RANGE)
 					battle.on_boost(self, d, 1.0, d * Ability.KICK_DV)
-				"retro":
-					var rel := velocity - (target.velocity if target != null and target.alive else Vector3.ZERO)
-					var dv := -rel.limit_length(Ability.RETRO_DV)
-					velocity += dv
-					battle.break_missile_locks(self, Ability.BOOST_LOCK_BREAK_RANGE)
-					battle.on_boost(self, dv.normalized() if dv.length_squared() > 1.0 else -forward(), clampf(dv.length() / Ability.RETRO_DV, 0.4, 1.0), dv)
 				"overburn":
 					overburn_left = float(a.def().get("duration", 3.0))
 	ability_requests.clear()
@@ -467,6 +483,9 @@ func _die() -> void:
 	# Crippled until the sound's blast (_tick_crippled): drive and thrusters die, it tumbles.
 	_crippled = true
 	_aftershock_i = 0
+	_pop_i = 0
+	_pop_from = 1.0 if Fx.vrandf() < 0.5 else -1.0
+	_tear = _start_tear()
 	for p in _plumes:
 		p.visible = false
 	if _drive_light:
@@ -487,15 +506,34 @@ func _tick_crippled(dt: float) -> void:
 		if _spark_t <= 0.0:
 			_spark_t = Fx.vrand_range(0.05, 0.12)
 			_spark(1)
+		while _pop_i < CHAIN_POPS.size() and t >= float(CHAIN_POPS[_pop_i]):
+			_chain_pop(_pop_i)
+			_pop_i += 1
 		if t >= CRIPPLE_TIME:
 			_crippled = false
-			battle.spawn_explosion(global_position, radius() * 1.6, velocity)
+			battle.spawn_explosion(global_position, radius() * 1.6, velocity, true)
 			_break_apart()
 			visible = false
 	while _aftershock_i < AFTERSHOCKS.size() and t >= float(AFTERSHOCKS[_aftershock_i]):
 		_aftershock_i += 1
 		var off := Vector3(Fx.vrand_range(-1, 1), Fx.vrand_range(-1, 1), Fx.vrand_range(-1, 1)) * radius() * 0.8
 		battle.spawn_explosion(global_position + off, radius() * Fx.vrand_range(0.35, 0.6), velocity)
+
+
+## One pop of the chain reaction: a bright flash, a small lens flare and a spray of sparks out of
+## the hull, the i-th of CHAIN_POPS along its length (each a bit bigger than the last).
+func _chain_pop(i: int) -> void:
+	var he := hull.half_extents
+	var f := float(i + 1) / float(CHAIN_POPS.size() + 1)
+	var local := Vector3(Fx.vrand_range(-0.6, 0.6) * he.x, Fx.vrand_range(-0.6, 0.6) * he.y, _pop_from * lerpf(he.z, -he.z, f))
+	var p := _model.global_transform * local
+	var out := (p - global_position)
+	out = out.normalized() if out.length_squared() > 1.0 else Fx.vrand_unit()
+	var k := 0.6 + 0.4 * f
+	battle.add_flare(p, Color(1.0, 0.85, 0.7), 0.6 * k, 0.3, velocity)
+	battle.spawn_flash(p, Color(1.0, 0.95, 0.85), radius() * 0.18 * k, 0.08, 14.0, velocity)
+	battle.spawn_flash(p, Color(1.0, 0.5, 0.2), radius() * 0.14 * k, 0.2, 5.0, velocity)
+	battle.spawn_debris(p, velocity, out, int(30 * k), Vector2(60, 220), 60.0, Vector2(0.3, 0.8), Color(1.0, 0.75, 0.45), 6.0, 0.25, false)
 
 
 ## A burst of sparks and a small fire flash at `n` random points on the hull.
@@ -519,17 +557,23 @@ func rebuild_model_if_broken() -> void:
 	_model = ShipModelBuilder.build(hull, team)
 	add_child(_model)
 	_radiators = _model.get_meta("radiators", [])
+	_drive_cores = _model.get_meta("drive_cores", [])
+	if team != Battle.PLAYER_TEAM:
+		_xray = ShipModelBuilder.add_xray(_model, XRAY_COLOR)
+		_xray_on = true
 
 
 ## Splits the model into 4-6 chunks along the hull (plus the odd loose part) that tumble
 ## away as Wreck nodes. Cut points are random, so every kill breaks differently.
-func _break_apart() -> void:
+## Picks the break positions along the hull and starts tearing the model's parts on a thread
+## (WreckCutter): it has the crippled phase to work, and _break_apart collects it.
+func _start_tear() -> WreckCutter.Job:
 	var parts: Array = []
 	for c in _model.get_children():
 		if c is MeshInstance3D:
 			parts.append(c)
 	if parts.is_empty():
-		return
+		return null
 	var zmin := INF
 	var zmax := -INF
 	for mi: MeshInstance3D in parts:
@@ -540,20 +584,59 @@ func _break_apart() -> void:
 	for i in n - 1:
 		cuts.append(lerpf(zmin, zmax, (float(i) + Fx.vrand_range(0.6, 1.4)) / float(n)))
 	cuts.sort()
+	return WreckCutter.start(parts, cuts, maxf(hull.half_extents.x, hull.half_extents.y))
+
+
+func _break_apart() -> void:
+	if _tear == null or not is_instance_valid(_model):
+		_tear = _start_tear()
+	if _tear == null:
+		return
+	_tear.finish()
+	var parts: Array = _tear.parts
+	var cuts := _tear.zcuts
+	var tears: Array = _tear.cuts
+	var n := cuts.size() + 1
 	var chunks: Array = []
+	var bounds: Array = []  # per chunk: [cut below, cut above] in model z (-INF / INF = hull end)
 	for i in n:
 		chunks.append([])
-	for mi: MeshInstance3D in parts:
+		bounds.append([cuts[i - 1] if i > 0 else -INF, cuts[i] if i < cuts.size() else INF])
+	# Jagged, tilted break surfaces (2026-12-17, user: chunks looked like the ship taken apart part
+	# by part): every part crossing one is torn along it (WreckCutter); the rest go whole to the
+	# chunk on their side.
+	for pi in parts.size():
+		var mi: MeshInstance3D = parts[pi]
+		if not is_instance_valid(mi) or mi.get_parent() != _model:
+			continue
+		var pieces: Array = _tear.results[pi] if _tear.results[pi] != null else []
+		if not pieces.is_empty():
+			for k in pieces.size():
+				if pieces[k] == null:
+					continue
+				var piece := MeshInstance3D.new()
+				piece.mesh = WreckCutter.to_mesh(pieces[k])
+				piece.transform = mi.transform
+				piece.material_override = mi.material_override
+				piece.cast_shadow = mi.cast_shadow
+				piece.set_meta("torn", true)
+				_model.add_child(piece)
+				chunks[k].append(piece)
+			_model.remove_child(mi)
+			mi.queue_free()
+			continue
 		var k := 0
-		while k < cuts.size() and mi.position.z > cuts[k]:
+		while k < tears.size() and (tears[k] as WreckCutter.Cut).f(mi.position) > 0.0:
 			k += 1
 		# Small bits sometimes tear loose on their own.
 		if Fx.vrandf() < 0.3 and parts.size() > 4:
 			chunks.append([mi])
+			bounds.append([-INF, INF])
 		else:
 			chunks[k].append(mi)
 	var centre := global_position
-	for chunk: Array in chunks:
+	for ci in chunks.size():
+		var chunk: Array = chunks[ci]
 		if chunk.is_empty():
 			continue
 		var local := Vector3.ZERO
@@ -563,14 +646,19 @@ func _break_apart() -> void:
 		var w := Wreck.new()
 		w.ship = self
 		battle.add_wreck(w)
-		w.global_transform = Transform3D(global_basis, global_transform * local)
+		# The model's frame (it tumbles while crippled), so chunk z runs along the hull.
+		w.global_transform = Transform3D(_model.global_basis.orthonormalized(), _model.global_transform * local)
 		var out := (w.global_position - centre)
 		out = out.normalized() if out.length_squared() > 1.0 else Fx.vrand_unit()
 		var small := chunk.size() <= 2
 		# Violent (2026-12-06): chunks are blown out hard and tumble fast; small bits fastest.
 		var kick := out * Fx.vrand_range(50.0, 130.0) * (2.0 if small else 1.0) + Fx.vrand_unit() * 25.0
 		var spin := Fx.vrand_unit() * Fx.vrand_range(0.8, 2.2) * (2.5 if small else 1.0)
-		w.setup(battle, chunk, velocity + kick, spin, Fx.vrand_range(0.7, 1.0))
+		var lo: float = bounds[ci][0]
+		var hi: float = bounds[ci][1]
+		w.setup(battle, chunk, velocity + kick, spin, Fx.vrand_range(0.7, 1.0),
+			lo - local.z if lo > -INF else -INF, hi - local.z if hi < INF else INF)
+	_tear = null
 
 
 # ------------------------------------------------------------------ geometry
@@ -779,6 +867,9 @@ func _update_visuals(dt: float) -> void:
 		# Overburn: a longer, wider plume.
 		plen *= 1.6
 		tr *= 1.3
+	# Cold drive after Overburn: the engine core goes dark until it can burn again.
+	for c: MeshInstance3D in _drive_cores:
+		c.visible = drive_cold_left <= 0.0
 	if _plume_mat:
 		_plume_mat.set_shader_parameter("intensity", _plume_k * flicker)
 	for p in _plumes:
@@ -792,6 +883,10 @@ func _update_visuals(dt: float) -> void:
 	if _drive_light:
 		_drive_light.light_energy = 6.0 * _plume_k * flicker
 	_update_rcs(dt)
+	# The see-through silhouette goes out with the ship (wreck chunks keep its parts' materials).
+	if _xray and _xray_on != alive:
+		_xray_on = alive
+		_xray.set_shader_parameter("strength", XRAY_STRENGTH if alive else 0.0)
 	# Radiators: a faint deep-red glow (purely visual; heat was removed 2026-12-08).
 	var glow := 0.25
 	for r: MeshInstance3D in _radiators:

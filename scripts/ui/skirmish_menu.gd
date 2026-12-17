@@ -613,7 +613,7 @@ func _refresh_pd(hid: String) -> void:
 		b.set_pressed_no_signal(false)
 		Tooltips.attach(b, Tooltips.compose("Point-defense mode.", [], [], ["This weapon cannot engage missiles" if w else "No weapon in this mount"]))
 	else:
-		Tooltips.attach(b, Tooltips.compose("Point-defense mode.", ["Engages incoming missiles automatically"], ["Fires on targeted ship when no PD target is available"]))
+		Tooltips.attach(b, Tooltips.compose("Point-defense mode.", ["Engages incoming missiles first"], ["Fires on targeted ship when no missile is in reach", "Off: fires on the targeted ship when it can, on missiles otherwise"]))
 
 
 func _refresh_all() -> void:

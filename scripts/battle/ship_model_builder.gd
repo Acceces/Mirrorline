@@ -25,6 +25,7 @@ static func build(hull: HullDef, _team: int) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Model"
 	var radiators: Array[MeshInstance3D] = []
+	var drive_cores: Array[MeshInstance3D] = []
 	for part: Dictionary in hull.model_parts:
 		if String(part.get("shape", "")) == "text":
 			root.add_child(_marking(part))
@@ -65,6 +66,8 @@ static func build(hull: HullDef, _team: int) -> Node3D:
 		if emit > 0.0:
 			mi.material_override = Fx.glow_material(color, emit)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if part.get("tag", "") == "drive_core":
+				drive_cores.append(mi)
 		elif part.get("tag", "") == "radiator":
 			var m := StandardMaterial3D.new()
 			# Dark panels so the red heat glow, not the sunlit surface, is what reads.
@@ -88,7 +91,56 @@ static func build(hull: HullDef, _team: int) -> Node3D:
 			mi.material_override = Fx.panel_material(color, float(part.get("cell", 1.8)), bool(part.get("hazard", false)))
 		root.add_child(mi)
 	root.set_meta("radiators", radiators)
+	root.set_meta("drive_cores", drive_cores)
 	return root
+
+
+## Stencil value an enemy's visible hull writes (the silhouette pass reads it: shaders/xray_silhouette.gdshader).
+const XRAY_REF := 2
+static var _panel_xray_shader: Shader
+
+
+## See-through silhouette (2026-12-17, user; docs/visual_style.md): every opaque hull part of
+## `root` gets its own copy of its material that also writes XRAY_REF into the stencil where it is
+## visible (the cached materials are shared with the player's ship, which must not write it), with
+## the silhouette pass as next pass. Glowing parts (additive) are left alone. Returns the ship's
+## silhouette material (one per ship, so it can be faded out on death).
+static func add_xray(root: Node3D, color: Color) -> ShaderMaterial:
+	var xray := ShaderMaterial.new()
+	xray.shader = preload("res://shaders/xray_silhouette.gdshader")
+	xray.set_shader_parameter("color", Color(color.r, color.g, color.b))
+	xray.render_priority = 1
+	for c in root.get_children():
+		if not c is MeshInstance3D:
+			continue
+		var mi := c as MeshInstance3D
+		var m := mi.material_override
+		var copy: Material = null
+		if m is ShaderMaterial and (m as ShaderMaterial).shader == preload("res://shaders/hull_panels.gdshader"):
+			var sm := (m as ShaderMaterial).duplicate() as ShaderMaterial
+			sm.shader = _panel_xray()
+			copy = sm
+		elif m is StandardMaterial3D and (m as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+			var st := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+			st.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+			st.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+			st.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+			st.stencil_reference = XRAY_REF
+			copy = st
+		if copy == null:
+			continue
+		copy.next_pass = xray
+		mi.material_override = copy
+	return xray
+
+
+## The hull panel shader with a stencil write of XRAY_REF (built once from its code).
+static func _panel_xray() -> Shader:
+	if _panel_xray_shader == null:
+		_panel_xray_shader = Shader.new()
+		var code := preload("res://shaders/hull_panels.gdshader").code
+		_panel_xray_shader.code = code.replace("shader_type spatial;", "shader_type spatial;\nstencil_mode write, compare_always, %d;" % XRAY_REF)
+	return _panel_xray_shader
 
 
 static func _marking(part: Dictionary) -> Label3D:

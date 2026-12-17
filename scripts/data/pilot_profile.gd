@@ -21,6 +21,11 @@ extends Resource
 ## the band's middle in AIController._best_range). 0.15 until 2026-12-17; personalities set it
 ## (Brawler and Marksman high, so the loadout maths doesn't talk them out of their range).
 @export var range_loyalty := 0.15
+## Jouster movement (2026-12-17, AIController._joust): instead of holding a range band, charge the
+## target up to joust_speed closing, coast through the pass, turn back from joust_out (metres).
+@export var joust := false
+@export var joust_speed := 3500.0
+@export var joust_out := 25000.0
 ## Fastest closing / opening speed it uses to get back into the band (m/s).
 @export var max_closing := 600.0
 ## Velocity error (m/s) worth turning the nose away from the target for a main-drive burn;
@@ -90,7 +95,7 @@ func rolled(rng: RandomNumberGenerator) -> PilotProfile:
 	p.jink_interval = jink_interval * ji
 	var picky: float = f.call(2.0)
 	p.min_odds = clampf(min_odds * picky, 0.02, 0.6)
-	p.railgun_min_odds = clampf(railgun_min_odds * picky, 0.04, 0.7)
+	p.railgun_min_odds = clampf(railgun_min_odds * picky, 0.04, 0.95)
 	return p
 
 

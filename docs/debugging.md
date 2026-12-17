@@ -14,13 +14,17 @@ Pass after `--` (parsed in `scripts/main.gd`):
 | `--post=N` | Start with post-processing grade N (0 Baseline, 1 Jupiter; F2 cycles in battle, `visual_style.md`) |
 | `--cells=swarm,swarm` | Fit these abilities in the player's cell slots (`docs/abilities.md`) |
 | `--autopilot-pilot=ID` | With `--autopilot`: the pilot profile flying the player (`data/pilots/ID.tres`, default `average`); `test_kiter` is a nose-on railgun sniper that fires at any odds and keeps 28-34 km on thrusters (AI range tests, `ai.md`) |
-| `--boosters=retro` | Fit this booster in the player's booster slot (`docs/abilities.md`) |
+| `--boosters=overburn` | Fit this booster in the player's booster slot (`docs/abilities.md`) |
 | `--perf` | Print frame stats every 2 s: fps, frame avg / max, simulation time per frame (avg / max), draw calls, objects, nodes, projectiles and flares (with peaks), and render CPU / GPU time. Use a real window and `--disable-vsync` |
 | `--opponents=ace:brawler,rookie:random` | Override the opponents for `--autostart`, `skill:personality` each, either may be `random` (more than one only for testing) |
 | `--screenshot=PATH` | Save a PNG of the window after `--shot-delay` seconds (default 5), then quit. Needs a real window, not `--headless` |
 | `--shot-delay=SEC` | See above |
 | `--quit-after=SEC` | Quit after SEC seconds |
 | `--duel=SKILL:PERSONALITY` | Start a duel against that opponent right away (e.g. `ace:brawler`, `veteran:random`; default loadout); prints `[Summary]` lines at the end |
+| `--joust` | With `--autopilot`: the player flies high-speed passes (burns at the target to 3.5 km/s closing, coasts nose-on through, turns back from 25 km), like the user's logged fights (`ai.md`) |
+| `--swarm-every=SEC` | With `--autopilot`: the player launches its Missile Swarm (if fitted and ready) every SEC s from 6 s, to test the AI's missile defence (`ai.md`) |
+| `--fight-log` | Write a fight log even with `--autopilot` (`fight_log.md`) |
+| `--replay-file=PATH` | Watch a replay saved with a fight log; with `--exit-on-end --replay-test`, check it at full speed (`fight_log.md`) |
 | `--replay-test` | With `--exit-on-end`: after the battle, replay it at full speed and report `MATCH` / `MISMATCH` (`replay.md`) |
 - `--rewind-test` (with `--replay-test`): after the replay ends, restore the middle rewind snapshot and replay to the end again; both ends must MATCH (`docs/replay.md`, Rewind).
 | `--skirmish` | Open the skirmish setup instead of the main menu (`--loadout` implies it) |

@@ -185,6 +185,12 @@ Weapons with `pd_capable` (autocannon, flak, interceptor missiles) can be set to
 skirmish menu (PD toggle per mount; the in-battle B toggle was removed 2026-12-06). A PD mount first looks for
 the nearest hostile missile homing on its team within `pd_range` and engages it automatically
 (no key needed). With no missiles around, it behaves like a normal mount on the locked target.
+**PD mode off** (since 2026-12-17, user; it used to mean never engaging missiles): a gun that can
+shoot missiles keeps to the ship target while it would fire on it (in range, in its arc, hit odds
+at its firing threshold: the player's auto-fire 50%, the AI's minimum odds; 0.8x that while already
+on the ship, so it doesn't flip), and engages missiles like a PD mount when it can't
+(`WeaponMount._would_fire_on`). Missiles taken by any gun count as taken for the others
+(`Battle.pd_taken`), PD mode or not.
 (The CIWS gun was removed 2026-12-07: the ship's **APS** shield took its place, `aps.md`.)
 - **Acquire time** (`pd_acquire_time`, 0.25 s): a mount stays on the missile it tracks while it
   is in range, and needs this long on each new missile before it fires (HUD: `PD TRACKING`). A

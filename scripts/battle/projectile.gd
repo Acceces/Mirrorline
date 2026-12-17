@@ -237,6 +237,8 @@ func _check_hits(a: Vector3, b: Vector3, dt: float) -> bool:
 		global_position = p
 		var dealt := s.take_damage(def.damage, p, def)
 		battle.record_damage(team, def.id, dealt)
+		if battle.fight_log:
+			battle.fight_log.hit(self, s, dealt)
 		battle.spawn_impact(p, def, velocity, s.velocity)
 		_remove()
 		return true
@@ -345,7 +347,7 @@ func _retarget() -> bool:
 	return true
 
 
-## Lock broken (a target's Kick / Retro, Ability.BOOST_LOCK_BREAK_RANGE): misses like any miss.
+## Lock broken (a target's Kick, Ability.BOOST_LOCK_BREAK_RANGE): misses like any miss.
 func lose_lock() -> void:
 	if is_missile and alive and not missed:
 		_miss()

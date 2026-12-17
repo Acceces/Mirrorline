@@ -13,7 +13,7 @@ Opponents are built from two halves, picked separately (skirmish: two pickers, e
   flare timing, swarming into spent flares), `adaptive_range` (reads the trade and changes range
   when losing) and `feint_chance`. Never rolled.
 - **Personality** (`Personality`, `scripts/data/personality.gd`, `data/personalities/*.tres`): the
-  fighting style laid over the skill. Range band, `range_loyalty`, closing speed, burn threshold,
+  fighting style laid over the skill (Brawler, Bulwark, Dancer, Jouster, Marksman). Range band, `range_loyalty`, closing speed, burn threshold,
   aggression, caution, jinks, firing pickiness, variance (the style is re-rolled per battle as
   before, `PilotProfile.rolled`), and the **kit it assembles**: weights per module group and gear
   category, and a chance per turret of point defense mode. Every hardpoint gets the hull's weapon
@@ -37,8 +37,9 @@ seeded from the battle seed, so a replay meets the same opponent. The kit prints
 | Personality | Range | Style | Kit leans to (weights in the .tres) |
 |---|---|---|---|
 | Brawler | 2.5-6 km, loyal | aggression 0.9, caution 0.2, closes at 800 m/s, burns early | Vector or Pulse engine, Thick armour, Emergency Patch, Missile Swarm, Overburn; turrets mostly off PD |
-| Marksman | 22-32 km, loyal | aggression 0.4, caution 0.7, railgun at any odds above 3% | Torch, light armour (Thin / Standard / Whipple), Repair Crews, Interceptors, Retro; turrets on PD |
+| Marksman | 15-22 km (22-32 until 2026-12-17), loyal | aggression 0.4, caution 0.7, railgun at 90% odds like every personality since 2026-12-17 (was any odds above 3%) | Torch, light armour (Thin / Standard / Whipple), Repair Crews, Interceptors, Kick; turrets on PD |
 | Dancer | 6-14 km | jinks hard and often (strength 1.0 every 0.8-1.8 s) | Cold-gas or Vector, Thin armour, Large rack, Kick |
+| **Jouster** (2026-12-17, user: "like my play style") | passes, out to 25 km | **jousts** instead of holding a band (`PilotProfile.joust`, `AIController._joust`): burns at the target until closing at `joust_speed` (3.5 km/s), leaning `JOUST_LEAN` (0.15) to a fresh side each run in so it goes by (~3 km closest) instead of through, coasts nose-on through the pass with guns firing, keeps going out to `joust_out` (25 km), then burns back; aggression 0.85, caution 0.3 | Torch or Pulse, Standard / Whipple / Thin armour, Repair Crews, Interceptors and Missile Swarm, Kick or Overburn; turrets mostly on PD |
 | Bulwark | 8-15 km | aggression 0.5, caution 0.3 (breaks off late), steady | Thick armour, Repair Crews, Interceptors; turrets on PD |
 
 **Range loyalty** (`PilotProfile.range_loyalty`, score lost per km from the band's middle in
@@ -47,13 +48,96 @@ keeps to its band. Every goal but a break-off is clamped into the band, a lost t
 it back when it is outside the band (it used to close in: a Marksman was dragged from 29 km to
 9 km), and the gun window gives way when it is far outside (beyond 1.5x the band's top or below
 0.8x its bottom), so it flies there instead of holding the nose on the target (a Brawler crept in
-from 33 km at ~450 m/s). First runs (veteran, one seed each vs the autopilot): the Brawler closes
+from 33 km at ~450 m/s). The Jouster ignores the band (it jousts; first runs, Ace, 4 seeds each: it
+lost 3 of 4 to the normal autopilot and won 4 of 4 against the jousting one, `--joust`). First runs (veteran, one seed each vs the autopilot): the Brawler closes
 at ~750 m/s, the Marksman pulls away and holds ~11 km against a pilot chasing it to 4-9 km. Not
 balanced yet.
 
 Replaced: the Rival and the Wildcard (`EnemyDef`, `data/enemies/`, removed) and the Ace and
 Versatile pilots (now the Ace skill level and the personalities). `data/pilots/` keeps the pilots
 the debug autopilot flies (`average`, `test_kiter`).
+
+## Tuned from the user's fight logs (2026-12-17, `fight_log.md`)
+The user's first four logged fights (Ace Brawler, Bulwark, Dancer, Marksman; all won by the user)
+showed one pattern: **the AI hardly shot back**. Its nose was on the player 6-33% of the time and
+it fired 3.7 railgun shots a minute (one every ~16 s; it can fire every 5 s), the player 33 shots
+to its 14. The player flew **high-speed passes** (relative speed median 1.5-2.2 km/s, peaks 4-5
+km/s, main drive on ~65% of the time, nose on the AI and LMB held about half the fight). Causes,
+all the AI's own defences, and fixes (user: "do fixes 1-4"):
+1. **Nose swing against every charge** (`_rail_preturn`): the player charges half the fight, so
+   an AI without a Kick spent it turned away. Now only when a hit is dangerous (Integrity at or
+   below `PRETURN_BELOW`, 60%) and its own spinal shot is not ready within the charge + 1 s
+   (`_own_shot_within`).
+2. **Cranking through every reload**: now only while the target's railgun can fire before its own
+   next shot (`_target_rail_eta` < its cooldown - 0.5 s), and never in a fast pass.
+3. **Marksman flying away nose-off** when inside its band: the gun window no longer gives way
+   below the band (only beyond 1.5x its top); a loyal personality too close and closing fires
+   a **backward Kick** instead (with both charges in; Retro until it was removed 2026-12-17).
+4. **Fast passes** (`_passing`: closing above `PASS_CLOSING` 1200 m/s and meeting within
+   `PASS_TIME` 12 s): no burns, nose on the target, guns firing through the pass, only jinks;
+   it turns around after.
+
+Tested against `--autopilot --joust` (the player flying the user's passes; 12 fights, Ace x 4
+personalities x 3 seeds), before -> after: AI nose on target **18% -> 46%**, railgun shots
+**3.3 -> 8.0 a minute**, its railgun hits 17/34 -> 31/72, AI wins **5/12 -> 11/12**; the jouster's
+railgun hits rose 3 -> 12 (fewer defensive swings). The jouster reproduced the user's numbers before
+(nose 18% vs 16%, 3.3 vs 3.7 shots a minute).
+
+**Second round** (the user's fifth fight, an Ace Brawler, still won by the user; goal, user: "make it
+so that even i can't beat the ai"):
+- The Brawler **started 9 railgun charges and fired 2**: a replay trace showed every other charge
+  lost when the target left the 4 degree arc mid-charge, because the AI turned away (its "fly to
+  your band" gun-window bypass, or a nose-burn dodge freezing the nose). Now a charge under way
+  always holds the gun window, and a nose-burn dodge doesn't freeze the nose while charging
+  (`_own_charging`).
+- **Swarms were never launched** (two Brawlers with two each): first chance after 6-20 s, then an
+  opening (the target's interceptors nearly out or flares recharging) or 25-45 s of patience, in
+  duels of 30-50 s. Now 4-10 s, then `SWARM_PATIENCE` 10-20 s, and two more openings: a close
+  pass (under 12 km and closing) and the target's railgun reloading (more than 3 s to its next
+  shot). The debug autopilot keeps the old timing, so tests against it compare like with like.
+- **Kick weighted up** in the Brawler (3, was 2), Marksman (3, was 2) and Bulwark (3, was 2) kits:
+  the user hit the Kick-less Brawler with 5 of 6 railgun shots (its only other dodge, with the
+  nose on the target, is the thrusters: ~34 m/s²).
+- Joust batch (same 12 fights): Brawler nose on target 23% -> 39%, railgun 3.4 -> 7.1 shots a
+  minute; all personalities 46% -> 49%, 8.0 -> 8.5 a minute; AI wins 11/12 -> 8/12, but the fights
+  swing on the jouster's guided missiles (120-165 damage in several AI losses), so 12 fights can't
+  separate the change from missile luck.
+
+**Third round: missile swarms** (the user's sixth fight, an Ace Brawler; user: "the ai could not
+counter my missile swarm"). The player's swarm went up at 13 s and 5 of its missiles killed the AI
+at 17 s with no answer. Its Quick rack held 2 flare charges and it had spent both on single guided
+missiles at 7 and 10 s: the flare rule assumed its turrets stop one missile alone (`PD_HANDLES`),
+but both were off point defense; it had no interceptors and no Kick (Overburn).
+- The point defense it counts is `PD_HANDLES` per turret actually in PD mode (`_pd_guns`): with
+  none, interceptors and flares answer smaller threats.
+- The **last flare charge is kept for a wave** of `FLARE_WAVE` (4) missiles, unless below half
+  Integrity.
+- **Kick against a wave**: `KICK_WAVE` (3) or more missiles inside the lock-break range
+  spend the charge (it breaks every lock in range; single missiles still leave one Kick for
+  railgun dodges).
+- Brawler turrets: 50% chance each of PD mode (was 30%). (Since the same day a turret with PD mode
+  off still engages missiles when it can't fire on the ship, `weapons.md`.)
+- Test (`--autopilot --cells=swarm,swarm --swarm-every=18`, 16 fights, Ace x 4 personalities x 4
+  seeds, old vs new): swarm missiles hitting the AI **2.4 -> 1.5 per swarm** (damage 783 -> 560),
+  the test pilot's wins 11 -> 7 of 16. (The test pilot runs this code too, so its own flares and
+  Kicks changed a little as well.)
+
+**Fourth round** (the user's next 12 fights, all Ace: the AI won 8; analysed, user: "do all of that"):
+- Railgun: no shot under 60% odds hit in those fights (0/16, both sides), and the AI fired a third
+  of its shots under 95%. Personalities now set `railgun_min_odds` **0.9** (was 0.03-0.14; the
+  rolled value is capped at 0.95, was 0.7); a target burning straight x0.9 (was x0.6); losing the
+  trade x0.75 (was x0.5); the target's Kick empty x0.85.
+- **Kick** after a shot made every railgun shot miss (0/24, both sides). The AI now feints twice
+  as often while the target has a Kick charge, late (85-97% of the charge, where a Kick timed to
+  the shot goes), and **never feints while the target's Kick is empty** (`_target_kick`): those
+  charges are all real.
+- Kits: Kick weighted up again (Brawler 6:3 over Overburn, Jouster 5:2; Dancer 4:1, Bulwark 3:1,
+  Marksman Kick only). The AI won 5 of 6 of the user's fights with Kick, 3 of 6 without.
+- **Marksman band 15-22 km** (was 22-32): beyond ~20 km its shots never reach 90% odds.
+- Joust batch (20 fights, Ace x 5 personalities x 4 seeds; wins don't separate: the test pilot
+  hits 11% of its shots, the user 46%), before -> after: AI railgun shots 94 -> 64 (7.8 -> 3.8 a
+  minute), hits 41 -> 41 (**44% -> 64%**), shots under 60% odds 25 -> 2, shots kicked away
+  32 -> 13; AI damage 4058 -> 4112; AI nose on target 46% -> 29% (fewer gun windows).
 
 ## Layers (every frame)
 1. **Sensing:** range and direction to the target, relative velocity, own Integrity, the
@@ -130,7 +214,7 @@ the debug autopilot flies (`average`, `test_kiter`).
 - **Railgun hold rule**: no new charge only while the target's sideways acceleration would carry it
   off the aim point during the slug's flight (`_side_drift` > 0.6 x its radius); was any sideways
   acceleration over 12 m/s², from when a slug took ~1 s (45 km/s now: 0.3-0.7 s).
-- **Kick against missiles** (`_kick_missiles`, every frame): Kick (or Retro for heavy ones) when a
+- **Kick against missiles** (`_kick_missiles`, every frame): Kick when a
   missile homing on it is 0.3 s out inside the 3 km lock-break range, once per missile with
   `dodge_chance`, keeping a Kick charge for railgun dodges unless the missile is heavy (40+ damage) or
   it is hurt.

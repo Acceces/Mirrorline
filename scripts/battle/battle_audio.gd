@@ -26,6 +26,8 @@ const BLIP_GAP_MS := 120
 var _stress_at := -100.0
 ## Railgun sounds (2026-12-17, user; docs/audio.md): when our railgun last fired (a charge that
 ## ends without a shot was cancelled: power-down).
+## Drive loop boost while Overburn runs (dB).
+const OVERBURN_DB := 6.0
 var _rail_fired_at := -100.0
 ## Our railgun's charge share at which the top-off chirp plays (it fires by itself at 100%).
 const RAIL_TOPOFF := 0.8
@@ -91,7 +93,9 @@ func _process(delta: float) -> void:
         _ignite = null
         Sfx.play("drive_shutdown", "Ship", -4.0, _drive_pitch(v), 0.02)
     _prev["drive"] = burning
-    Sfx.loop("drive", "drive_loop", burning, "Ship", linear_to_db(0.35 + 0.65 * v.drive_throttle) - 4.0, _drive_pitch(v), 0.9, 0.06)
+    # Overburn (2026-12-17, user): the burn loop OVERBURN_DB louder while it runs.
+    var over_db := OVERBURN_DB if v.overburn_left > 0.0 else 0.0
+    Sfx.loop("drive", "drive_loop", burning, "Ship", linear_to_db(0.35 + 0.65 * v.drive_throttle) - 4.0 + over_db, _drive_pitch(v), 0.9, 0.06)
     # RCS: a puff when a translation burn starts, and a cold-gas hiss for as long as any
     # thruster fires (translation or rotation), following how hard they fire (2026-12-09).
     _rcs_cooldown -= delta

@@ -18,6 +18,11 @@ extends Resource
 @export var range_max := 12000.0
 ## How strongly it keeps to that band when choosing a range (PilotProfile.range_loyalty).
 @export var range_loyalty := 0.3
+## Jousting instead of a range band (PilotProfile.joust): run in to joust_speed closing, pass,
+## turn back from joust_out.
+@export var joust := false
+@export var joust_speed := 3500.0
+@export var joust_out := 25000.0
 ## Fastest closing / opening speed it uses (m/s).
 @export var max_closing := 600.0
 ## Velocity error (m/s) worth a main-drive burn; smaller errors go to the thrusters.
@@ -58,6 +63,9 @@ func make_pilot(skill: SkillLevel) -> PilotProfile:
 	p.range_min = range_min
 	p.range_max = range_max
 	p.range_loyalty = range_loyalty
+	p.joust = joust
+	p.joust_speed = joust_speed
+	p.joust_out = joust_out
 	p.max_closing = max_closing
 	p.burn_threshold = burn_threshold
 	p.aggression = aggression

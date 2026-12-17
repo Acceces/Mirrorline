@@ -90,7 +90,7 @@ boosted +9 dB around 90 Hz for more rumble (user, 2026-12-16; the cut-off's rumb
 Sanderboah's "Rocket launch" (freesound 803852) 2026-12-08 to 2026-12-16, given +9 dB at 90 Hz
 the same day before it was replaced.
 - `drive_ignite`: 0.25-1.9 s, the swell up to full roar, fading out as the loop takes over.
-- `drive_loop`: 2-34 s of steady roar, crossfaded over 1 s into a seamless 31 s loop. It fades
+- `drive_loop`: 2-34 s of steady roar, crossfaded over 1 s into a seamless 31 s loop. It fades **Overburn** (2026-12-17, user): the loop plays `BattleAudio.OVERBURN_DB` (6 dB) louder while it runs.
   in over 0.9 s when the drive lights (`Sfx.loop` fade_in).
 - `drive_shutdown`: the recording doesn't shut down, so the cut-off is built from 1.6 s of burn
   (20 s on): full roar for 0.1 s, then an

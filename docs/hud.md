@@ -38,7 +38,7 @@ text only for what needs a decision.
   replaced the `CHARGING 66%` text 2026-12-15, user: no percentages in the battle HUD). (Reloading / empty lines went with magazines 2026-12-09, overheat lines with heat 2026-12-08.)
   **Both halves:** `Drive cold` with pips while Overburn's drive is cold (amber on yours, green
   on the target's; 2026-12-15, `abilities.md` Boosters).
-  **The target's:** threats in red (railgun charging; an ability active, or `<ability> launched` (`fired` for Kick / Retro)
+  **The target's:** threats in red (railgun charging; an ability active, or `<ability> launched` (`fired` for Kick)
   for 2 s after any activation, so instant ones like interceptors also get a line and its blip:
   every enemy ability use pings, 2026-12-09 user; `Ability.announce_left`), openings in green
   (none since magazines went, 2026-12-09). On the target's chips a

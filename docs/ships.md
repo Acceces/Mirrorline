@@ -124,6 +124,32 @@ Wrecks persist for the rest of the battle, stop while paused, and have no collis
 `Ship` node stays hidden but keeps coasting with its last velocity, so the camera's 0.5 s kill
 hold and the telescope (which keeps following the last viewed ship) stay centred on the wreck.
 
+**Look, 2026-12-17** (user: "how can we improve the explosion effects", then "do 1-4"):
+- **Chain reaction:** while crippled, four pops (`Ship.CHAIN_POPS` 0.10 / 0.22 / 0.32 / 0.42 s after
+  the kill) run along the hull from one end toward the other, each a little bigger: a bright flash,
+  a small lens flare and a spray of sparks (`Ship._chain_pop`), ending in the blast.
+- **Sharper blast** (`Battle.spawn_explosion`, `visual_style.md`): small and short flashes, the lens
+  flare carries the brightness, and a flat expanding ring of glints gives it shape and scale.
+- **Torn, not taken apart** (same day, user: "it looks like somebody just disassembled the ship
+  part by part"): the breaks are jagged, tilted surfaces (`WreckCutter.Cut`: a tilt of up to
+  ~35 degrees, three ripples and a sawtooth), and every part crossing one is torn along it
+  (`scripts/battle/wreck_cutter.gd`): its triangles within 4.5 m of a break are split down to 2 m,
+  clipped along the surface, and rebuilt as one mesh per chunk with flat normals. Vertex colour red
+  = nearness to the tear (1 m band), which the wreck shader glows (white-hot only right at the
+  tear, orange behind it, `torn` = 1); open shells show a dark inside (`cull_disabled`, back faces
+  15% bright). Parts no break touches go whole to the chunk on their side of the surface.
+  **Threaded:** the cut takes ~0.3-0.5 s of GDScript, so it starts at the kill (`Ship._start_tear`,
+  `WreckCutter.Job` on the `WorkerThreadPool`: break positions and the part triangles are taken on
+  the main thread, ~12 ms) and is collected at the blast (`_break_apart`, ~7-21 ms building the
+  meshes); the crippled phase (0.51 s) covers it.
+- **Hot torn ends:** wreck parts use `shaders/wreck_part.gdshader`: scorched hull, lit, glowing only
+  in a 2.5 m band along the chunk's cut planes (white-hot at the cut, orange behind, ragged), cooling
+  with the chunk's heat (was: 40% of the parts glowing whole, which read as plain orange boxes). The
+  cuts reach `Wreck.setup` in the chunk's own frame (the crippled model's, squared up); the ship's
+  own bow and stern don't glow. Spark trails now come off a torn end.
+- **Venting:** about half the larger chunks spray a thin jet of white glints (escaping air
+  freezing) out of a torn end for 2–4 s (`Wreck.VENT_TIME`), thinning over the last second.
+
 ## RCS jets (2026-12-09)
 Fore / aft RCS nozzles are canted out (60% sideways, 35% up / down with their side) so their
 jets read from the chase camera when translating forward or back; straight along the keel they

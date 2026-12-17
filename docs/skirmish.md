@@ -23,7 +23,7 @@ main menu and keeps the configuration (`main_menu.md`).
   takes the whole centre column.)
 - **Opponent panel** (right, 380 px, full height): since 2026-12-17 (user) two pickers in a
   scrolling list, **SKILL** (Rookie, Regular, Veteran, Elite, Ace, Random) and **PERSONALITY**
-  (Brawler, Bulwark, Dancer, Marksman, Random), one card each showing only its name (a
+  (Brawler, Bulwark, Dancer, Jouster, Marksman, Random), one card each showing only its name (a
   one-line description and a tooltip with the numbers were removed the same day, user). Click a card to pick it: accent stripe and `SELECTED`. Saved as
   `config["opponents"]` (`docs/ai.md` "Skill and personality"). Footer: equal-size **CLEAR
   LOADOUT** and **LAUNCH** (its tooltip names the opponent). (Until then: one card per opponent,

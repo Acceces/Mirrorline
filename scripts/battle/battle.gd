@@ -26,6 +26,15 @@ var debug_autopilot_pilot := "average"
 ## Debug (--flee, with --autopilot): the player ship burns straight away from its target at
 ## full thrust, to test that missiles run a fleeing ship down.
 var debug_flee := false
+## Debug (--joust, with --autopilot): the player flies high-speed passes like the user's fights
+## (docs/fight_log.md, 2026-12-17): burns at the target up to JOUST_SPEED closing, coasts
+## nose-on through the pass, and turns back from JOUST_OUT.
+var debug_joust := false
+const JOUST_SPEED := 3500.0
+## Debug (--swarm-every=SEC, with --autopilot): the player launches a Missile Swarm (if fitted and
+## ready) every SEC s from 6 s on, to test the AI's missile defence (2026-12-17).
+var debug_swarm_every := 0.0
+const JOUST_OUT := 25000.0
 var debug_log := false
 ## --perf: print frame-time stats every 2 s (docs/debugging.md, performance).
 var debug_perf := false
@@ -86,6 +95,11 @@ var stats := {}
 ## with `replay` set re-simulates a recording instead of reading the player's input.
 var seed_value := 0
 var recording: ReplayData
+## Fight log (docs/fight_log.md): live battles flown by the player (or --fight-log); never a replay.
+var fight_log: FightLog
+var debug_fight_log := false
+## Who each opponent is (ship name -> {skill, personality, kit}), for the fight log.
+var opponent_info: Dictionary = {}
 var replay: ReplayData
 var replay_speed := 1.0
 var replay_paused := false
@@ -173,6 +187,9 @@ func _ready() -> void:
 	add_child(_proj_root)
 	_spawn_player()
 	_spawn_enemies()
+	if not replay and (not debug_autopilot or debug_fight_log):
+		fight_log = FightLog.new(self)
+		fight_log.start()
 	camera = BattleCamera.new()
 	camera.ship = player
 	add_child(camera)
@@ -487,6 +504,22 @@ func _sim_step(dt: float) -> void:
 		player.desired_basis = FireControl.look_basis(away, player.global_basis.y)
 		player.main_drive = player.forward().dot(away) > 0.95
 		player.throttle_cap = 1.0
+	if debug_joust and not replay and player.alive and player.target and player.target.alive:
+		var to := player.target.global_position - player.global_position
+		var d := to.length()
+		var dir := to / maxf(d, 1.0)
+		var closing := (player.velocity - player.target.velocity).dot(dir)
+		player.desired_basis = FireControl.look_basis(dir, player.global_basis.y)
+		player.thrust_input = Vector3.ZERO
+		var burn := (closing > 0.0 and closing < JOUST_SPEED) or (closing <= 0.0 and d > JOUST_OUT)
+		player.main_drive = burn and player.forward().dot(dir) > 0.95
+		player.throttle_cap = 1.0
+	if debug_swarm_every > 0.0 and not replay and player.alive and elapsed >= 6.0 \
+			and fmod(elapsed - 6.0, debug_swarm_every) < dt:
+		for i in player.abilities.size():
+			if player.abilities[i].id == "swarm" and player.abilities[i].ready():
+				player.ability_requests.append(i)
+				break
 	if recording and not _recording_done:
 		recording.dts.append(dt)
 		recording.frames.append(_capture_player_frame())
@@ -515,6 +548,8 @@ func _sim_step(dt: float) -> void:
 		if not missiles[i].alive:
 			missiles.remove_at(i)
 	_check_end()
+	if fight_log:
+		fight_log.step()
 	if debug_log:
 		_debug_log(dt)
 	if replay_check or (recording and not _recording_done and debug_record_checks):
@@ -576,6 +611,9 @@ func toggle_pause() -> void:
 func leave() -> void:
 	if result == "":
 		result = "aborted"
+	if fight_log:
+		fight_log.save(result)
+		_finish_recording()
 	if not _left:
 		_left = true
 		finished.emit(result)
@@ -634,6 +672,8 @@ func _finish_recording() -> void:
 	_recording_done = true
 	recording.result = result
 	recording.end_snapshot = _snapshot()
+	if fight_log:
+		fight_log.save_replay(recording)
 
 
 func _replay_input(event: InputEvent) -> void:
@@ -808,6 +848,7 @@ func _spawn_enemies() -> void:
 			continue
 		var kit := pers.roll_kit(kit_rng)
 		var pilot := pers.make_pilot(skill)
+		opponent_info["Enemy%d" % n] = {"skill": skill.id, "personality": pers.id, "kit": kit}
 		var s := Ship.new()
 		s.name = "Enemy%d" % n
 		var label := "%s-%d" % [pilot.display_name.to_upper(), n]
@@ -926,7 +967,7 @@ func pd_taken(ship: Ship, p: Projectile, except: WeaponMount = null) -> bool:
 	if p.pd_claims >= 1:
 		return true
 	for m in ship.mounts:
-		if m != except and m.pd_mode and m.engaged_target == p and m.def.kind != WeaponDef.Kind.MISSILE:
+		if m != except and m.engaged_target == p and m.def.kind != WeaponDef.Kind.MISSILE:
 			return true
 	return false
 
@@ -968,6 +1009,8 @@ func _end(r: String) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	print("[Battle] ended: %s after %.1fs" % [r, elapsed])
 	print_summary()
+	if fight_log:
+		fight_log.save(r)
 
 
 # ------------------------------------------------------------------ spawning & events
@@ -1092,6 +1135,8 @@ func record_pd_kill(team: int, pos: Vector3, by := "") -> void:
 	st["pd_kills"] += 1
 	if by != "":
 		st["pd_by"][by] = int(st["pd_by"].get(by, 0)) + 1
+	if fight_log:
+		fight_log.pd_kill(team, by)
 	var own: Ship = null
 	var other: Ship = null
 	for s in ships:
@@ -1125,7 +1170,9 @@ func print_summary() -> void:
 		break
 
 
-func on_weapon_fired(mount: WeaponMount) -> void:
+func on_weapon_fired(mount: WeaponMount, p: Projectile = null) -> void:
+	if fight_log:
+		fight_log.fire(mount, p)
 	if audio:
 		audio.weapon_fired(mount)
 	var st := _team_stats(mount.ship.team)
@@ -1239,7 +1286,7 @@ func on_drive_pulse(ship: Ship, k: float) -> void:
 		audio.drive_pulse(ship, k)
 
 
-## Kick / Retro (docs/abilities.md): every missile homing on `ship` within `radius` loses its lock
+## Kick (docs/abilities.md): every missile homing on `ship` within `radius` loses its lock
 ## and misses (2026-12-17, user). Simulation.
 func break_missile_locks(ship: Ship, radius: float) -> void:
 	for p in missiles:
@@ -1248,7 +1295,7 @@ func break_missile_locks(ship: Ship, radius: float) -> void:
 			p.lose_lock()
 
 
-## A booster fired (Kick / Retro, docs/abilities.md): the retired APS blast (2026-12-16, user; the
+## A booster fired (Kick, docs/abilities.md): the retired APS blast (2026-12-16, user; the
 ## APS hard kill's effect from before APS was removed 2026-12-09), set off on the side opposite the
 ## push where the strap-on rocket burns. A launcher flash and spark spray on the hull, then a
 ## white-hot core, a ragged fireball of offset puffs, dim lingering embers, sparks and glints thrown
@@ -1306,14 +1353,22 @@ func add_wreck(w: Wreck) -> void:
 	_fx_root.add_child(w)
 
 
-## A ship's death blast (made violent 2026-12-06): blinding flash and flare, a fireball, a
-## fast shell of white-hot fragments and sparks, then a slower glinting cloud. Everything moves
-## with the dying ship's velocity so it doesn't get left behind at km/s.
-func spawn_explosion(pos: Vector3, radius: float, vel := Vector3.ZERO) -> void:
-	add_flare(pos, Color(1.0, 0.9, 0.8), clampf(radius / 15.0, 1.0, 2.6), 0.9, vel)
-	spawn_flash(pos, Color(1.0, 0.97, 0.9), radius * 1.1, 0.35, 16.0, vel)
-	spawn_flash(pos, Color(1.0, 0.6, 0.25), radius * 0.6, 0.6, 6.0, vel)
-	spawn_flash(pos, Color(1.0, 0.35, 0.1), radius * 0.4, 0.9, 3.0, vel)
+## A ship's death blast (made violent 2026-12-06; sharpened 2026-12-17, user: the blast was a flat
+## white disc filling a third of the screen): a short, small white-hot core and a strong lens flare
+## carry the brightness, brief orange flashes, a fast flat ring of glints for shape and scale
+## (`ring`: the main blast only), a fast shell of white-hot fragments and sparks, then a slower
+## glinting cloud. Everything moves with the dying ship's velocity so it doesn't get left behind.
+func spawn_explosion(pos: Vector3, radius: float, vel := Vector3.ZERO, ring := false) -> void:
+	add_flare(pos, Color(1.0, 0.92, 0.85), clampf(radius / 10.0, 1.5, 3.5), 0.7, vel)
+	spawn_flash(pos, Color(1.0, 0.97, 0.9), radius * 0.35, 0.1, 20.0, vel)
+	spawn_flash(pos, Color(1.0, 0.6, 0.25), radius * 0.3, 0.25, 6.0, vel)
+	spawn_flash(pos, Color(1.0, 0.35, 0.1), radius * 0.22, 0.5, 3.0, vel)
+	if ring:
+		var r := Fx.Debris.new()
+		r.twinkle = false
+		r.ring_normal = Fx.vrand_unit()
+		r.setup(pos, vel, Vector3.ZERO, 160, Vector2(560.0, 620.0), 0.0, Vector2(0.5, 0.75), Color(1.0, 0.95, 0.88), 7.0, 0.22)
+		_fx_root.add_child(r)
 	# Fast fragment shell, sparks, then the slow glint cloud.
 	spawn_debris(pos, vel, Vector3.ZERO, 120, Vector2(150, 450), 180.0, Vector2(0.6, 1.6), Color(1.0, 0.85, 0.6), 6.0, 0.35, false)
 	spawn_debris(pos, vel, Vector3.ZERO, 80, Vector2(60, 260), 180.0, Vector2(0.5, 1.4), Color(1.0, 0.5, 0.2), 5.0, 0.25, false)
@@ -1325,7 +1380,7 @@ func spawn_explosion(pos: Vector3, radius: float, vel := Vector3.ZERO) -> void:
 	l.global_position = pos
 	var tw := l.create_tween()
 	l.light_energy = 24.0
-	tw.tween_property(l, "light_energy", 0.0, 1.6)
+	tw.tween_property(l, "light_energy", 0.0, 1.0)
 	tw.tween_callback(l.queue_free)
 	if camera:
 		var d := pos.distance_to(view().global_position)

@@ -14,6 +14,11 @@ const STREAK_TINT := Color(0.55, 0.72, 1.0)
 ## "spikes": soft glow + four-point diffraction spikes (the reference look, default).
 ## "anamorphic": glow + long horizontal streak + ghost reflections.
 var style := "spikes"
+## Overburn drive flare: strength multiplier, the least it shows at from any side (scaled by
+## apparent size), and its cap (a normal drive caps at 1.3).
+const OVERBURN_FLARE := 3.0
+const OVERBURN_FLARE_MIN := 2.2
+const OVERBURN_FLARE_MAX := 4.0
 ## Overall brightness; 0 disables flares.
 var strength := 1.0
 var battle: Battle
@@ -103,8 +108,12 @@ func _process(delta: float) -> void:
 			var px := (tip as Vector2).distance_to(sp) if tip != null else 0.0
 			var size_k := clampf(px / 12.0, 0.15, 1.0)
 			var k := s.drive_throttle * (0.25 + 0.75 * pow(facing, 3.0)) * size_k * s.hull.drive_scale
+			# Overburn (2026-12-17, user): a large flare, seen from any side, with ghosts.
+			var over := s.overburn_left > 0.0
+			if over:
+				k = maxf(k * OVERBURN_FLARE, OVERBURN_FLARE_MIN * size_k)
 			if k > 0.03:
-				_sources.append({"screen": sp, "color": s.hull.drive_color, "strength": minf(k, 1.3), "ghosts": facing > 0.85 and k > 0.6})
+				_sources.append({"screen": sp, "color": s.hull.drive_color, "strength": minf(k, OVERBURN_FLARE_MAX if over else 1.3), "ghosts": (facing > 0.85 and k > 0.6) or over, "big": over})
 
 	# Missile motors (small, while burning) and rounds whose weapon asks for an in-flight flare
 	# (WeaponDef.tracer_flare: the railgun's blue slug).
@@ -165,9 +174,12 @@ func _draw_flares() -> void:
 		# Core glow.
 		var g := 70.0 * k * unit
 		_canvas.draw_texture_rect(_glow, Rect2(p - Vector2(g, g), Vector2(g, g) * 2.0), false, Color(c.r, c.g, c.b, 0.55 * minf(k, 1.0)))
+		var big := bool(src.get("big", false))
 		if style == "spikes":
-			_draw_spikes(p, c, k, unit)
-			continue
+			_draw_spikes(p, c, k, unit, big)
+			if not big:
+				continue
+		# Overburn (big) also gets the streak and ghosts whatever the style.
 		# Anamorphic streak: a very wide, very thin glow.
 		var sw := 520.0 * k * unit
 		var sh := 5.0 * unit * (0.6 + 0.4 * k)
@@ -188,11 +200,11 @@ func _draw_flares() -> void:
 
 ## Four-point diffraction spikes (plus faint diagonals for strong sources), drawn as
 ## long thin glows rotated about the source.
-func _draw_spikes(p: Vector2, c: Color, k: float, unit: float) -> void:
+func _draw_spikes(p: Vector2, c: Color, k: float, unit: float, big := false) -> void:
 	var a := minf(k, 1.0)
 	var len := 110.0 * k * unit
-	var th := 1.6 * unit
-	var col := Color(c.r, c.g, c.b, 0.45 * a)
+	var th := (3.2 if big else 1.6) * unit
+	var col := Color(c.r, c.g, c.b, (0.8 if big else 0.45) * a)
 	for ang: float in [0.0, PI * 0.5]:
 		_canvas.draw_set_transform(p, ang)
 		_canvas.draw_texture_rect(_glow, Rect2(Vector2(-len, -th), Vector2(len, th) * 2.0), false, col)

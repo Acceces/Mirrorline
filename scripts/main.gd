@@ -8,6 +8,10 @@ extends Node
 ##   --duel=SKILL:PERS    --autostart against one opponent (skill level and personality ids, or
 ##                        random; e.g. ace:brawler, veteran:random)
 ##   --replay-test        after the battle, replay it at full speed and report MATCH / MISMATCH
+##   --joust              with --autopilot: the player flies high-speed passes (AI tuning test)
+##   --swarm-every=SEC    with --autopilot: the player launches its swarm every SEC s (AI test)
+##   --fight-log          write a fight log even with --autopilot (docs/fight_log.md)
+##   --replay-file=PATH   watch a replay saved with a fight log (with --replay-test: check it at full speed)
 ##   --rewind-test        with --replay-test: then rewind to the middle snapshot and replay to
 ##                        the end again (both ends must MATCH; docs/replay.md "Rewind")
 ##   --autopilot          the player ship is flown by the AI (unattended tests)
@@ -99,7 +103,15 @@ func _ready() -> void:
 		_shot_timer = float(_args.get("shot-delay", "5"))
 	if _args.has("quit-after"):
 		get_tree().create_timer(float(_args["quit-after"])).timeout.connect(get_tree().quit)
-	if _args.has("autostart"):
+	if _args.has("replay-file"):
+		# A saved fight log replay (docs/fight_log.md); --replay-test checks it still matches.
+		var data := FightLog.load_replay(String(_args["replay-file"]))
+		if data == null:
+			push_error("[Main] cannot read replay %s" % _args["replay-file"])
+			get_tree().quit(1)
+			return
+		start_replay(data, _args.has("replay-test"))
+	elif _args.has("autostart"):
 		start_battle(config)
 	elif _args.has("skirmish") or _args.has("loadout"):
 		show_skirmish()
@@ -145,11 +157,14 @@ func start_battle(cfg: Dictionary) -> void:
 	b.debug_autopilot = _args.has("autopilot")
 	b.debug_autopilot_pilot = String(_args.get("autopilot-pilot", "average"))
 	b.debug_flee = _args.has("flee")
+	b.debug_joust = _args.has("joust")
+	b.debug_swarm_every = float(_args.get("swarm-every", "0"))
 	b.debug_log = _args.has("log")
 	b.debug_perf = _args.has("perf")
 	b.debug_show_help = _args.has("show-help")
 	b.debug_sun_ahead = _args.has("sun-ahead")
 	b.debug_record_checks = _args.has("replay-test")
+	b.debug_fight_log = _args.has("fight-log")
 	b.finished.connect(_on_battle_finished)
 	b.replay_requested.connect(func(d: ReplayData) -> void: start_replay(d))
 	_swap(b)
@@ -240,8 +255,11 @@ func _parse_args() -> void:
 			if b.result == "" and _args.has("max-time") and b.elapsed >= float(_args["max-time"]):
 				print("[Battle] stopped: max-time %ss reached" % _args["max-time"])
 				b.print_summary()
+				if b.fight_log:
+					b.fight_log.save("none")
+					b._finish_recording()
 				get_tree().quit()
-			elif b.result != "":
+			elif b.result != "" and (b.fight_log == null or b._recording_done):
 				get_tree().quit())
 		add_child(t)
 

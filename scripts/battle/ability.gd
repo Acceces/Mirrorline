@@ -20,6 +20,10 @@ const CATEGORIES := [
 ## id -> definition. `cooldown` starts at activation (it includes `duration`). Charge abilities
 ## also have `charges` (max) and `recharge` (seconds per charge); each use spends one and
 ## `cooldown` is only the gap between uses.
+## Seconds between two charges of the same charge gear (interceptors, flares, Kick): short, so
+## charges can go in quick succession (2026-12-17, user: "i cannot spam multiple charges of a gear
+## in quick succession"; was 0.3 s for interceptors and 1 s for flares and Kick).
+const CHARGE_GAP := 0.15
 const DEFS := {
 	"interceptors": {
 		"category": "cells",
@@ -27,7 +31,7 @@ const DEFS := {
 		"short": "INTERCEPT",
 		"abbr": "INT",
 		"duration": 0.0,
-		"cooldown": 0.3,
+		"cooldown": CHARGE_GAP,
 		"charges": 5,
 		"recharge": 9.0,
 		"desc": "Launches an interceptor at an incoming missile. Hold the key to keep launching.",
@@ -51,7 +55,7 @@ const DEFS := {
 		"short": "FLARES",
 		"abbr": "FLR",
 		"duration": 5.0,
-		"cooldown": 1.0,
+		"cooldown": CHARGE_GAP,
 		"charges": 3,
 		"recharge": 20.0,
 		"desc": "Fires a spread of decoy flares.",
@@ -67,26 +71,12 @@ const DEFS := {
 		"abbr": "KCK",
 		"event": "fired",
 		"duration": 0.0,
-		"cooldown": 1.0,
+		"cooldown": CHARGE_GAP,
 		"charges": 2,
 		"recharge": 20.0,
 		"desc": "Instant 300 m/s push toward the held movement keys, forward with none held.",
 		"pros": ["2 charges", "Effective against railgun shots", "Breaks the lock of missiles close in"],
 		"cons": ["One charge back every 20 s"],
-	},
-	"retro": {
-		"category": "boosters",
-		"name": "Retro",
-		"short": "RETRO",
-		"abbr": "RET",
-		"event": "fired",
-		"duration": 0.0,
-		"cooldown": 1.0,
-		"charges": 1,
-		"recharge": 25.0,
-		"desc": "Instantly cancels up to 400 m/s of velocity relative to the target.",
-		"pros": ["Effective against ships closing fast", "Breaks the lock of missiles close in"],
-		"cons": ["One charge back every 25 s"],
 	},
 	"overburn": {
 		"category": "boosters",
@@ -100,13 +90,12 @@ const DEFS := {
 		"cons": ["No main drive for 3 s after"],
 	},
 }
-## Boosters: Kick's push and Retro's largest velocity change (m/s); Overburn's main-drive
+## Boosters: Kick's push (m/s; Retro, removed 2026-12-17, cancelled up to 400); Overburn's main-drive
 ## multiplier and the seconds the drive stays cold after it.
 const KICK_DV := 300.0
-const RETRO_DV := 400.0
 const OVERBURN_MULT := 4.0  # 2.0 until 2026-12-17 (user: quadruple)
 const OVERBURN_COLD := 3.0
-## Kick and Retro break the lock of every missile homing on the ship within this range: the
+## Kick breaks the lock of every missile homing on the ship within this range: the
 ## sudden jump in velocity throws its seeker off and it misses (2026-12-17, user).
 const BOOST_LOCK_BREAK_RANGE := 3000.0
 ## Missile Swarm: missiles per activation, launched SWARM_STEP s apart in pairs.

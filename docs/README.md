@@ -6,6 +6,7 @@
 | [lore.md](lore.md) | Setting: the Swarm (Dyson swarm of independent beaming networks), history, 1g transfers, physics, game hooks |
 | [replay.md](replay.md) | After-battle replay: deterministic re-simulation, controls, determinism rules |
 | [duels.md](duels.md) | Plan: the shift to one-on-one duels (decisions, phases, build order) |
+| [fight_log.md](fight_log.md) | Per-battle fight logs and replays for tuning the AI, and the report tool |
 | [frontline.md](frontline.md) | Design: the duel as a battle in the gap between the ships (missiles, interceptors, flak, drones, mines, decoys); build order |
 | [main_menu.md](main_menu.md) | Title screen: NEW GAME / LOAD GAME (greyed out), SKIRMISH |
 | [combat.md](combat.md) | Battle loop, frame order, start/end conditions |

@@ -121,6 +121,9 @@ var _feint_at := -1.0
 var _feinted_last := false
 ## Tactics: the side the nose is cranked to between own railgun shots (ZERO = not cranking).
 var _crank_side := Vector3.ZERO
+## Jouster (2026-12-17): the side of the target this pass goes by (a direction across the line),
+## re-picked at each turn-around.
+var _joust_side := Vector3.ZERO
 var _dodge_cooldown := 0.0
 var _dodged: Dictionary = {}
 var _aim_timer := 0.0
@@ -146,9 +149,13 @@ func _init(p_battle: Battle, p_ship: Ship, p_pilot: PilotProfile) -> void:
 		print("[AI] %s (%s, variance %d): %s" % [ship.display_name, p_pilot.display_name, p_pilot.variance, pilot.style_line()])
 	_think_timer = rng.randf() * pilot.reaction_time
 	_jink_timer = rng.randf_range(pilot.jink_interval.x, pilot.jink_interval.y)
-	_swarm_not_before = rng.randf_range(6.0, 20.0)
+	# Sooner since 2026-12-17 (fight logs: duels last 30-50 s and two Brawlers never launched
+	# either of their two swarms; was 6-20 s, then 25-45 s of patience).
+	# The debug autopilot (the player's ship) keeps the old timing, so AI tuning runs against it
+	# compare like with like (it runs this same code).
+	_swarm_not_before = rng.randf_range(6.0, 20.0) if ship.is_player else rng.randf_range(4.0, 10.0)
 	_swarm_last_chance = _swarm_not_before
-	_swarm_patience = rng.randf_range(25.0, 45.0)
+	_swarm_patience = rng.randf_range(_swarm_wait().x, _swarm_wait().y)
 
 
 func tick(dt: float) -> void:
@@ -169,6 +176,7 @@ func tick(dt: float) -> void:
 	var dist := to.length()
 	var dir := to / maxf(dist, 0.01)
 	var rv := ship.velocity - t.velocity          # my velocity relative to the target
+	var passing := _passing(rv, dir, dist)
 	_target_burn_time = _target_burn_time + dt if (t.main_drive and t.drive_throttle > 0.0) else 0.0
 	_update_ledger(t)
 	_kick_missiles()
@@ -278,6 +286,18 @@ func tick(dt: float) -> void:
 	if _dodge_left <= 0.0 and _gun_window(t) and burn_dir != Vector3.ZERO and burn_dir.dot(dir) <= ALIGN_COS:
 		burn_dir = Vector3.ZERO
 		thrust = err / (rcs * RCS_GAIN_TIME) + (_jink if _jink_left > 0.0 else Vector3.ZERO)
+	# Fast pass (2026-12-17, fight logs: the player crossed at 2-5 km/s and the AI spent the pass
+	# turned away, burning to fix its closing speed): no burns, nose on the target, guns firing
+	# through it; only jinks on the thrusters. It turns around once the pass is over.
+	if passing and _dodge_left <= 0.0:
+		burn_dir = Vector3.ZERO
+		_manoeuvring = false
+		thrust = _jink if _jink_left > 0.0 else Vector3.ZERO
+	if pilot.joust and _dodge_left <= 0.0:
+		var jb := _joust(dir, rv, dist)
+		burn_dir = jb
+		_manoeuvring = jb != Vector3.ZERO
+		thrust = _jink if _jink_left > 0.0 else Vector3.ZERO
 	ship.thrust_input = thrust.limit_length(1.0)
 
 	var face := dir
@@ -295,7 +315,10 @@ func tick(dt: float) -> void:
 				# nose ~55 deg off the line of fire, so a main-drive dodge is ready when the
 				# target's railgun fires.
 				# (Only with a big-drive engine: the others dodge by turning or on thrusters.)
-				if pilot.tactics and _engine_dodge() == "nose_burn" and m.cooldown > 1.8 and _target_has_railgun(t):
+				# Only while the target's railgun can fire before this ship's own next shot
+				# (2026-12-17, fight logs: it cranked through every reload and rarely faced the
+				# target), and not through a fast pass.
+				if pilot.tactics and _engine_dodge() == "nose_burn" and m.cooldown > 1.8 and _target_rail_eta(t) < m.cooldown - 0.5 and not passing:
 					if _crank_side == Vector3.ZERO or absf(_crank_side.dot(dir)) > 0.3:
 						_crank_side = FireControl.perpendicular(dir).rotated(dir, rng.randf() * TAU)
 					face = (dir * 0.57 + (_crank_side - dir * _crank_side.dot(dir)).normalized() * 0.82).normalized()
@@ -306,7 +329,7 @@ func tick(dt: float) -> void:
 		face = _rail_preturn
 	ship.desired_basis = FireControl.look_basis(face, ship.global_basis.y)
 	ship.main_drive = burn_dir != Vector3.ZERO and ship.forward().dot(burn_dir) > ALIGN_COS
-	if _dodge_left > 0.0 and _dodge_burn_nose:
+	if _dodge_left > 0.0 and _dodge_burn_nose and not _own_charging():
 		face = ship.forward()
 		ship.desired_basis = ship.global_basis
 		ship.main_drive = true
@@ -337,11 +360,16 @@ func tick(dt: float) -> void:
 		# a slug took ~1 s: at 45 km/s it takes 0.3-0.7 s and a jink barely moves the target).
 		ship.ai_railgun_min_odds = 2.0
 	else:
-		ship.ai_railgun_min_odds = pilot.railgun_min_odds * (0.6 if _target_burn_time > 1.5 else 1.0)
+		# Good odds only (2026-12-17, the user's fight logs: no railgun shot under 60% odds hit in
+		# 12 fights, both sides; every one cost a reload and warned the target). Personalities set
+		# 0.9 (was 0.03-0.14); a target burning straight is a little easier (x0.9, was x0.6), and
+		# while the target's Kick is empty the shot can't be kicked away (x0.85, _target_kick).
+		var k := _target_kick(t)
+		ship.ai_railgun_min_odds = pilot.railgun_min_odds * (0.9 if _target_burn_time > 1.5 else 1.0) * (0.85 if k == 0 else 1.0)
 	# Losing the trade: take worse shots rather than none (2026-12-17; a kiter at the edge of its
 	# range used to be left unanswered while the railgun waited for good odds).
 	if _losing() and pilot.railgun_min_odds > 0.0:
-		ship.ai_railgun_min_odds = minf(ship.ai_railgun_min_odds, pilot.railgun_min_odds * 0.5)
+		ship.ai_railgun_min_odds = minf(ship.ai_railgun_min_odds, pilot.railgun_min_odds * 0.75)
 		ship.ai_min_odds = pilot.min_odds * 0.5
 	_aim_timer -= dt
 	if _aim_timer <= 0.0:
@@ -353,10 +381,17 @@ func tick(dt: float) -> void:
 ## The spinal gun is about to fire or charging: ready within 0.3 s, in range, and its odds pass
 ## this pilot's gate.
 func _gun_window(t: Ship) -> bool:
+	# A charge under way always keeps the nose on (2026-12-17, the user's fight log: a Brawler
+	# started 9 charges and fired 2; every other one was lost when it turned away mid-charge).
+	for m in ship.mounts:
+		if m.mount_type() == "spinal" and m.engaged_target == t and m.charging:
+			return true
 	# A range-loyal personality far outside its band flies there first (2026-12-17: a Brawler
 	# crept in from 33 km at ~450 m/s because the window kept blocking its burns).
 	var d := t.global_position.distance_to(ship.global_position)
-	if pilot.range_loyalty >= LOYAL and (d > pilot.range_max * 1.5 or d < pilot.range_min * 0.8):
+	# (Too close used to count too; a Marksman inside its band then flew away nose-off the whole
+	# fight. It now keeps shooting and opens range with a backward Kick and between shots.)
+	if pilot.range_loyalty >= LOYAL and d > pilot.range_max * 1.5:
 		return false
 	for m in ship.mounts:
 		if m.mount_type() != "spinal" or m.engaged_target != t:
@@ -594,10 +629,14 @@ func _evaluate_threats_tactical(dir_to_target: Vector3) -> void:
 			# with the nose on the target (its own gun window) the dodge was thrusters only, ~5 m
 			# in a slug's flight. Swing the nose ~55 deg off the line now, during the charge (a
 			# swing takes ~1 s), so the main drive dodges when the shot comes; its own shot waits.
+			# Only when a hit is dangerous and its own shot isn't close (fight logs, 2026-12-17: the
+			# player charges about half the fight, so the AI spent it turned away and barely fired).
 			var k := ship.ability("kick")
 			var los := -_rail_threat_dir
 			var nose_perp := ship.forward() - los * ship.forward().dot(los)
-			if (k == null or k.charges < 1.0) and _engine_dodge() != "rcs" and nose_perp.length() < 0.5:
+			var dangerous := ship.integrity <= ship.hull.max_integrity * PRETURN_BELOW
+			if (k == null or k.charges < 1.0) and _engine_dodge() != "rcs" and nose_perp.length() < 0.5 \
+					and dangerous and not _own_shot_within(s, to_fire + 1.0):
 				var side := FireControl.perpendicular(los).rotated(los, rng.randf() * TAU)
 				_rail_preturn = (los * 0.57 + side * 0.82).normalized()
 			return
@@ -676,25 +715,39 @@ func _use_abilities(t: Ship) -> void:
 			close += 1
 		if d < 12000.0 and p.pd_claims < 1:
 			near_unclaimed += 1
-	var pd := PD_HANDLES
+	# What its point defense stops alone: PD_HANDLES per turret actually in PD mode (2026-12-17,
+	# the user's fight log: a Brawler with both turrets on offense counted one, spent both its flares
+	# on single guided missiles and had nothing left for the player's swarm).
+	var pd := PD_HANDLES * _pd_guns()
 	var hurt := ship.integrity < ship.hull.max_integrity * 0.5
 	if pilot.tactics:
 		# Flares decoy only what is in flight when they go up: wait until the wave is about to
 		# arrive (time to impact under 3 s) and is more than point defense can stop, so a swarm gets the
-		# whole spread.
-		if _imminent_missiles(3.0) > (0 if hurt else pd) and rng.randf() < pilot.dodge_chance:
+		# whole spread. The last charge is kept for a real wave (FLARE_WAVE missiles) unless hurt.
+		var wave := _imminent_missiles(3.0)
+		var fl := ship.ability("flares")
+		var last := fl != null and fl.charges >= 0.0 and fl.charges < 2.0
+		if wave > (0 if hurt else pd) and (not last or wave >= FLARE_WAVE or hurt) and rng.randf() < pilot.dodge_chance:
 			_request("flares")
 	elif close >= (1 if hurt else pd + 1) and rng.randf() < pilot.dodge_chance:
 		_request("flares")
 	if near_unclaimed > 0 and (near_unclaimed > pd or hurt or rng.randf() < 0.15):
 		_request("interceptors")
-	# Boosters: Retro when closing 200 m/s faster than it ever wants to (after a kick or a long burn); Overburn on a long
+	# Boosters: a backward Kick (away from the target) when closing 200 m/s faster than it ever
+	# wants to (after a kick or a long burn), only with both charges in (one stays for railgun
+	# dodges; Retro did this until it was removed 2026-12-17, user); Overburn on a long
 	# burn from range or a dodge along the nose (Kick goes with the railgun dodges, _kick).
 	if t.alive:
 		var to_t := t.global_position - ship.global_position
 		var closing := (ship.velocity - t.velocity).dot(to_t.normalized())
-		if closing > pilot.max_closing + 200.0:
-			_request("retro")
+		var kk := ship.ability("kick")
+		var spare_kick := kk != null and kk.ready() and kk.charges >= 2.0
+		if spare_kick and closing > pilot.max_closing + 200.0:
+			_kick(-to_t.normalized())
+		elif spare_kick and pilot.range_loyalty >= LOYAL and to_t.length() < pilot.range_min * 0.8 and closing > 50.0:
+			# Too close for a loyal long-range personality (2026-12-17, fight logs): stop closing
+			# without turning the nose (and the gun) away.
+			_kick(-to_t.normalized())
 		var shifting := intent == "CLOSE" or intent == "OPEN"
 		if ship.main_drive and (_dodge_burn_nose or to_t.length() > 20000.0 or shifting) and rng.randf() < 0.3 + pilot.aggression * 0.5:
 			_request("overburn")
@@ -703,12 +756,16 @@ func _use_abilities(t: Ship) -> void:
 	var swarm_ok := pilot.tactics or not t.ability_active("flares")
 	if t.alive and battle.elapsed >= _swarm_not_before and swarm_ok \
 			and t.global_position.distance_to(ship.global_position) < 30000.0:
-		var opening := _swarm_opening(t)
+		# Openings since 2026-12-17 also: a close pass (under 12 km and closing: little time for
+		# point defense) and the target's railgun reloading.
+		var d_t := t.global_position.distance_to(ship.global_position)
+		var closing_t := (ship.velocity - t.velocity).dot((t.global_position - ship.global_position).normalized())
+		var opening := _swarm_opening(t) or (not ship.is_player and ((d_t < 12000.0 and closing_t > 300.0) or _target_rail_eta(t) > 3.0))
 		var bored := battle.elapsed - _swarm_last_chance > _swarm_patience
 		if (opening and rng.randf() < pilot.aggression * 0.5) or bored:
 			_request("swarm")
 			_swarm_last_chance = battle.elapsed
-			_swarm_patience = rng.randf_range(25.0, 45.0)
+			_swarm_patience = rng.randf_range(_swarm_wait().x, _swarm_wait().y)
 
 
 ## The target can't stop a swarm well right now: interceptors nearly out, or flares on cooldown.
@@ -728,14 +785,13 @@ func _swarm_opening(t: Ship) -> bool:
 	return false
 
 
-## Kick against missiles (2026-12-17): a Kick or Retro breaks the lock of missiles inside
+## Kick against missiles (2026-12-17): a Kick breaks the lock of missiles inside
 ## Ability.BOOST_LOCK_BREAK_RANGE. Kicked when the nearest unanswered one is KICK_MISSILE_TTI s out
 ## (once per missile, with dodge_chance), keeping a charge for railgun dodges unless the missile is
 ## heavy (40+ damage) or the ship is hurt. Checked every frame: the window is a few frames wide.
 func _kick_missiles() -> void:
 	var k := ship.ability("kick")
-	var r := ship.ability("retro")
-	if (k == null or not k.ready()) and (r == null or not r.ready()):
+	if k == null or not k.ready():
 		return
 	for p in battle.missiles:
 		if not p.alive or not p.is_missile or p.missed or p.target != ship or _kicked.has(p.uid):
@@ -750,17 +806,117 @@ func _kick_missiles() -> void:
 		_kicked[p.uid] = true
 		if rng.randf() >= pilot.dodge_chance:
 			continue
-		var heavy := p.def.damage >= 40.0 or ship.integrity < ship.hull.max_integrity * 0.5
-		if k != null and k.ready() and (k.charges >= 2.0 or heavy):
+		# A wave (2026-12-17, the user's swarm killed a Brawler that never answered it): a Kick
+		# breaks the lock of every missile inside the range at once, so it's worth the charge.
+		var wave := 0
+		for q in battle.missiles:
+			if q.alive and q.is_missile and not q.missed and q.target == ship \
+					and q.global_position.distance_to(ship.global_position) <= Ability.BOOST_LOCK_BREAK_RANGE:
+				wave += 1
+		var heavy := p.def.damage >= 40.0 or ship.integrity < ship.hull.max_integrity * 0.5 or wave >= KICK_WAVE
+		if k.charges >= 2.0 or heavy:
 			_kick(FireControl.perpendicular(to_p.normalized()).rotated(to_p.normalized(), rng.randf() * TAU))
 			return
-		if r != null and r.ready() and heavy:
-			_request("retro")
-			return
+
+
+## Missiles in a wave worth the last flare charge, and inside the lock-break range worth a Kick
+## (2026-12-17).
+const FLARE_WAVE := 4
+const KICK_WAVE := 3
+
+
+## Turrets in point-defense mode with a gun that can shoot missiles down.
+func _pd_guns() -> int:
+	var n := 0
+	for m in ship.mounts:
+		if m.pd_mode and m.def.pd_capable:
+			n += 1
+	return n
+
+
+## The target's Kick charges ready to use: -1 when it has no Kick, else whole charges (0 = empty).
+func _target_kick(t: Ship) -> int:
+	if t == null:
+		return -1
+	var k := t.ability("kick")
+	if k == null:
+		return -1
+	return int(k.charges)
 
 
 ## Seconds before an enemy railgun shot the armed dodge starts (see _evaluate_threats_tactical).
 const RAIL_DODGE_EARLY := 0.25
+## Seconds without a swarm before one goes anyway (was 25-45 s until 2026-12-17).
+const SWARM_PATIENCE := Vector2(10.0, 20.0)
+
+
+func _swarm_wait() -> Vector2:
+	return Vector2(25.0, 45.0) if ship.is_player else SWARM_PATIENCE
+## The no-Kick nose swing against a railgun charge only below this share of max Integrity.
+const PRETURN_BELOW := 0.6
+
+
+## Its own spinal gun is charging at `t`, or ready to (in range, odds above its gate) within
+## `within` seconds.
+func _own_shot_within(t: Ship, within: float) -> bool:
+	for m in ship.mounts:
+		if m.mount_type() != "spinal" or m.engaged_target != t:
+			continue
+		if m.charging:
+			return true
+		var gate := ship.ai_railgun_min_odds if m.def.charge_time > 0.0 else pilot.railgun_min_odds
+		if m.cooldown <= within and m.in_range and m.confidence >= gate:
+			return true
+	return false
+
+
+## Jousting (2026-12-17, user: a personality like the user's play style; PilotProfile.joust):
+## burn at the target until closing at joust_speed, coast nose-on through the pass with guns
+## firing, keep going out to joust_out, then burn back for the next pass. The burn leans
+## JOUST_LEAN to one side so the pass goes by instead of through (fresh side each run in).
+## Returns the burn direction (ZERO = coast).
+func _joust(dir: Vector3, rv: Vector3, dist: float) -> Vector3:
+	var closing := rv.dot(dir)
+	var run_in := closing > 0.0 and closing < pilot.joust_speed
+	var turn_back := closing <= 0.0 and dist > pilot.joust_out
+	if not (run_in or turn_back):
+		return Vector3.ZERO
+	if turn_back or _joust_side == Vector3.ZERO or absf(_joust_side.dot(dir)) > 0.3:
+		var s := FireControl.perpendicular(dir).rotated(dir, rng.randf() * TAU)
+		_joust_side = (s - dir * s.dot(dir)).normalized()
+	return (dir + _joust_side * JOUST_LEAN).normalized()
+const JOUST_LEAN := 0.15
+
+
+## Its own charged gun is charging (a dodge then keeps the nose on the target).
+func _own_charging() -> bool:
+	for m in ship.mounts:
+		if m.def.charge_time > 0.0 and m.charging:
+			return true
+	return false
+
+
+## Seconds until the target's railgun can fire at this ship (INF when it has none).
+func _target_rail_eta(t: Ship) -> float:
+	var eta := INF
+	for m in t.mounts:
+		if m.def.charge_time <= 0.0:
+			continue
+		if m.charging:
+			eta = minf(eta, m.def.charge_time - m.charge)
+		else:
+			eta = minf(eta, maxf(m.cooldown, 0.0) + m.def.charge_time)
+	return eta
+
+
+## A fast pass (2026-12-17, fight logs: the player crosses at 2-5 km/s): closing faster than
+## PASS_CLOSING and meeting within PASS_TIME s. The AI then shoots through it instead of turning
+## away to fix its closing speed.
+func _passing(rv: Vector3, dir: Vector3, dist: float) -> bool:
+	var closing := rv.dot(dir)
+	return closing > PASS_CLOSING and dist / closing < PASS_TIME
+const PASS_CLOSING := 1200.0
+const PASS_TIME := 12.0
 
 
 ## Railgun feints (2026-12-17, user): with pilot.feint_chance a charge is let go at 60-90% (the
@@ -775,8 +931,14 @@ func _rail_feint() -> void:
 			_feint_at = -1.0
 			continue
 		if _feint_at < 0.0:
-			if not _feinted_last and rng.randf() < pilot.feint_chance:
-				_feint_at = rng.randf_range(0.6, 0.9)
+			# Around the target's Kick (2026-12-17, the user's fight logs: a Kick right after the shot
+			# made every railgun shot miss, both sides): feint twice as often while it has a charge,
+			# late (85-97%, where a Kick timed to the shot goes), and never while its Kick is empty:
+			# then every charge is real.
+			var tk := _target_kick(ship.target) if ship.target and ship.target.alive else -1
+			var chance := pilot.feint_chance * (2.0 if tk > 0 else 1.0) if tk != 0 else 0.0
+			if not _feinted_last and rng.randf() < minf(chance, 0.8):
+				_feint_at = rng.randf_range(0.85, 0.97) if tk > 0 else rng.randf_range(0.6, 0.9)
 				_feinted_last = true
 			else:
 				_feint_at = 2.0

@@ -174,7 +174,7 @@ func on_target() -> bool:
 
 ## Phase 2 (after Ship._resolve_fire): decide and fire.
 func update_fire(dt: float) -> void:
-	var pd_engaging := pd_mode and engaged_target is Projectile and _pd_settle <= 0.0
+	var pd_engaging := engaged_target is Projectile and _pd_settle <= 0.0
 	var wants := pd_engaging
 	if not wants and fire_level > 0:
 		wants = fire_level >= 2 or confidence >= FAW_CONFIDENCE or (charging and def.charge_time > 0.0)
@@ -245,8 +245,16 @@ func status_text() -> String:
 # ------------------------------------------------------------------ targeting
 
 func _pick_target() -> void:
+	var prev: Object = engaged_target
 	engaged_target = null
-	if pd_mode:
+	# PD mode off (2026-12-17, user): a gun that can shoot missiles keeps to the ship target while
+	# it would fire on it, and takes missiles when it can't (out of range or arc, odds too low).
+	if not pd_mode and def.pd_capable and def.kind != WeaponDef.Kind.MISSILE:
+		var t := ship.target
+		if t and t.alive and _would_fire_on(t, prev == t):
+			engaged_target = t
+			return
+	if pd_mode or (def.pd_capable and def.kind != WeaponDef.Kind.MISSILE):
 		# Guns stay on the tracked missile while it is still a threat in range (launchers don't:
 		# each interceptor claims its own missile, see Battle.find_pd_target).
 		if def.kind != WeaponDef.Kind.MISSILE and is_instance_valid(_pd_track) and _pd_track.alive \
@@ -259,6 +267,34 @@ func _pick_target() -> void:
 			return
 	if ship.target and ship.target.alive:
 		engaged_target = ship.target
+
+
+## Whether this gun would fire on ship `t` now: in range, in its arc, and hit odds above what it
+## fires at (the player's auto-fire threshold, the AI's minimum odds; 0.8x that while already on
+## it, so it doesn't flip between the ship and missiles). For PD-mode-off guns (_pick_target).
+func _would_fire_on(t: Ship, already: bool) -> bool:
+	var gate := FAW_CONFIDENCE
+	if ship.ai_fire_all:
+		gate = maxf(ship.ai_min_odds, AI_MIN_CONFIDENCE)
+	elif fire_level >= 2:
+		gate = 0.0
+	elif fire_level <= 0:
+		return false
+	if already:
+		gate *= 0.8
+	var m := muzzle()
+	var to := t.global_position - m
+	var dist := to.length()
+	if dist > def.max_range:
+		return false
+	var ref := ship.forward() if mount_type() == "spinal" else axis()
+	if rad_to_deg(ref.angle_to(to / maxf(dist, 1.0))) > float(hp.get("arc", 180.0)):
+		return false
+	# Hit odds as _estimate_confidence, with the flight time from the muzzle speed.
+	var tof := dist / maxf(def.muzzle_speed, 1.0)
+	var spread_miss := dist * tan(deg_to_rad(def.spread_deg))
+	var dodge := 0.5 * maxf(t.hull.rcs_accel, t.hull.main_accel * DODGE_ACCEL_FRACTION) * tof * tof
+	return clampf(t.radius() * 0.6 / maxf(spread_miss + dodge, 0.01), 0.0, 1.0) >= gate
 
 
 func _compute_solution(dt: float) -> void:
@@ -288,9 +324,9 @@ func _compute_solution(dt: float) -> void:
 		tacc = p.accel
 	var m := muzzle()
 	# Point defense reaches as far as pd_range, ships max_range.
-	var reach := maxf(def.max_range, def.pd_range) if (pd_mode and engaged_target is Projectile) else def.max_range
+	var reach := maxf(def.max_range, def.pd_range) if engaged_target is Projectile else def.max_range
 	in_range = m.distance_to(tpos) <= reach
-	if pd_mode and engaged_target is Projectile:
+	if engaged_target is Projectile:
 		in_range = true  # PD guns fire at any range (2026-12-08, user)
 	match def.kind:
 		WeaponDef.Kind.MISSILE:
@@ -378,18 +414,20 @@ func _tick_salvo(dt: float) -> void:
 	if tgt == null:
 		tgt = ship.target
 	var dir := (axis() + FireControl.random_unit() * 0.25).normalized()
-	ship.battle.spawn_projectile(def, ship, muzzle(), ship.velocity + dir * def.missile_launch_speed, tgt)
+	var mp := ship.battle.spawn_projectile(def, ship, muzzle(), ship.velocity + dir * def.missile_launch_speed, tgt)
 	if tgt is Projectile:
 		(tgt as Projectile).pd_claims += 1
 	if not is_stream():
-		ship.battle.on_weapon_fired(self)
+		ship.battle.on_weapon_fired(self, mp)
+	elif ship.battle.fight_log:
+		ship.battle.fight_log.fire(self, mp)
 
 
 func _shoot_projectile() -> void:
 	var spread := def.spread_deg
 	var walk := 0.0
 	# Autocannon PD walk-in: sustained fire on one missile tightens the group and covers its weave.
-	if def.kind == WeaponDef.Kind.KINETIC and pd_mode and engaged_target is Projectile:
+	if def.kind == WeaponDef.Kind.KINETIC and engaged_target is Projectile:
 		walk = clampf(_pd_track_time / PD_WALK_TIME, 0.0, 1.0)
 		spread *= lerpf(1.0, PD_WALK_MIN, walk)
 	var dir := FireControl.spread(gun_dir(), spread)
@@ -413,6 +451,6 @@ func _shoot_projectile() -> void:
 		cooldown = maxf(cooldown, -_step_dt) + def.fire_interval
 	else:
 		cooldown = def.fire_interval
-	ship.battle.on_weapon_fired(self)
+	ship.battle.on_weapon_fired(self, p)
 
 
