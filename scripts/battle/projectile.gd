@@ -72,6 +72,8 @@ var _threat_until := -1.0
 var evade_vel := Vector3.ZERO
 ## How many interceptors are already assigned to this missile.
 var pd_claims := 0
+## PD gun hits it can still take (WeaponDef.missile_pd_hits; set at spawn).
+var pd_hits_left := 1
 var _accel_mult := 1.0
 ## Launched at a missile (an interceptor). Recorded at launch: the target may be freed later, and
 ## when it is freed differs between live play and a full-speed replay (docs/replay.md).
@@ -96,6 +98,7 @@ func setup(p_battle: Battle, p_def: WeaponDef, p_source: Ship, vel: Vector3, p_t
 	_hunts_missiles = p_target is Projectile
 	life = def.lifetime
 	is_missile = def.kind == WeaponDef.Kind.MISSILE
+	pd_hits_left = maxi(def.missile_pd_hits, 1)
 	if is_missile:
 		# Gameplay RNG (replays re-create projectiles in the same order).
 		_approach = Vector3(Battle.rng.randf_range(-1, 1), Battle.rng.randf_range(-1, 1), Battle.rng.randf_range(-1, 1)).normalized() * APPROACH_OFFSET
@@ -244,7 +247,12 @@ func _check_hits(a: Vector3, b: Vector3, dt: float) -> bool:
 	if pd_shot and def.kind == WeaponDef.Kind.KINETIC:
 		for m in battle.missiles:
 			if m.alive and not m.missed and m.team != team and _swept_distance_to(m, a, b) < (pd_radius if m == target else PD_HIT_RADIUS):
-				m.destroy_by_pd(team, def.id)
+				# Armoured missiles (the torpedo) take several gun hits.
+				m.pd_hits_left -= 1
+				if m.pd_hits_left <= 0:
+					m.destroy_by_pd(team, def.id)
+				else:
+					battle.spawn_flash(m.global_position, Color(1.0, 0.85, 0.6), maxf(0.3, Fx.pixel_world(m.global_position) * 1.5), 0.05, 6.0, m.velocity)
 				_remove()
 				return true
 	# Interceptor vs. missile: proximity kill.

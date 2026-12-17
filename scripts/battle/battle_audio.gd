@@ -111,7 +111,7 @@ func _process(delta: float) -> void:
             break
         if m.charging and m.def.charge_time > 0.0:
             charge = m.charge / m.def.charge_time
-        if m.def.kind == WeaponDef.Kind.KINETIC and m.def.charge_time <= 0.0 and battle.elapsed - m.last_fire < 0.35:
+        if m.def.fire_sound == "stream" and battle.elapsed - m.last_fire < 0.35:
             stream = true
     Sfx.loop("rail_charge", "railgun_charge", charge >= 0.0, "Ship", -4.0, 0.7 + 0.9 * maxf(charge, 0.0))
     # Railgun (2026-12-17, user): a chirp as the capacitors top off (80%; it fires itself at 100%),
@@ -187,6 +187,11 @@ func emit_at(pos: Vector3, name: String, db := 0.0, pitch := 1.0, own := false) 
 
 
 func weapon_fired(m: WeaponMount) -> void:
+    # Weapons with their own one-shot (WeaponDef.fire_sound; coilgun, cannon, torpedo, 2026-12-17).
+    var fs := m.def.fire_sound
+    if fs != "" and fs != "stream":
+        emit(m.ship, fs, -4.0 if m.def.is_missile() else -2.0, 1.0)
+        return
     match m.def.kind:
         WeaponDef.Kind.MISSILE:
             emit(m.ship, "missile_launch", -4.0)
@@ -314,7 +319,7 @@ func _pd_settle_db(v: Ship, stream: bool, delta: float) -> float:
     var targets: Array = []
     var at_ship := false
     for m in v.mounts:
-        if m.def.kind == WeaponDef.Kind.KINETIC and m.def.charge_time <= 0.0 and battle.elapsed - m.last_fire < 0.35:
+        if m.def.fire_sound == "stream" and battle.elapsed - m.last_fire < 0.35:
             # The missile may already be freed (a full-speed replay runs several steps per frame and
             # frees removed projectiles at the end of the frame): skip it. This crashed replays,
             # which the editor's debugger showed as a freeze (2026-12-09).

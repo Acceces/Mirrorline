@@ -191,6 +191,15 @@ func tick(dt: float) -> void:
 	_update_damage_control(dt)
 	_update_rotation(dt)
 	_update_translation(dt)
+
+
+## Second phase of a step, after EVERY ship has moved (Battle._sim_step; 2026-12-17): aim and fire.
+## It used to run inside tick, so a ship ticked before its target aimed at where the target was a
+## step earlier: the player's shots trailed the enemy by its sideways speed x one step (20-35 m,
+## enough to miss a 10 m wide hull), the enemy's didn't.
+func tick_weapons(dt: float) -> void:
+	if not alive:
+		return
 	for m in mounts:
 		m.update_solution(dt)
 	_resolve_fire()
@@ -314,9 +323,10 @@ func _resolve_fire() -> void:
 	for m in mounts:
 		if ai_fire_all:
 			m.fire_level = 2
-		elif m.def.charge_time > 0.0:
+		elif m.def.charge_time > 0.0 or m.mount_type() == "spinal":
 			# The railgun is the player's manual shot again (2026-12-07): it charges only while
-			# LMB is held (manual_fire), on any solution.
+			# LMB is held (manual_fire), on any solution. Every spinal gun fires on LMB (the coilgun,
+			# 2026-12-17).
 			m.fire_level = 2 if manual_fire else 0
 		else:
 			m.fire_level = 1 if auto_fire else 0

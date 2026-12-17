@@ -35,8 +35,12 @@ The simulation itself is `Battle._sim_step(dt)`, also used by replays (`replay.m
 run one step per frame (and record it); replays run recorded steps at the playback speed.
 1. `PlayerController.tick` (skipped once the battle has a result)
 2. `AIController.tick` for each AI ship (enemies, and the player in `--autopilot`)
-3. `Ship.tick` for each ship → rotation, translation, heat, every `WeaponMount.tick` (point
-   defense engages missiles here)
+3. `Ship.tick` for each ship → abilities, damage control, rotation, translation
+3b. `Ship.tick_weapons` for each ship, **after every ship has moved** (2026-12-17) → each
+   `WeaponMount` solves, aims and fires (point defense engages missiles here). Until 2026-12-17
+   this ran inside `Ship.tick`, so a ship ticked before its target aimed at where the target was
+   a step earlier: the player's shots trailed the enemy by its sideways speed x 1/30 s (20-35 m,
+   more than the hull's half-width), the enemy's didn't. Found when the new coilgun hit 1 in 30.
 4. (APS interception step removed 2026-12-06)
 5. `Projectile.move` for every projectile (guidance, movement; remembers `prev_position`),
    then `Projectile.collide` for every projectile (hits, PD kills, flak fuses, expiry)

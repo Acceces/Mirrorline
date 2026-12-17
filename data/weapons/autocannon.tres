@@ -20,5 +20,6 @@ pros = PackedStringArray("Effective against individual missiles", "Effective aga
 cons = PackedStringArray("Useless against ships at range")
 pd_capable = true
 pd_default = true
+fire_sound = "stream"
 pd_range = 9000.0
 tracer_dot_px = 3.5

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_def.gd" id="1_wd"]
+
+[resource]
+script = ExtResource("1_wd")
+id = "coilgun"
+display_name = "Coilgun"
+description = "Magnetic gun firing three-round bursts."
+kind = 0
+mount = "spinal"
+damage = 10.0
+fire_interval = 4.0
+burst = 3
+burst_gap = 0.15
+spread_deg = 0.015
+max_range = 30000.0
+muzzle_speed = 40000.0
+lifetime = 1.5
+tracer_color = Color(0.6, 0.9, 1, 1)
+tracer_dot_px = 5.0
+tracer_glow = 4.5
+tracer_flare = 0.3
+fire_sound = "coilgun_shot"
+pros = PackedStringArray("No warning before it fires", "Effective against ships at mid range")
+cons = PackedStringArray("Weaker hits than the railgun")

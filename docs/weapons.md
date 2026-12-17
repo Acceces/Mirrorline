@@ -220,11 +220,15 @@ In a test against two Harriers (autopilot, three runs each), the player died in 
 dorsal autocannon off PD, and survived the full 3 minutes (one outright win) with it on PD.
 
 ## Current roster
+First tuning of the three new weapons (2026-12-17, autopilot vs Rival, a few seeds, not a balance pass): coilgun ~45% of rounds hit (after the aim fix in `combat.md`; 12 then 25 km/s and 0.05° spread hit 1 in 18-30), cannon ~20%, torpedo landed in 2 of 4 battles once armoured (before: all 10 decoyed, intercepted or shot down by PD). Fire sounds: `WeaponDef.fire_sound` (`audio.md`).
 Heat was removed 2026-12-08: the Heat column below is history.
 
 | Weapon | Size | Dmg | Rate | Mag | Speed | Range | Heat | Notes |
 |---|---|---|---|---|---|---|---|---|
 | Railgun | L | 40 | 1 / 3.5 s + 1.5 s charge | 10 | 45000 m/s (doubled 2026-12-17, user; lifetime 3.5 -> 1.75 s so a slug still flies ~79 km; 22500 from 2026-12-09, 15000 before) | 35 km | 25/shot | can't be shot down, only dodged; telegraphed |
+| **Coilgun** (2026-12-17, user) | spinal | 10 x 3 | burst of 3, 0.15 s apart, every 4 s; **no charge, no warning** | — | 40000 m/s | 30 km | — | fires on LMB like the railgun (every spinal gun does); spread 0.015°; AI fires at railgun odds and not while the target accelerates sideways > 12 m/s² (`WeaponDef.burst` / `burst_gap`, `WeaponMount._tick_burst`) |
+| **Cannon** (2026-12-17, user) | turret | 10 | 1 / 1.5 s | — | 16000 m/s | 18 km | — | heavy shells, no PD mode, 40°/s traverse, spread 0.04° |
+| **Torpedo** (2026-12-17, user) | cells | 90 | stream: one / 20 s | — | 80 + 1800 m/s², always full burn | 45 km | — | **armoured**: point-defense gun rounds need 15 hits to kill it (`WeaponDef.missile_pd_hits`, `Projectile.pd_hits_left`; each hit flashes); interceptors kill it outright, flares decoy it; no evasion |
 | Autocannon | S | 2 | ~29/s (a stream; was 6 dmg at 9/s until 2026-12-08) | 250 | 4200 m/s | 15 km | 0.22/shot | PD on by default (9 km): walks onto one missile at a time, reliable single-missile defence |
 | ~~Flak Cannon~~ (removed 2026-12-08) | M | 2 area | 2.2/s | 24 | 8000 m/s | 24 km (PD: 85% of the gap, 30 km cap) | 2.5/shot | ships: fuse 40 m, blast 55 m, steady chip damage; PD on by default: barrage fire into clusters of 2+ missiles, time fuse, frag cloud 220 m |
 | Missiles (strike only) | any (M stats) | 40 | **stream: one / 3.5 s** (from salvo 4 / 8 s, mag 8, 20 s reload) | stream | 120 + 3000 m/s², always full burn | 45 km | 3/missile | no fuel limit, 40 s life, 3000 m/s² steering, never misses; can't be outrun (5.5x a Harrow's thrust) |

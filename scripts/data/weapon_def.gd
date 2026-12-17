@@ -32,6 +32,10 @@ const MOUNT_NAMES := {"spinal": "Spinal", "turret": "Turret", "launcher": "Cells
 @export var salvo := 1
 ## Seconds the weapon must hold a firing solution before it discharges (railgun).
 @export var charge_time := 0.0
+## Rounds per trigger (2026-12-17, coilgun): after the first, burst - 1 more go out burst_gap s
+## apart on the current solution; fire_interval runs from the first round.
+@export var burst := 1
+@export var burst_gap := 0.0
 ## Random dispersion cone (degrees).
 @export var spread_deg := 0.1
 ## Turret traverse in °/s (2026-12-15, user): the barrel turns toward the firing solution at this
@@ -53,6 +57,12 @@ const MOUNT_NAMES := {"spinal": "Spinal", "turret": "Turret", "launcher": "Cells
 @export var tracer_flare := 0.0
 
 
+@export_group("Sound")
+## Fire sound (BattleAudio.weapon_fired, docs/audio.md): "stream" = the autocannon stream loop and
+## tail; "" = the kind's default (missile_launch, railgun_shot); otherwise a one-shot by name.
+@export var fire_sound := ""
+
+
 @export_group("Missile")
 @export var missile_accel := 200.0
 ## Max sideways acceleration the seeker can command.
@@ -60,6 +70,9 @@ const MOUNT_NAMES := {"spinal": "Spinal", "turret": "Turret", "launcher": "Cells
 @export var missile_launch_speed := 40.0
 ## Sideways acceleration of its evasive weave / jolt / corkscrew while being targeted (0 = none).
 @export var missile_evade_accel := 0.0
+## Point-defense gun rounds it takes to kill (2026-12-17, the armoured torpedo; 1 = any hit).
+## Interceptors still kill it outright, flares still decoy it.
+@export var missile_pd_hits := 1
 
 @export_group("Point defense")
 ## Can be switched into PD mode (engages incoming missiles automatically).

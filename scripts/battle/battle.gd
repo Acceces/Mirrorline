@@ -490,6 +490,9 @@ func _sim_step(dt: float) -> void:
 		recording.frames.append(_capture_player_frame())
 	for s in ships:
 		s.tick(dt)
+	# Weapons after every ship has moved, so each aims at where its target is now.
+	for s in ships:
+		s.tick_weapons(dt)
 	for d in decoys:
 		d.step(dt)
 	for i in range(decoys.size() - 1, -1, -1):
@@ -1121,7 +1124,17 @@ func on_weapon_fired(mount: WeaponMount) -> void:
 				spawn_debris(m, v, mount.aim_dir, 14, Vector2(60, 160), 18.0, Vector2(0.15, 0.4), Color(1.0, 0.75, 0.45), 4.0, 0.12, false)
 				add_flare(m, mount.def.tracer_color, 0.9, 0.2, v)
 				if mount.ship == view():
-					camera.add_shake(0.35)
+					# 0.35 until 2026-12-17 (user: "a bit of screenshake on railgun fire"; the shake
+					# goes with its square, so 0.35 was barely visible).
+					camera.add_shake(0.55)
+			elif mount.def.damage >= 8.0:
+				# Heavy rounds (coilgun, cannon; 2026-12-17): a bigger flash in the round's colour,
+				# more sparks, a light kick on our own camera.
+				spawn_flash(m, mount.def.tracer_color.lerp(Color.WHITE, 0.3), maxf(0.5, px * 1.8), 0.06, 5.0, v)
+				spawn_debris(m, v, mount.gun_dir(), 8, Vector2(50, 140), 20.0, Vector2(0.1, 0.3), Color(1.0, 0.7, 0.4), 4.0, 0.1, false)
+				add_flare(m, mount.def.tracer_color, 0.4, 0.12, v)
+				if mount.ship == view():
+					camera.add_shake(0.1)
 			else:
 				spawn_flash(m, Color(1.0, 0.7, 0.35), maxf(0.25, px * 1.2), 0.04, 4.0, v)
 				spawn_debris(m, v, mount.gun_dir(), 3, Vector2(40, 110), 25.0, Vector2(0.08, 0.2), Color(1.0, 0.65, 0.3), 4.0, 0.08, false)
@@ -1155,6 +1168,11 @@ func spawn_impact(pos: Vector3, def: WeaponDef, round_vel := Vector3.ZERO, targe
 		var k := clampf(def.damage / 40.0, 0.5, 1.0)
 		spawn_missile_kill(pos, target_vel, k)
 		spawn_flash(pos, Color(1.0, 0.6, 0.25), maxf(2.0, px * 8.0 * k), 0.2, 5.0, target_vel)
+	elif def.charge_time <= 0.0 and def.damage >= 8.0:
+		# Heavy round hit marker (coilgun, cannon; 2026-12-17): a mid-sized flash in the round's
+		# colour, sized in screen pixels, and a small flare.
+		spawn_flash(pos, def.tracer_color.lerp(Color.WHITE, 0.5), maxf(0.8, px * 5.0), 0.12, 7.0, target_vel)
+		add_flare(pos, def.tracer_color.lerp(Color.WHITE, 0.5), 0.6, 0.25, target_vel)
 	elif def.charge_time <= 0.0:
 		# Autocannon hit marker (2026-12-15, user): a tiny hot pinpoint per round in the tracer's
 		# colour, sized in screen pixels (a stream of hits reads as a sparkle on the hull).

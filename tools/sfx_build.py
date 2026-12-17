@@ -278,22 +278,42 @@ def rail_ring(dur=1.4):
 
 def railgun_shot():
 	"""Railgun discharge (2026-12-17, user: like the Lorentz plasma cannon in LightningOnDemand's
-	video, a Marx capacitor bank firing; then "more punchy, more like a gunpowder weapon" the same
-	day). The cannon recording (qubodup's "Railgun - Extremely LOUD Cannon", 162260, the shot
-	before) gated to a 0.6 s boom gives the gunpowder body; on top, two real high-voltage spark
-	bangs 4 ms apart (follytowers' "high-voltage-discharge" 2 and 1, 415962 / 415960) for the
-	electric crack, a heavy recoil (55 -> 38 Hz sub, 140 -> 55 Hz knock), the rails ringing
-	quietly (the "ding": removed and put back the same day, user), and hard saturation that
-	compresses it all into one punch."""
+	video, a Marx capacitor bank firing; then "more punchy, more like a gunpowder weapon"; then
+	"heavier / more echoy"). The cannon recording (qubodup's "Railgun - Extremely LOUD Cannon",
+	162260) pitched down to 0.88x and gated to a 0.7 s boom gives the gunpowder body; on top, two
+	real high-voltage spark bangs 4 ms apart (follytowers' "high-voltage-discharge" 2 and 1,
+	415962 / 415960) for the electric crack, a heavy recoil (48 -> 30 Hz sub ringing 0.3 s, 140 ->
+	55 Hz knock), the rails ringing quietly (the "ding"), hard saturation that compresses it into
+	one punch, then echoes: four darker, quieter repeats 0.12-0.66 s later, like the shot rolling
+	around the hull."""
 	# The recordings carry steady hiss / rumble: each is gated to its bang and decay.
-	boom = gate(norm(src(162260, 0.015, 1.0, "lowpass=f=7000")), 0.1, 0.2)
+	boom = gate(norm(src(162260, 0.015, 1.2, "asetrate=%d,aresample=%d,lowpass=f=6500" % (int(SR * 0.88), SR))), 0.12, 0.28)
 	crack = gate(norm(src(415962, 7.35, 0.5, "highpass=f=120,lowpass=f=9000")), 0.02, 0.07)
 	crack2 = gate(norm(src(415960, 10.585, 0.4, "highpass=f=120,lowpass=f=9000")), 0.03, 0.09)
-	sub = tone(55, 0.6, 1.0, decay=0.16, f_end=38)
+	sub = tone(48, 1.0, 1.0, decay=0.3, f_end=30)
 	knock = tone(140, 0.3, 1.0, decay=0.07, attack=0.0005, f_end=55)
-	body = mix(gain(boom, -1), gain(crack, -2), gain(delay(crack2, 0.004), -8), sub, gain(knock, -1),
-		gain(delay(rail_ring(), 0.008), -19))
-	return fade(saturate(body, 2.4), 0.0005, 0.5)
+	dry = saturate(mix(gain(boom, -1), gain(crack, -3), gain(delay(crack2, 0.004), -9), sub, gain(knock, -1),
+		gain(delay(rail_ring(), 0.008), -19)), 2.4)
+	# Echoes: each later, quieter and darker (low-passed harder), so the tail rolls off.
+	wet = [gain(lowpass(delay(dry, t), hz), db) for t, db, hz in
+		[(0.12, -7.0, 2600), (0.27, -11.0, 1700), (0.45, -15.0, 1100), (0.66, -20.0, 700)]]
+	return fade(mix(dry, *wet), 0.0005, 0.9)
+
+
+def coilgun_shot():
+	"""Coilgun round (2026-12-17): a high-voltage bang (415960) pitched up 1.3x and gated short,
+	a light 180 -> 80 Hz knock, saturated: a quick, sharp electric snap per round of a burst."""
+	crack = gate(norm(src(415960, 10.585, 0.3, "asetrate=%d,aresample=%d,highpass=f=200,lowpass=f=9000" % (int(SR * 1.3), SR))), 0.01, 0.04)
+	knock = tone(180, 0.2, 1.0, decay=0.04, attack=0.0005, f_end=80)
+	return fade(saturate(mix(crack, gain(knock, -4)), 1.8), 0.0005, 0.12)
+
+
+def cannon_shot():
+	"""Cannon shell (2026-12-17): the cannon recording (162260) pitched up 1.35x and gated to a
+	0.3 s bang, a 95 -> 45 Hz thump, saturated: smaller and higher than the railgun's boom."""
+	bang = gate(norm(src(162260, 0.015, 0.6, "asetrate=%d,aresample=%d,lowpass=f=7000" % (int(SR * 1.35), SR))), 0.04, 0.1)
+	thump = tone(95, 0.35, 1.0, decay=0.08, attack=0.0005, f_end=45)
+	return fade(saturate(mix(bang, gain(thump, -3)), 1.8), 0.0005, 0.2)
 
 
 def railgun_powerdown():
@@ -347,6 +367,8 @@ def build():
 	save("railgun_shot", railgun_shot())
 	save("railgun_powerdown", railgun_powerdown())
 	save("railgun_topoff", railgun_topoff(), peak_db=-6.0)
+	save("coilgun_shot", coilgun_shot())
+	save("cannon_shot", cannon_shot())
 	save("railgun_charge", loop(src(785400, 0.0, None, "lowpass=f=5000"), 0.12))
 	# The Phalanx recording is one burst. Measured per band (low / mid / high): steady fire only
 	# 0.20-1.30 s; the treble collapses at 1.35 s and the mids at 1.5 s (the gun stopping), then
@@ -365,6 +387,8 @@ def build():
 	save("autocannon_tail", fade(src(611449, 2.95, 1.55, "lowpass=f=5000"), 0.005, 0.5))
 	launch = src(398213, 0.0, None, hull)
 	save("missile_launch", fade(launch, 0.002, 0.4))
+	# Torpedo (2026-12-17): the missile launch slowed to 0.72x, deeper and longer.
+	save("torpedo_launch", fade(src(398213, 0.0, None, "asetrate=%d,aresample=%d,lowpass=f=5000" % (int(SR * 0.72), SR)), 0.002, 0.6))
 	save("interceptor_launch", fade(src(398213, 0.0, 0.9, "asetrate=%d,aresample=%d,lowpass=f=7000" % (int(SR * 1.3), SR)), 0.002, 0.3))
 	save("swarm_launch", fade(src(398213, 0.0, 0.6, "asetrate=%d,aresample=%d,lowpass=f=6500" % (int(SR * 1.18), SR)), 0.002, 0.25))
 	# Movement. The main drive (every engine but Pulse) is one recording cut three ways (user,
