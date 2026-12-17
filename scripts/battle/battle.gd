@@ -4,7 +4,7 @@ extends Node3D
 ## and runs the simulation in a fixed order each frame. See docs/combat.md.
 ##
 ## config keys: hull (String), loadout ({hardpoint: weapon}), pd_modes ({hardpoint: bool}),
-##              enemies ({enemy_id: count})
+##              opponents ([{"skill": id, "personality": id}], either may be "random")
 
 signal finished(result: String)
 ## After the battle, R: watch the replay of this battle (Main starts it). Also used to restart.
@@ -21,6 +21,8 @@ const ENEMY_SPAWN_DISTANCE := 16000.0
 
 var config: Dictionary = {}
 var debug_autopilot := false
+## Debug (--autopilot-pilot=ID): the pilot profile (data/pilots/ID.tres) flying the player.
+var debug_autopilot_pilot := "average"
 ## Debug (--flee, with --autopilot): the player ship burns straight away from its target at
 ## full thrust, to test that missiles run a fleeing ship down.
 var debug_flee := false
@@ -780,7 +782,7 @@ func _spawn_player() -> void:
 		pass  # controls come from the recording
 	elif debug_autopilot:
 		# The "average pilot" profile stands in for a player in tests (docs/duels.md).
-		ai_controllers.append(AIController.new(self, player, load("res://data/pilots/average.tres") as PilotProfile))
+		ai_controllers.append(AIController.new(self, player, load("res://data/pilots/%s.tres" % debug_autopilot_pilot) as PilotProfile))
 	else:
 		player_controller = PlayerController.new()
 		player_controller.battle = self
@@ -788,37 +790,51 @@ func _spawn_player() -> void:
 		add_child(player_controller)
 
 
+## Opponents (2026-12-17, user; docs/ai.md "Skill and personality"): config["opponents"] lists
+## {"skill": id, "personality": id}, either "random" (rolled from the battle seed). The personality
+## assembles the kit and, laid over the skill level, makes the pilot.
 func _spawn_enemies() -> void:
-	var counts: Dictionary = config.get("enemies", {})
+	var list: Array = config.get("opponents", [])
 	var n := 0
-	for eid: String in counts:
-		var def := GameDB.get_enemy(eid)
-		if def == null:
-			push_warning("Unknown enemy '%s'" % eid)
+	for o: Dictionary in list:
+		n += 1
+		# Own RNG for the picks and the kit roll: same seed, same opponent in a replay.
+		var kit_rng := RandomNumberGenerator.new()
+		kit_rng.seed = hash([seed_value, "kit", n])
+		var skill := _pick_def(GameDB.skills, String(o.get("skill", "random")), kit_rng) as SkillLevel
+		var pers := _pick_def(GameDB.personalities, String(o.get("personality", "random")), kit_rng) as Personality
+		if skill == null or pers == null:
+			push_warning("Unknown opponent %s" % str(o))
 			continue
-		for i in int(counts[eid]):
-			n += 1
-			var s := Ship.new()
-			s.name = "Enemy%d" % n
-			# Own RNG for the kit roll (EnemyDef.roll_kit): same seed, same kit in a replay.
-			var kit_rng := RandomNumberGenerator.new()
-			kit_rng.seed = hash([seed_value, "kit", n])
-			var kit := def.roll_kit(kit_rng)
-			var label := "%s-%d" % [def.display_name.to_upper(), n]
-			s.setup(self, def.hull, kit["loadout"], kit["pd_modes"], ENEMY_TEAM, label, Ship.module_list(kit["modules"]))
-			s.abilities = Ability.list_for(def.hull, kit["abilities"], s.charge_rack)
-			if def.randomized:
-				print("[Battle] %s kit: %s | PD %s | abilities %s | modules %s" % [label, str(kit["loadout"]), str(kit["pd_modes"]), str(kit["abilities"]), str(kit["modules"])])
-			add_child(s)
-			var reach := maxf(_engage_range(player), _engage_range(s))
-			var dist := maxf(reach + SPAWN_MARGIN, reach * 1.06) if reach > 0.0 else ENEMY_SPAWN_DISTANCE
-			var dir := Vector3(rng.randf_range(-0.25, 0.25), rng.randf_range(-0.1, 0.1), -1.0).normalized()
-			s.global_position = player.global_position + dir * dist
-			s.global_basis = FireControl.look_basis(player.global_position - s.global_position, Vector3.UP)
-			s.desired_basis = s.global_basis
-			ships.append(s)
-			ai_controllers.append(AIController.new(self, s, def.pilot))
+		var kit := pers.roll_kit(kit_rng)
+		var pilot := pers.make_pilot(skill)
+		var s := Ship.new()
+		s.name = "Enemy%d" % n
+		var label := "%s-%d" % [pilot.display_name.to_upper(), n]
+		s.setup(self, pers.get_hull(), kit["loadout"], kit["pd_modes"], ENEMY_TEAM, label, Ship.module_list(kit["modules"]))
+		s.abilities = Ability.list_for(pers.get_hull(), kit["abilities"], s.charge_rack)
+		print("[Battle] %s kit: PD %s | gear %s | modules %s" % [label, str(kit["pd_modes"]), str(kit["abilities"]), str(kit["modules"])])
+		add_child(s)
+		var reach := maxf(_engage_range(player), _engage_range(s))
+		var dist := maxf(reach + SPAWN_MARGIN, reach * 1.06) if reach > 0.0 else ENEMY_SPAWN_DISTANCE
+		var dir := Vector3(rng.randf_range(-0.25, 0.25), rng.randf_range(-0.1, 0.1), -1.0).normalized()
+		s.global_position = player.global_position + dir * dist
+		s.global_basis = FireControl.look_basis(player.global_position - s.global_position, Vector3.UP)
+		s.desired_basis = s.global_basis
+		ships.append(s)
+		ai_controllers.append(AIController.new(self, s, pilot))
 	player.target = nearest_enemy(player)
+
+
+## The definition `id` from `defs`, or a random one ("random", sorted ids, from `rng`).
+static func _pick_def(defs: Dictionary, id: String, rng: RandomNumberGenerator) -> Resource:
+	if id != "random":
+		return defs.get(id)
+	var keys: Array = defs.keys()
+	if keys.is_empty():
+		return null
+	keys.sort()
+	return defs[keys[rng.randi() % keys.size()]]
 
 
 # ------------------------------------------------------------------ queries
@@ -1020,22 +1036,6 @@ func launch_swarm(ship: Ship, n: int) -> void:
 		spawn_flash(pos, Color(1.0, 0.95, 0.85), maxf(0.4, Fx.pixel_world(pos) * 1.2), 0.06, 3.0, ship.velocity)
 
 
-## Torpedo gear (2026-12-17, docs/abilities.md): one torpedo at the target, thrown up off the hull.
-func launch_torpedo(ship: Ship) -> void:
-	var t := ship.target
-	if t == null or not t.alive:
-		return
-	if audio:
-		audio.ability_used(ship, "torpedo")
-	var def := GameDB.get_weapon("torpedo")
-	var dir := (ship.global_basis.y * 0.8 + FireControl.random_unit() * 0.3).normalized()
-	var pos := ship.global_position + dir * ship.radius() * 0.5
-	spawn_projectile(def, ship, pos, ship.velocity + dir * def.missile_launch_speed, t)
-	var st := _team_stats(ship.team)
-	st["shots"][def.id] = int(st["shots"].get(def.id, 0)) + 1
-	spawn_flash(pos, Color(1.0, 0.95, 0.85), maxf(0.6, Fx.pixel_world(pos) * 1.8), 0.08, 4.0, ship.velocity)
-
-
 ## Flares ability: throws out decoys and pulls homing missiles onto them (docs/abilities.md).
 ## Gameplay randomness (directions, which missiles bite) uses the global RNG.
 func deploy_flares(ship: Ship) -> void:
@@ -1044,7 +1044,7 @@ func deploy_flares(ship: Ship) -> void:
 		audio.ability_used(ship, "flares")
 	add_flare(ship.global_position, Decoy.COLOR.lerp(Color.WHITE, 0.3), 0.8, 0.4, ship.velocity)
 	for p in missiles:
-		if p.alive and p.is_missile and not p.missed and p.target == ship and not p.def.missile_ignores_flares:
+		if p.alive and p.is_missile and not p.missed and p.target == ship:
 			if rng.randf() < Ability.FLARE_DECOY_CHANCE:
 				p.target = made[rng.randi() % made.size()]
 
@@ -1146,14 +1146,6 @@ func on_weapon_fired(mount: WeaponMount) -> void:
 					# 0.35 until 2026-12-17 (user: "a bit of screenshake on railgun fire"; the shake
 					# goes with its square, so 0.35 was barely visible).
 					camera.add_shake(0.55)
-			elif mount.def.damage >= 8.0:
-				# Heavy rounds (coilgun, cannon; 2026-12-17): a bigger flash in the round's colour,
-				# more sparks, a light kick on our own camera.
-				spawn_flash(m, mount.def.tracer_color.lerp(Color.WHITE, 0.3), maxf(0.5, px * 1.8), 0.06, 5.0, v)
-				spawn_debris(m, v, mount.gun_dir(), 8, Vector2(50, 140), 20.0, Vector2(0.1, 0.3), Color(1.0, 0.7, 0.4), 4.0, 0.1, false)
-				add_flare(m, mount.def.tracer_color, 0.4, 0.12, v)
-				if mount.ship == view():
-					camera.add_shake(0.1)
 			else:
 				spawn_flash(m, Color(1.0, 0.7, 0.35), maxf(0.25, px * 1.2), 0.04, 4.0, v)
 				spawn_debris(m, v, mount.gun_dir(), 3, Vector2(40, 110), 25.0, Vector2(0.08, 0.2), Color(1.0, 0.65, 0.3), 4.0, 0.08, false)
@@ -1187,11 +1179,6 @@ func spawn_impact(pos: Vector3, def: WeaponDef, round_vel := Vector3.ZERO, targe
 		var k := clampf(def.damage / 40.0, 0.5, 1.0)
 		spawn_missile_kill(pos, target_vel, k)
 		spawn_flash(pos, Color(1.0, 0.6, 0.25), maxf(2.0, px * 8.0 * k), 0.2, 5.0, target_vel)
-	elif def.charge_time <= 0.0 and def.damage >= 8.0:
-		# Heavy round hit marker (coilgun, cannon; 2026-12-17): a mid-sized flash in the round's
-		# colour, sized in screen pixels, and a small flare.
-		spawn_flash(pos, def.tracer_color.lerp(Color.WHITE, 0.5), maxf(0.8, px * 5.0), 0.12, 7.0, target_vel)
-		add_flare(pos, def.tracer_color.lerp(Color.WHITE, 0.5), 0.6, 0.25, target_vel)
 	elif def.charge_time <= 0.0:
 		# Autocannon hit marker (2026-12-15, user): a tiny hot pinpoint per round in the tracer's
 		# colour, sized in screen pixels (a stream of hits reads as a sparkle on the hull).

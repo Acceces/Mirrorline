@@ -25,10 +25,12 @@ var _hull: HullDef
 var _weapon_opts: Dictionary = {}  # hardpoint id -> OptionButton
 var _weapon_ids: Dictionary = {}   # hardpoint id -> Array of weapon ids, index = option index
 var _pd_buttons: Dictionary = {}   # hardpoint id -> Button (toggle)
-## Duels (docs/duels.md): exactly one opponent is picked (enemy id, "" = none yet).
-var _opponent := ""
-var _opp_cards: Dictionary = {}    # enemy id -> ConsoleCard
-var _opp_tags: Dictionary = {}     # enemy id -> Label
+## The duel opponent (2026-12-17, user; docs/ai.md "Skill and personality"): a skill level and a
+## personality, each an id or "random".
+var _skill := "veteran"
+var _personality := "random"
+var _skill_cards: Dictionary = {}  # skill id / "random" -> [ConsoleCard, tag Label]
+var _pers_cards: Dictionary = {}   # personality id / "random" -> [ConsoleCard, tag Label]
 var _hardpoint_section: ConsoleSection
 var _launch: Button
 var _viewer: ShipViewer
@@ -57,16 +59,17 @@ var _key_sections: Array = []
 var _capturing := -1
 
 
-## Blank slate: nothing fitted, no enemies (the starting menu state).
+## Blank slate: nothing fitted, a Veteran of random personality (the starting menu state).
 static func default_config() -> Dictionary:
-	return {"hull": "harrow", "loadout": {}, "pd_modes": {}, "enemies": {},
-		"abilities": {}}
+	return {"hull": "harrow", "loadout": {}, "pd_modes": {},
+		"opponents": [{"skill": "veteran", "personality": "random"}], "abilities": {}}
 
 
-## The hull's default loadout in a duel against the Rival, for --autostart tests.
+## The hull's default loadout in a duel against an Ace of random personality, for --autostart tests.
 static func test_config() -> Dictionary:
 	var hull := GameDB.get_hull("harrow")
-	return {"hull": "harrow", "loadout": hull.default_loadout.duplicate(), "pd_modes": default_pd(hull, hull.default_loadout), "enemies": {"rival": 1}, "abilities": {}}
+	return {"hull": "harrow", "loadout": hull.default_loadout.duplicate(), "pd_modes": default_pd(hull, hull.default_loadout),
+		"opponents": [{"skill": "ace", "personality": "random"}], "abilities": {}}
 
 
 static func default_pd(hull: HullDef, loadout: Dictionary) -> Dictionary:
@@ -85,10 +88,10 @@ func _ready() -> void:
 	size = get_viewport_rect().size
 	get_viewport().size_changed.connect(func() -> void: size = get_viewport_rect().size)
 	_hull = GameDB.get_hull(String(config.get("hull", "harrow")))
-	for eid: String in (config.get("enemies", {}) as Dictionary):
-		if int(config["enemies"][eid]) > 0 and GameDB.get_enemy(eid) != null:
-			_opponent = eid
-			break
+	var opps: Array = config.get("opponents", [])
+	if not opps.is_empty():
+		_skill = String((opps[0] as Dictionary).get("skill", "random"))
+		_personality = String((opps[0] as Dictionary).get("personality", "random"))
 
 	var bg := ColorRect.new()
 	bg.color = UiStyle.BACKGROUND
@@ -501,14 +504,22 @@ func _build_opposition_panel() -> ConsolePanel:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 6)
 	panel.add_child(vb)
-	var eids := GameDB.enemies.keys()
-	eids.sort()
-	for eid: String in eids:
-		vb.add_child(_enemy_row(GameDB.get_enemy(eid)))
-
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_child(spacer)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 4)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	vb.add_child(scroll)
+	list.add_child(ConsoleSection.new("Skill"))
+	for sk: SkillLevel in GameDB.skills_sorted():
+		list.add_child(_choice_card(_skill_cards, sk.id, sk.display_name, _select_skill))
+	list.add_child(_choice_card(_skill_cards, "random", "Random", _select_skill))
+	list.add_child(ConsoleSection.new("Personality"))
+	for pe: Personality in GameDB.personalities_sorted():
+		list.add_child(_choice_card(_pers_cards, pe.id, pe.display_name, _select_personality))
+	list.add_child(_choice_card(_pers_cards, "random", "Random", _select_personality))
 
 	var rule := ConsoleSection.new("")
 	rule.custom_minimum_size = Vector2(0, 6)
@@ -532,56 +543,45 @@ func _build_opposition_panel() -> ConsolePanel:
 	return panel
 
 
-## One selectable opponent card: name, pilot style + hull class, weapons (the pilot description
-## line was removed 2026-12-09, user).
-func _enemy_row(def: EnemyDef) -> ConsoleCard:
-	var eid := def.id
+## One selectable card in a picker (skill or personality): just its name (descriptions and
+## tooltips removed 2026-12-17, user).
+func _choice_card(cards: Dictionary, id: String, title: String, on_pick: Callable) -> ConsoleCard:
 	var card := ConsoleCard.new(UiStyle.HOSTILE)
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	card.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-			_select_opponent(eid))
-	card.tooltip_text = InfoText.enemy(def)
-	_opp_cards[eid] = card
+			on_pick.call(id))
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 1)
-	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(vb)
 	var top := HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(top)
-	var n := UiStyle.body_label(def.display_name, 15, UiStyle.TEXT_STRONG)
+	var n := UiStyle.body_label(title, 15, UiStyle.TEXT_STRONG)
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(n)
 	var tag := UiStyle.caps_label("", 10, UiStyle.ACCENT_TEXT)
 	top.add_child(tag)
-	_opp_tags[eid] = tag
-	var pilot_name: String = def.pilot.display_name if def.pilot else "Pilot"
-	vb.add_child(UiStyle.caps_label("%s  |  %s" % [pilot_name, def.hull.class_label]))
-	vb.add_child(UiStyle.body_label(_weapon_summary(def), 12, UiStyle.TEXT))
 	for c in vb.find_children("*", "Control", true, false):
 		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cards[id] = [card, tag]
 	return card
 
 
-## "Railgun, Autocannon, Missiles" (+ " | or: ..." for loadout variants).
-func _weapon_summary(def: EnemyDef) -> String:
-	if def.randomized:
-		return "Random weapons and gear every battle"
-	var lines: Array[String] = []
-	for lo: Dictionary in [def.loadout] + def.loadout_variants:
-		var names: Array[String] = []
-		for hp: Dictionary in def.hull.hardpoints:
-			var w := GameDB.get_weapon(String(lo.get(hp["id"], "")))
-			if w and not names.has(w.display_name):
-				names.append(w.display_name)
-		lines.append(", ".join(names))
-	return "  or  ".join(lines)
-
-
-func _select_opponent(eid: String) -> void:
-	_opponent = "" if _opponent == eid else eid
+func _select_skill(id: String) -> void:
+	_skill = id
 	_refresh_all()
+
+
+func _select_personality(id: String) -> void:
+	_personality = id
+	_refresh_all()
+
+
+func _opponent_name() -> String:
+	var sk := GameDB.get_skill(_skill)
+	var pe := GameDB.get_personality(_personality)
+	return "%s, %s" % [sk.display_name if sk else "random skill", pe.display_name if pe else "random personality"]
 
 
 # ------------------------------------------------------------------ state
@@ -642,27 +642,24 @@ func _refresh_all() -> void:
 			var cd_notes: Array = ["Cooldown %s s" % InfoText._num(float(d["cooldown"]))] if not d.has("charges") and float(d["cooldown"]) >= 2.0 else []
 			Tooltips.attach(opt, Tooltips.compose(String(d["desc"]), d["pros"], cd_notes, d["cons"]))
 	_hardpoint_section.set_count("FILLED %d / %d" % [filled, _weapon_opts.size()])
-	for eid: String in _opp_cards:
-		var on := eid == _opponent
-		var card: ConsoleCard = _opp_cards[eid]
-		card.stripe = UiStyle.ACCENT if on else UiStyle.HOSTILE
-		card.queue_redraw()
-		(_opp_tags[eid] as Label).text = "SELECTED" if on else ""
-	var total := 1 if _opponent != "" else 0
+	for pair: Array in [[_skill_cards, _skill], [_pers_cards, _personality]]:
+		var cards: Dictionary = pair[0]
+		for id: String in cards:
+			var on: bool = id == pair[1]
+			var card: ConsoleCard = cards[id][0]
+			card.stripe = UiStyle.ACCENT if on else UiStyle.HOSTILE
+			card.queue_redraw()
+			(cards[id][1] as Label).text = "SELECTED" if on else ""
 	if _viewer:
 		var pd := {}
 		for hid: String in _pd_buttons:
 			pd[hid] = (_pd_buttons[hid] as Button).button_pressed
 		_viewer.pd_modes = pd
 		_viewer.set_loadout(_current_loadout())
-	_launch.disabled = total == 0
-	if total == 0:
-		Tooltips.attach(_launch, Tooltips.compose("Start the duel.", [], [], ["Pick an opponent first"]))
-	else:
-		var cons: Array = []
-		if filled == 0:
-			cons.append("No weapons fitted")
-		Tooltips.attach(_launch, Tooltips.compose("Start the duel.", [], ["Against %s, %d of %d mounts filled" % [GameDB.get_enemy(_opponent).display_name, filled, _weapon_opts.size()]], cons))
+	var cons: Array = []
+	if filled == 0:
+		cons.append("No weapons fitted")
+	Tooltips.attach(_launch, Tooltips.compose("Start the duel.", [], ["Opponent: %s" % _opponent_name(), "%d of %d mounts filled" % [filled, _weapon_opts.size()]], cons))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -685,8 +682,5 @@ func _current_config() -> Dictionary:
 		var b: Button = _pd_buttons[hid]
 		if not b.disabled:
 			pd[hid] = b.button_pressed
-	var enemies := {}
-	if _opponent != "":
-		enemies[_opponent] = 1
 	return {"hull": config.get("hull", "harrow"), "loadout": loadout, "pd_modes": pd,
-		"enemies": enemies, "abilities": _current_abilities(), "modules": _current_modules()}
+		"opponents": [{"skill": _skill, "personality": _personality}], "abilities": _current_abilities(), "modules": _current_modules()}

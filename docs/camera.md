@@ -40,7 +40,9 @@ background stars sweep quickly when the camera pans.
 - **Dust** (`scripts/battle/dust_field.gd`): world-fixed motes in a 320 m box that wraps around
   the followed ship. They don't move, so your own motion streams them past. **Speed-scaled**
   (2026-12-13, user: more particles when moving fast): each mote is drawn as a hair-thin streak
-  along the ship's motion, as long as the distance it covers in 1/70 s (capped at 140 m), so they
+  along the ship's motion, as long as the distance it covers in 1/70 s **or one frame, whichever is
+  longer** (2026-12-17, user: "jittery / laggy" once the upgraded AI closed faster: at 60 fps a mote
+  moved farther per frame than its streak and jumped; now consecutive streaks join up) (capped at 140 m), so they
   are dots when slow and streaks when fast (at km/s a dot crossed the box in a frame and read as
   flicker); the number shown rises from 700 to 1,500 between 300 m/s and 3 km/s, and they get
   very slightly brighter (made lighter the same day, user: was 1/45 s, 220 m, 2,500 motes and a

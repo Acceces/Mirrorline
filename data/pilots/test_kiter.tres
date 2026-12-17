@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="PilotProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/pilot_profile.gd" id="1_pp"]
+
+[resource]
+script = ExtResource("1_pp")
+id = "test_kiter"
+display_name = "Test kiter"
+description = "Test only (--autopilot-pilot=test_kiter): a nose-on sniper that fires its railgun at any odds and keeps range on thrusters only (28-34 km band), never presses or breaks off."
+range_min = 28000.0
+range_max = 34000.0
+max_closing = 600.0
+burn_threshold = 5000.0
+aggression = 0.0
+caution = 0.0
+adaptive_range = false
+tactics = true
+dodge_chance = 0.8
+reaction_time = 0.25
+jink_interval = Vector2(1.5, 3.0)
+jink_strength = 0.6
+face_target = true
+min_odds = 0.08
+railgun_min_odds = 0.0
+aim_error = 4.0

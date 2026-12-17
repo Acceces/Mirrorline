@@ -32,20 +32,12 @@ const MOUNT_NAMES := {"spinal": "Spinal", "turret": "Turret", "launcher": "Cells
 @export var salvo := 1
 ## Seconds the weapon must hold a firing solution before it discharges (railgun).
 @export var charge_time := 0.0
-## Rounds per trigger (2026-12-17, coilgun): after the first, burst - 1 more go out burst_gap s
-## apart on the current solution; fire_interval runs from the first round.
-@export var burst := 1
-@export var burst_gap := 0.0
 ## Random dispersion cone (degrees).
 @export var spread_deg := 0.1
 ## Turret traverse in °/s (2026-12-15, user): the barrel turns toward the firing solution at this
 ## rate and holds fire until it is on (WeaponMount.gun_local). 0 = instant (spinal guns, cells).
 @export var slew_rate := 0.0
 @export var max_range := 5000.0
-
-## Fires whenever it has a solution in range, whatever the hit odds (2026-12-17, the cannon:
-## constant pressure at railgun range; other guns wait for good odds).
-@export var pressure_fire := false
 
 @export_group("Projectile")
 ## Muzzle speed relative to the firing ship (projectiles inherit ship velocity).
@@ -63,7 +55,7 @@ const MOUNT_NAMES := {"spinal": "Spinal", "turret": "Turret", "launcher": "Cells
 
 @export_group("Sound")
 ## Fire sound (BattleAudio.weapon_fired, docs/audio.md): "stream" = the autocannon stream loop and
-## tail; "" = the kind's default (missile_launch, railgun_shot); otherwise a one-shot by name.
+## tail; "" = the kind's default (missile_launch, railgun_shot).
 @export var fire_sound := ""
 
 
@@ -74,11 +66,6 @@ const MOUNT_NAMES := {"spinal": "Spinal", "turret": "Turret", "launcher": "Cells
 @export var missile_launch_speed := 40.0
 ## Sideways acceleration of its evasive weave / jolt / corkscrew while being targeted (0 = none).
 @export var missile_evade_accel := 0.0
-## Point-defense gun rounds it takes to kill (2026-12-17, the armoured torpedo; 1 = any hit).
-## Interceptors still kill it outright, flares still decoy it.
-@export var missile_pd_hits := 1
-## Flares don't pull it off its target (2026-12-17, the torpedo).
-@export var missile_ignores_flares := false
 
 @export_group("Point defense")
 ## Can be switched into PD mode (engages incoming missiles automatically).

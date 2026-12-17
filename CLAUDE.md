@@ -28,12 +28,12 @@ so the global class cache is rebuilt (otherwise headless runs fail to resolve cl
 | `scenes/main.tscn` | Only scene. Everything else is built in code. |
 | `scripts/main.gd` | Top-level flow (skirmish <-> battle), debug CLI flags |
 | `scripts/autoload/` | `GameDB` (loads data by id), `Controls` (all input bindings) |
-| `scripts/data/` | Resource classes: `WeaponDef`, `HullDef`, `EnemyDef` |
+| `scripts/data/` | Resource classes: `WeaponDef`, `HullDef`, `ModuleDef`, `SkillLevel`, `Personality`, `PilotProfile` |
 | `scripts/battle/` | `Battle` (manager), `Ship`, `Ability`, `Decoy`, `TechView` (replay technical mode), `WeaponMount`, `Projectile`, `FireControl`, `PlayerController`, `AIController`, `BattleCamera`, `DustField`, `LensFlares`, `CameraGrade`, `ShipModelBuilder`, `Fx` |
 | `scripts/ui/` | `UiStyle` (tokens, theme, draw helpers), `Tooltips` + `TooltipView`, `ConsolePanel`/`ConsoleCard`/`ConsoleSection`, `HudPanel`, `ScreenTransition`, `InfoText`, `BattleHUD`, `TargetingWindow`, `SkirmishMenu` |
 | `assets/fonts/` | Quantico (SIL OFL), the project font |
 | `shaders/starfield.gdshader` | Procedural sky |
-| `data/weapons|hulls|enemies/*.tres` | All tunable content |
+| `data/weapons|hulls|modules|skills|personalities|pilots/*.tres` | All tunable content |
 | `docs/` | Feature documentation (index: `docs/README.md`) |
 
 ## Git (user rules)
@@ -63,12 +63,12 @@ so the global class cache is rebuilt (otherwise headless runs fail to resolve cl
 - Git remote: `https://github.com/Acceces/TestHardScifi.git` (branch `main`; SSH push fails host-key verification on this machine).
 
 ## Current state (2026-12-05)
-Combat vertical slice: 1 hull (Harrow), one duel opponent (the Rival: a Harrow with a versatile pilot; Kite / Mauler / Harrier removed 2026-12-07),
-5 weapons (spinal: railgun, coilgun; turret: autocannon, cannon; cells: Missiles; coilgun and cannon added 2026-12-17, a torpedo too, which became gear the same day; flak removed 2026-12-08), no APS (removed 2026-12-09); modules (`docs/modules.md`): engine (Torch / Vector / Cold-gas / Pulse), armour (Standard / Whipple Shield / Ablative / Thin / Thick), damage control (Repair Crews (default) / Emergency Patch) and charge rack (Standard / Large / Quick), one slot each, the same on every ship (fire control removed and sensors rejected 2026-12-15: modules must be visible in play); ability slots by category (2 Cells: Interceptors (5 charges) / Missile Swarm / Torpedo, repeats allowed; 1 Countermeasures: Flares; 1 Boosters: Kick / Retro / Overburn; `docs/abilities.md`); duels are a frontline battle in the gap between the ships (`docs/frontline.md`),
+Combat vertical slice: 1 hull (Harrow), duel opponents built from a skill level (Rookie / Regular / Veteran / Elite / Ace) and a personality (Brawler / Marksman / Dancer / Bulwark) that assembles its kit (`docs/ai.md`, 2026-12-17; replaced the Rival and Wildcard),
+3 weapons (spinal: railgun; turret: autocannon; cells: Missiles; a coilgun, cannon and torpedo were added and removed 2026-12-17; flak removed 2026-12-08), no APS (removed 2026-12-09); modules (`docs/modules.md`): engine (Torch / Vector / Cold-gas / Pulse), armour (Standard / Whipple Shield / Ablative / Thin / Thick), damage control (Repair Crews (default) / Emergency Patch) and charge rack (Standard / Large / Quick), one slot each, the same on every ship (fire control removed and sensors rejected 2026-12-15: modules must be visible in play); ability slots by category (2 Cells: Interceptors (5 charges) / Missile Swarm, repeats allowed; 1 Countermeasures: Flares; 1 Boosters: Kick / Retro / Overburn; `docs/abilities.md`); duels are a frontline battle in the gap between the ships (`docs/frontline.md`),
 Integrity (fragile, glass cannon), point defense, no heat (removed 2026-12-08), unlimited propellant in battle, Shift main drive only (no RCS), break-apart wrecks, nose tracking, telescope
 auto-fire (railgun included), all battle readouts in the overlay around the target (`docs/hud.md`; telescope removed), Expanse-style long-lens camera, AI, HUD.
 UI restyled to the Field Console style with structured tooltips and transitions.
-Weapons auto-fire by hit odds; spinal guns fire while LMB is held (the railgun charges, the coilgun fires bursts; LMB also faces the target; double-click locks facing); RMB = match velocity (hold or double-click to lock) (fire groups removed 2026-12-07).
+Weapons auto-fire by hit odds; spinal guns fire while LMB is held (the railgun charges; LMB also faces the target; double-click locks facing); RMB = match velocity (hold or double-click to lock) (fire groups removed 2026-12-07).
 Sound effects since 2026-12-08 (`docs/audio.md`: Freesound CC0 + synthesised, built by `tools/sfx_build.py`). Not built yet: system damage, utility slot, map, meta progression, music. See `docs/roadmap.md`.
 
 ## Determinism (replays depend on it)

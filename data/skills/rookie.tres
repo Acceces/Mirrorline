@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillLevel" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_level.gd" id="1_sk"]
+
+[resource]
+script = ExtResource("1_sk")
+id = "rookie"
+display_name = "Rookie"
+description = "Slow to react, aims loosely, rarely dodges."
+rank = 0
+reaction_time = 0.7
+aim_error = 20.0
+dodge_chance = 0.3
+tactics = false
+adaptive_range = false
+feint_chance = 0.0

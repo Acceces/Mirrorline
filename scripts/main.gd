@@ -5,11 +5,14 @@ extends Node
 ## Debug command-line flags (after `--`), see docs/debugging.md:
 ##   --autostart          launch the default skirmish immediately
 ##   --skirmish           open the skirmish setup instead of the main menu
-##   --duel=ID            --autostart against exactly one opponent ID (prints a fight summary)
+##   --duel=SKILL:PERS    --autostart against one opponent (skill level and personality ids, or
+##                        random; e.g. ace:brawler, veteran:random)
 ##   --replay-test        after the battle, replay it at full speed and report MATCH / MISMATCH
 ##   --rewind-test        with --replay-test: then rewind to the middle snapshot and replay to
 ##                        the end again (both ends must MATCH; docs/replay.md "Rewind")
 ##   --autopilot          the player ship is flown by the AI (unattended tests)
+##   --autopilot-pilot=ID with --autopilot: the pilot profile flying the player (default average;
+##                        test_kiter holds 28-34 km, AI range tests)
 ##   --post=N             start with post-processing preset N (0 Baseline, 1 Jupiter; F2 cycles)
 ##   --cells=a,b          fit these cell abilities (e.g. swarm,swarm; docs/abilities.md)
 ##   --engine=ID          fit this engine module (torch / vector / coldgas; docs/modules.md)
@@ -18,7 +21,7 @@ extends Node
 ##   --flee               with --autopilot: the player burns away from its target (missile pursuit test)
 ##   --log                print a ship-state line every 2 s
 ##   --perf               print frame-time / draw-call stats every 2 s
-##   --enemies=a:1,b:2    override the enemy group for --autostart
+##   --opponents=a:b,c:d  override the opponents for --autostart (skill:personality each)
 ##   --screenshot=PATH    save a PNG after --shot-delay seconds (default 5), then quit
 ##   --quit-after=SEC     quit after SEC seconds
 ##   --exit-on-end        quit when the battle ends
@@ -72,14 +75,13 @@ func _ready() -> void:
 				push_warning("Unknown module '%s'" % mid)
 		config["modules"] = mods
 	if _args.has("duel"):
-		config["enemies"] = {String(_args["duel"]): 1}
+		config["opponents"] = [_opponent_arg(String(_args["duel"]))]
 		_args["autostart"] = ""
-	if _args.has("enemies"):
-		var e := {}
-		for pair: String in String(_args["enemies"]).split(","):
-			var kv := pair.split(":")
-			e[kv[0]] = int(kv[1]) if kv.size() > 1 else 1
-		config["enemies"] = e
+	if _args.has("opponents"):
+		var list: Array = []
+		for pair: String in String(_args["opponents"]).split(","):
+			list.append(_opponent_arg(pair))
+		config["opponents"] = list
 	if _args.has("loadout"):
 		var lo: Dictionary = (config.get("loadout", {}) as Dictionary).duplicate()
 		for pair: String in String(_args["loadout"]).split(","):
@@ -141,6 +143,7 @@ func start_battle(cfg: Dictionary) -> void:
 	b.name = "Battle"
 	b.config = cfg
 	b.debug_autopilot = _args.has("autopilot")
+	b.debug_autopilot_pilot = String(_args.get("autopilot-pilot", "average"))
 	b.debug_flee = _args.has("flee")
 	b.debug_log = _args.has("log")
 	b.debug_perf = _args.has("perf")
@@ -241,3 +244,10 @@ func _parse_args() -> void:
 			elif b.result != "":
 				get_tree().quit())
 		add_child(t)
+
+
+## "ace:brawler" -> {"skill": "ace", "personality": "brawler"} (a missing half is "random").
+static func _opponent_arg(arg: String) -> Dictionary:
+	var kv := arg.split(":")
+	return {"skill": kv[0] if kv.size() > 0 and kv[0] != "" else "random",
+		"personality": kv[1] if kv.size() > 1 and kv[1] != "" else "random"}

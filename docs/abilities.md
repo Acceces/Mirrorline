@@ -38,7 +38,7 @@ slots of each it has (`HullDef.ability_slots`, defaults in `HullDef.default_abil
 ability belongs to one category (`Ability.DEFS[id]["category"]`, list in `Ability.CATEGORIES`):
 | Category | Harrow slots | Keys | Abilities | Default |
 |---|---|---|---|---|
-| **Cells** | 2 | 1, 2 | Interceptors, Missile Swarm, Torpedo (2026-12-17) | Interceptors, Missile Swarm |
+| **Cells** | 2 | 1, 2 | Interceptors, Missile Swarm (Torpedo 2026-12-17, removed the same day) | Interceptors, Missile Swarm |
 | **Countermeasures** | 1 | 3 | Flares (more to come; one option for now, user's call) | Flares |
 | **Boosters** (2026-12-15, user) | 1 | 4 | Kick, Retro, Overburn | Kick |
 - **The same ability may fill several slots of its category** (the "no ability twice" rule of
@@ -53,7 +53,8 @@ ability belongs to one category (`Ability.DEFS[id]["category"]`, list in `Abilit
   There is no empty slot any more.
 - Loadout menu: one section per category (`CELLS  FILLED 2 / 2`, `COUNTERMEASURES  FILLED 1 / 1`, like the hardpoints header), each slot
   a picker of that category's abilities.
-- **AI:** an opponent's cells follow its pilot (`Ability.cells_for_pilot`): `PilotProfile.cells`
+- **AI:** since 2026-12-17 an opponent's gear is rolled from its personality's `gear_weights`
+  per slot (`ai.md`, "Skill and personality"). Before that: its cells followed its pilot (`Ability.cells_for_pilot`): `PilotProfile.cells`
   if set, else by temperament: aggression - caution >= 0.25 takes all swarms, <= -0.25 all
   interceptors, otherwise one of each (every current pilot: one of each, so the Rival is
   unchanged). `EnemyDef.abilities` (category -> ids) overrides it. The Wildcard rolls each slot
@@ -92,7 +93,8 @@ inside 6 km (1 when below half Integrity), with `dodge_chance`; coolant at 75% h
 overheated; overclock while pressing a weak target with heat below 35%, with `aggression`.
 Opponents list their abilities in `EnemyDef.abilities` (default all three).
 
-## Torpedo (2026-12-17, user)
+## Torpedo (2026-12-17, user; removed the same day, user)
+Removed with the coilgun and cannon (user: "remove the 3 new weapons"); what follows is history.
 A cells gear since the same day it was added as a cell weapon (user: "convert torpedo into
 gear"): one armoured heavy missile at the target (`Battle.launch_torpedo`, the hidden weapon
 `data/weapons/torpedo.tres`: 90 damage, 1800 m/s², 15 point-defense gun hits to kill, no evasion;
@@ -126,8 +128,10 @@ floating plates and other things left in space are useless at this scale and spe
 - **HUD:** a `Drive cold` line with pips on both halves while the drive is cold (amber on yours,
   green on the target's: an opening); the target's Kick / Retro read `fired` (`Ability.event_word`,
   def `"event"`), Overburn `active`.
-- **AI** (`AIController`): Kick goes with every railgun dodge (`_kick`, along the dodge direction,
-  tactical and not); Retro when closing 200 m/s faster than its pilot's `max_closing`; Overburn
+- **AI** (`AIController`): Kick against every railgun slug on course to pass within 150 m, the
+  moment it leaves the shooter's barrel (`_kick_rail_slugs`, along the dodge direction, tactical
+  and not; 2026-12-17, user: "the ai doesnt dodge railgun shots in time" — it used to kick a hair
+  before the charge completed, so the shooter's lead took the new velocity in and the slug hit); Retro when closing 200 m/s faster than its pilot's `max_closing`; Overburn
   while burning from beyond 20 km or dodging along the nose (chance 0.3 + aggression x 0.5).
 - Debug: `--boosters=retro` fits one in the player's slot (`debugging.md`).
 - Checked: replay + rewind MATCH with each booster (seeds 3, 7, 11) and the Wildcard (seed 5).

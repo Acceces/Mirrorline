@@ -5,7 +5,7 @@ Pass after `--` (parsed in `scripts/main.gd`):
 
 | Flag | Effect |
 |---|---|
-| `--autostart` | Skip the menu and launch the test config (default loadout and abilities in a duel against the Rival) |
+| `--autostart` | Skip the menu and launch the test config (default loadout and abilities in a duel against an Ace of random personality) |
 | `--modules=a,b` | Fit these modules by id, any group (e.g. `vector,ar_whipple`; `docs/modules.md`). `--engine=ID` still fits an engine |
 | `--autopilot` | The player ship is flown by the AI (no input needed) |
 | `--seed=N` | Fixed battle seed; with `--fixed-fps 30` a windowed run plays exactly the same battle as a headless one (screenshot a moment found headless) |
@@ -13,13 +13,14 @@ Pass after `--` (parsed in `scripts/main.gd`):
 | `--log` | Print one line of every ship's state every 2 s (I=integrity, H=heat, d=distance to player, then the AI intent and relative speed) |
 | `--post=N` | Start with post-processing grade N (0 Baseline, 1 Jupiter; F2 cycles in battle, `visual_style.md`) |
 | `--cells=swarm,swarm` | Fit these abilities in the player's cell slots (`docs/abilities.md`) |
+| `--autopilot-pilot=ID` | With `--autopilot`: the pilot profile flying the player (`data/pilots/ID.tres`, default `average`); `test_kiter` is a nose-on railgun sniper that fires at any odds and keeps 28-34 km on thrusters (AI range tests, `ai.md`) |
 | `--boosters=retro` | Fit this booster in the player's booster slot (`docs/abilities.md`) |
 | `--perf` | Print frame stats every 2 s: fps, frame avg / max, simulation time per frame (avg / max), draw calls, objects, nodes, projectiles and flares (with peaks), and render CPU / GPU time. Use a real window and `--disable-vsync` |
-| `--enemies=rival:2` | Override the enemy group for `--autostart` (more than one only for testing) |
+| `--opponents=ace:brawler,rookie:random` | Override the opponents for `--autostart`, `skill:personality` each, either may be `random` (more than one only for testing) |
 | `--screenshot=PATH` | Save a PNG of the window after `--shot-delay` seconds (default 5), then quit. Needs a real window, not `--headless` |
 | `--shot-delay=SEC` | See above |
 | `--quit-after=SEC` | Quit after SEC seconds |
-| `--duel=ID` | Start a duel against opponent ID right away (default loadout); prints `[Summary]` lines at the end |
+| `--duel=SKILL:PERSONALITY` | Start a duel against that opponent right away (e.g. `ace:brawler`, `veteran:random`; default loadout); prints `[Summary]` lines at the end |
 | `--replay-test` | With `--exit-on-end`: after the battle, replay it at full speed and report `MATCH` / `MISMATCH` (`replay.md`) |
 - `--rewind-test` (with `--replay-test`): after the replay ends, restore the middle rewind snapshot and replay to the end again; both ends must MATCH (`docs/replay.md`, Rewind).
 | `--skirmish` | Open the skirmish setup instead of the main menu (`--loadout` implies it) |
@@ -39,10 +40,10 @@ Pass after `--` (parsed in `scripts/main.gd`):
 godot --headless --fixed-fps 30 --disable-vsync --path . -- --autostart --autopilot --log --exit-on-end --max-time=240
 
 # Duel balance: one opponent vs the average-pilot autopilot, ends with [Summary] lines
-godot --headless --fixed-fps 30 --disable-vsync --path . -- --duel=rival --autopilot --exit-on-end --max-time=240
+godot --headless --fixed-fps 30 --disable-vsync --path . -- --duel=ace:random --autopilot --exit-on-end --max-time=240
 
 # Wreck check: kill the target at 6 s, screenshot 0.5 s later
-godot --path . -- --autostart --enemies=rival:1 --kill-at=6 --screenshot=/tmp/wreck.png --shot-delay=6.5
+godot --path . -- --autostart --kill-at=6 --screenshot=/tmp/wreck.png --shot-delay=6.5
 
 # Visual check: opens a window for ~8 s and writes a screenshot
 godot --path . -- --autostart --autopilot --screenshot=/tmp/shot.png --shot-delay=8

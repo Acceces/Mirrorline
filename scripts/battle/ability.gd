@@ -45,19 +45,6 @@ const DEFS := {
 		"pros": ["Saturates interceptors and point defense"],
 		"cons": ["Small warheads"],
 	},
-	# Torpedo (2026-12-17, user: was a cell weapon the same day): one armoured heavy missile at the
-	# target (data/weapons/torpedo.tres, hidden). docs/abilities.md.
-	"torpedo": {
-		"category": "cells",
-		"name": "Torpedo",
-		"short": "TORPEDO",
-		"abbr": "TRP",
-		"duration": 0.0,
-		"cooldown": 25.0,
-		"desc": "Launches one heavy, armoured missile at the target.",
-		"pros": ["Heavy warhead", "Takes several point defense hits", "Ignores flares"],
-		"cons": ["Stopped by interceptors"],
-	},
 	"flares": {
 		"category": "countermeasures",
 		"name": "Flares",
@@ -241,22 +228,4 @@ static func list_for(hull: HullDef, config: Dictionary, rack: ModuleDef = null) 
 					a.recharge_scale = rack.rk_recharge
 					a.charges = float(a.max_charges())
 				out.append(a)
-	return out
-
-
-## The cells an AI pilot takes (docs/ai.md): its own PilotProfile.cells if set, else by
-## temperament: aggression well above caution fills every cell slot with swarms, caution well
-## above aggression with interceptors, anything between mixes them (interceptors first).
-static func cells_for_pilot(pilot: PilotProfile, slots: int) -> Array:
-	if pilot != null and not pilot.cells.is_empty():
-		return Array(pilot.cells)
-	var lean := (pilot.aggression - pilot.caution) if pilot != null else 0.0
-	var out: Array = []
-	for i in slots:
-		if lean >= 0.25:
-			out.append("swarm")
-		elif lean <= -0.25:
-			out.append("interceptors")
-		else:
-			out.append("interceptors" if i % 2 == 0 else "swarm")
 	return out

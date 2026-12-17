@@ -90,7 +90,11 @@ func update_dust() -> void:
 	var cam := get_viewport().get_camera_3d()
 	var to_cam := (cam.global_position - c).normalized() if cam else Vector3.BACK
 	var along := vel / speed if speed > 1.0 else Vector3.UP
-	var length := maxf(DOT, minf(speed * SHUTTER, STREAK_MAX))
+	# At least one frame of motion (2026-12-17, user: "jittery / laggy" once the AI closed faster):
+	# at 60 fps a mote moved farther per frame than its 1/70 s streak, so it jumped instead of
+	# streaking. Consecutive frames' streaks now join up, like a camera's full-frame motion blur.
+	var shutter := maxf(SHUTTER, dt * 1.05)
+	var length := maxf(DOT, minf(speed * shutter, STREAK_MAX))
 	var side := along.cross(to_cam)
 	if side.length_squared() < 1e-6:
 		side = along.cross(Vector3.RIGHT if absf(along.x) < 0.9 else Vector3.UP)

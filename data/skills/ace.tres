@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillLevel" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_level.gd" id="1_sk"]
+
+[resource]
+script = ExtResource("1_sk")
+id = "ace"
+display_name = "Ace"
+description = "As good as the AI gets."
+rank = 4
+reaction_time = 0.12
+aim_error = 0.0
+dodge_chance = 1.0
+tactics = true
+adaptive_range = true
+feint_chance = 0.3

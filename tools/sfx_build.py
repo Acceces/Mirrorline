@@ -285,7 +285,7 @@ def railgun_shot():
 	415962 / 415960) for the electric crack, a heavy recoil (48 -> 30 Hz sub ringing 0.3 s, 140 ->
 	55 Hz knock), the rails ringing quietly (the "ding"), hard saturation that compresses it into
 	one punch, then echoes: four darker, quieter repeats 0.12-0.66 s later, like the shot rolling
-	around the hull."""
+	around the hull. Heard from outside the hull since 2026-12-17 (see below)."""
 	# The recordings carry steady hiss / rumble: each is gated to its bang and decay.
 	boom = gate(norm(src(162260, 0.015, 1.2, "asetrate=%d,aresample=%d,lowpass=f=6500" % (int(SR * 0.88), SR))), 0.12, 0.28)
 	crack = gate(norm(src(415962, 7.35, 0.5, "highpass=f=120,lowpass=f=9000")), 0.02, 0.07)
@@ -294,26 +294,18 @@ def railgun_shot():
 	knock = tone(140, 0.3, 1.0, decay=0.07, attack=0.0005, f_end=55)
 	dry = saturate(mix(gain(boom, -1), gain(crack, -3), gain(delay(crack2, 0.004), -9), sub, gain(knock, -1),
 		gain(delay(rail_ring(), 0.008), -19)), 2.4)
+	# Outside the hull (2026-12-17, user): the gun fires outside and we hear it through the hull
+	# plating, so the shot is low-passed twice (1.3 kHz, 12 dB/oct: the crack comes through as a
+	# dull slam, a trace of it left at -20 dB) and the plating it strikes rings: low inharmonic
+	# panel modes (68-340 Hz) sagging a little as they die away.
+	through = mix(lowpass(lowpass(dry, 1300), 1300), gain(dry, -20))
+	hull = mix(*[tone(f, 1.6, a, decay=d, attack=0.006, f_end=f * 0.96) for f, a, d in
+		[(68, 1.0, 0.6), (103, 0.8, 0.5), (151, 0.6, 0.38), (226, 0.4, 0.28), (340, 0.25, 0.18)]])
+	near = mix(through, gain(delay(hull, 0.004), -5))
 	# Echoes: each later, quieter and darker (low-passed harder), so the tail rolls off.
-	wet = [gain(lowpass(delay(dry, t), hz), db) for t, db, hz in
-		[(0.12, -7.0, 2600), (0.27, -11.0, 1700), (0.45, -15.0, 1100), (0.66, -20.0, 700)]]
-	return fade(mix(dry, *wet), 0.0005, 0.9)
-
-
-def coilgun_shot():
-	"""Coilgun round (2026-12-17): a high-voltage bang (415960) pitched up 1.3x and gated short,
-	a light 180 -> 80 Hz knock, saturated: a quick, sharp electric snap per round of a burst."""
-	crack = gate(norm(src(415960, 10.585, 0.3, "asetrate=%d,aresample=%d,highpass=f=200,lowpass=f=9000" % (int(SR * 1.3), SR))), 0.01, 0.04)
-	knock = tone(180, 0.2, 1.0, decay=0.04, attack=0.0005, f_end=80)
-	return fade(saturate(mix(crack, gain(knock, -4)), 1.8), 0.0005, 0.12)
-
-
-def cannon_shot():
-	"""Cannon shell (2026-12-17): the cannon recording (162260) pitched up 1.35x and gated to a
-	0.3 s bang, a 95 -> 45 Hz thump, saturated: smaller and higher than the railgun's boom."""
-	bang = gate(norm(src(162260, 0.015, 0.6, "asetrate=%d,aresample=%d,lowpass=f=7000" % (int(SR * 1.35), SR))), 0.04, 0.1)
-	thump = tone(95, 0.35, 1.0, decay=0.08, attack=0.0005, f_end=45)
-	return fade(saturate(mix(bang, gain(thump, -3)), 1.8), 0.0005, 0.2)
+	wet = [gain(lowpass(delay(near, t), hz), db) for t, db, hz in
+		[(0.12, -9.0, 1400), (0.27, -13.0, 1000), (0.45, -17.0, 750), (0.66, -22.0, 500)]]
+	return fade(mix(near, *wet), 0.0005, 0.9)
 
 
 def railgun_powerdown():
@@ -367,8 +359,6 @@ def build():
 	save("railgun_shot", railgun_shot())
 	save("railgun_powerdown", railgun_powerdown())
 	save("railgun_topoff", railgun_topoff(), peak_db=-6.0)
-	save("coilgun_shot", coilgun_shot())
-	save("cannon_shot", cannon_shot())
 	save("railgun_charge", loop(src(785400, 0.0, None, "lowpass=f=5000"), 0.12))
 	# The Phalanx recording is one burst. Measured per band (low / mid / high): steady fire only
 	# 0.20-1.30 s; the treble collapses at 1.35 s and the mids at 1.5 s (the gun stopping), then
@@ -387,8 +377,6 @@ def build():
 	save("autocannon_tail", fade(src(611449, 2.95, 1.55, "lowpass=f=5000"), 0.005, 0.5))
 	launch = src(398213, 0.0, None, hull)
 	save("missile_launch", fade(launch, 0.002, 0.4))
-	# Torpedo (2026-12-17): the missile launch slowed to 0.72x, deeper and longer.
-	save("torpedo_launch", fade(src(398213, 0.0, None, "asetrate=%d,aresample=%d,lowpass=f=5000" % (int(SR * 0.72), SR)), 0.002, 0.6))
 	save("interceptor_launch", fade(src(398213, 0.0, 0.9, "asetrate=%d,aresample=%d,lowpass=f=7000" % (int(SR * 1.3), SR)), 0.002, 0.3))
 	save("swarm_launch", fade(src(398213, 0.0, 0.6, "asetrate=%d,aresample=%d,lowpass=f=6500" % (int(SR * 1.18), SR)), 0.002, 0.25))
 	# Movement. The main drive (every engine but Pulse) is one recording cut three ways (user,

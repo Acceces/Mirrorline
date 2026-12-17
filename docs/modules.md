@@ -40,8 +40,8 @@ module group or a module only goes in if:
   on every ship since 2026-12-15; were `HullDef.module_slots` / `default_modules`); `Ship.setup(..., module_ids)` duplicates the hull
   and applies each module's `hull_overrides` (looks only), then every module's
   `hull_multipliers` on the hull's **baseline** stats, storing the engine in `Ship.engine`;
-  `Ship.module_list(config["modules"])`; `EnemyDef.modules` (the Wildcard rolls one per
-  slot); loadout menu **Modules** section (a green card per slot, 2026-12-15 user, with a picker and the module's tooltip; the
+  `Ship.module_list(config["modules"])`; opponents roll theirs from their personality's `module_weights` (2026-12-17, `ai.md`; before,
+  `EnemyDef.modules`, and the Wildcard rolled one per slot); loadout menu **Modules** section (a green card per slot, 2026-12-15 user, with a picker and the module's tooltip; the
   Profile values follow the choice, and each value's tooltip lists what every fitted module
   changes against the hull baseline, e.g. "-48 Integrity from Thin", gains green / losses red, a
   grey "Unmodified" note when no module touches it,
@@ -103,7 +103,7 @@ Missile Swarm ability) and PD Priority (removed first). Weapons fire by the fixe
 | Thick (`ar_thick`, 2026-12-15, user: the mirror of Thin) | Integrity x1.3, turn rate x0.75, turn accel x0.7, main drive and RCS x0.85 |
 - **Readable from the other side:** the opponent card lists a fixed opponent's modules
   ("Modules: ..."). Armour shows only through damage so far.
-- **AI:** the Wildcard rolls its armour. Not built yet: the AI reacting to the player's armour
+- **AI:** the Wildcard rolled its armour. Not built yet: the AI reacting to the player's armour
   (preferring guns or railgun against Whipple / Ablative).
 - Debug: `--modules=a,b` fits modules by id (any group).
 - Checked: compiles; replay + rewind tests MATCH on seeds 3 and 7 with each armour (tested
@@ -128,7 +128,7 @@ how many charges there are and how fast they refill.
 | Large (`rk_deep`; named Deep until 2026-12-15, user) | +1 charge on each charge ability, recharge time x1.4 |
 | Quick (`rk_quick`) | -1 charge (never below 1), recharge time x0.6 |
   The HUD's charge pips and seconds follow it (`Ability.max_charges`, `recharge_time`).
-- **AI:** fits them like any module (the Wildcard rolls both); its cautious pilots already break
+- **AI:** fits them like any module (the Wildcard rolled both); its cautious pilots already break
   off when damaged, which is when repair crews work. Not built: the AI choosing to break off *in
   order to* repair.
 - Checked: compiles; a patch and repairs seen in the Integrity log; replay + rewind MATCH on
@@ -147,7 +147,7 @@ how many charges there are and how fast they refill.
   the same fields, so modules need no special cases in the sim.
 - Config / campaign save: `config["modules"]` = group -> [ids], like `abilities`.
 - Loadout menu: a **Modules** section per group (dropdowns like the ability slots).
-- `EnemyDef` gets `modules` (and the Wildcard rolls them).
+- `EnemyDef` gets `modules` (and the Wildcard rolled them).
 
 ## Candidate groups
 ### 1. Engine (first)

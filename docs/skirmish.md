@@ -21,12 +21,14 @@ main menu and keeps the configuration (`main_menu.md`).
 - **Stage** (centre, fills all remaining space): the ship viewer (below).
 - (The weapon groups panel under the stage was removed 2026-12-07 with fire groups; the stage
   takes the whole centre column.)
-- **Opponent panel** (right, 380 px, full height, tag `DUEL`; replaced the enemy-count steppers on
-  2026-12-06): PICK ONE section (shows the picked opponent's name) with one selectable card per
-  opponent: name, `PILOT | HULL CLASS`, its weapons (variants as "A or B"), and the pilot's
-  one-line style; tooltip with range band, durability, armament and traits. Click a card to pick
-  it (again to unpick): accent stripe and `SELECTED`. Footer: equal-size **CLEAR LOADOUT** and
-  **LAUNCH** (disabled with "Pick an opponent first" until one is picked). Multi-enemy fights remain only as a debug option (`--enemies=`).
+- **Opponent panel** (right, 380 px, full height): since 2026-12-17 (user) two pickers in a
+  scrolling list, **SKILL** (Rookie, Regular, Veteran, Elite, Ace, Random) and **PERSONALITY**
+  (Brawler, Bulwark, Dancer, Marksman, Random), one card each showing only its name (a
+  one-line description and a tooltip with the numbers were removed the same day, user). Click a card to pick it: accent stripe and `SELECTED`. Saved as
+  `config["opponents"]` (`docs/ai.md` "Skill and personality"). Footer: equal-size **CLEAR
+  LOADOUT** and **LAUNCH** (its tooltip names the opponent). (Until then: one card per opponent,
+  the Rival and the Wildcard, and LAUNCH greyed out until one was picked.) Multi-opponent fights
+  remain only as a debug option (`--opponents=`).
 
 ### Ship viewer stage (`scripts/ui/ship_viewer.gd`, `ShipViewer`)
 - The hull in 3D (own `World3D` in a native-resolution SubViewport, shadowed key light + cool
@@ -46,9 +48,9 @@ main menu and keeps the configuration (`main_menu.md`).
   Hovering a mount brightens its hardpoint card; hovering a card highlights the mount.
 
 **Starts as a blank slate** (`SkirmishMenu.default_config()`): every mount empty, all six
-the default abilities, no opponent picked; LAUNCH is greyed out until one is. After a battle,
+the default abilities, a Veteran of random personality picked (no opponent before 2026-12-17, with LAUNCH greyed out). After a battle,
 the menu reopens with the previous configuration. `--autostart` uses `SkirmishMenu.test_config()`
-instead: the hull's default loadout in a duel against the Rival.
+instead: the hull's default loadout in a duel against an Ace of random personality.
 
 ## Trimmed (2026-12-09, user)
 Removed: the `PLAYER` tag on the Specification header and `| Player` under the hull name, the

@@ -187,11 +187,6 @@ func emit_at(pos: Vector3, name: String, db := 0.0, pitch := 1.0, own := false) 
 
 
 func weapon_fired(m: WeaponMount) -> void:
-    # Weapons with their own one-shot (WeaponDef.fire_sound; coilgun, cannon, torpedo, 2026-12-17).
-    var fs := m.def.fire_sound
-    if fs != "" and fs != "stream":
-        emit(m.ship, fs, -4.0 if m.def.is_missile() else -2.0, 1.0)
-        return
     match m.def.kind:
         WeaponDef.Kind.MISSILE:
             emit(m.ship, "missile_launch", -4.0)
@@ -201,7 +196,7 @@ func weapon_fired(m: WeaponMount) -> void:
                 # which the Ship bus's 2.8 kHz low-pass would take. Slight pitch variation per shot.
                 if m.ship == battle.view() and not muted():
                     _rail_fired_at = battle.elapsed
-                    Sfx.play("railgun_shot", "Explosion", -3.0, 1.0, 0.05)
+                    Sfx.play("railgun_shot", "Explosion", 0.0, 1.0, 0.05)
                 else:
                     emit(m.ship, "railgun_shot", 0.0)
 
@@ -368,7 +363,5 @@ func ability_used(ship: Ship, id: String) -> void:
             emit(ship, "interceptor_launch", -6.0)
         "swarm":
             emit(ship, "swarm_launch", -8.0)
-        "torpedo":
-            emit(ship, "torpedo_launch", -4.0)
         "flares":
             emit(ship, "flares_launch", -4.0)

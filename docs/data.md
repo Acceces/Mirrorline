@@ -7,7 +7,9 @@ All content is Godot Resources (`.tres`) loaded at startup by the `GameDB` autol
 |---|---|---|
 | `data/weapons/` | `WeaponDef` (`scripts/data/weapon_def.gd`) | `GameDB.get_weapon(id)`, `GameDB.weapons_for_slot(type)` |
 | `data/hulls/` | `HullDef` (`scripts/data/hull_def.gd`) | `GameDB.get_hull(id)` |
-| `data/enemies/` | `EnemyDef` (`scripts/data/enemy_def.gd`) | `GameDB.get_enemy(id)` |
+| `data/skills/` | `SkillLevel` (`scripts/data/skill_level.gd`) | `GameDB.get_skill(id)`, `GameDB.skills_sorted()` |
+| `data/personalities/` | `Personality` (`scripts/data/personality.gd`) | `GameDB.get_personality(id)`, `GameDB.personalities_sorted()` |
+| `data/pilots/` | `PilotProfile` (debug autopilot only) | loaded by path (`--autopilot-pilot`) |
 
 Every resource needs a unique `id` (String). Every field is documented inline in its script
 and can be edited in the Godot inspector.
@@ -22,14 +24,15 @@ and can be edited in the Godot inspector.
 2. Define `hardpoints` (ids must be unique per hull), `aim_points` (≤5) and `model_parts`.
 3. Player hulls also need `default_loadout`. (The skirmish menu currently always uses "harrow".)
 
-## Adding an opponent (duels, 2026-12-06)
-1. Create a hull for it (or reuse one); its hardpoints follow the same size rules as the player's.
-2. Pick or create a `PilotProfile` in `data/pilots/` (range band, temperament, evasion, weapon
-   discipline, burn threshold: `docs/ai.md`).
-3. Create an `EnemyDef` in `data/enemies/` with `hull`, `loadout`, optional `loadout_variants`
-   (one of the loadouts is picked per battle), `pd_modes` and `pilot`.
-4. It appears automatically in the skirmish opponent picker. Balance it with
-   `--duel=<id> --autopilot` (`docs/duels.md`).
+## Adding a skill level or personality (2026-12-17, `docs/ai.md` "Skill and personality")
+- **Skill level:** duplicate a `.tres` in `data/skills/`, change `id`, `display_name`,
+  `description`, `rank` (picker order) and the competence numbers.
+- **Personality:** duplicate a `.tres` in `data/personalities/`, change `id`, `display_name`,
+  `description`, the style numbers, and the kit weights: `module_weights` (group -> {module id:
+  weight}), `gear_weights` (category -> {gear id: weight}, rolled per slot) and `pd_chance`
+  (hardpoint id -> chance of PD mode). Leave a group out to keep the hull's default.
+- Both appear automatically in the skirmish pickers. Try one with
+  `--duel=<skill>:<personality> --autopilot` (`docs/debugging.md`).
 
 ## Drive colours
 `HullDef.drive_color` (plume core / drive light / flare) and `drive_haze_color` (plume haze).

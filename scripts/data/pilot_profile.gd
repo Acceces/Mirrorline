@@ -1,7 +1,8 @@
 class_name PilotProfile
 extends Resource
-## How an AI pilot fights a duel: the behaviour half of an opponent (EnemyDef = hull +
-## loadout + pilot). One .tres per profile in res://data/pilots/. See docs/duels.md, docs/ai.md.
+## How an AI pilot fights a duel. Opponents get theirs from Personality.make_pilot (a personality
+## laid over a SkillLevel, 2026-12-17); the .tres files in res://data/pilots/ are for the debug
+## autopilot (--autopilot-pilot). See docs/ai.md.
 
 @export var id: String = ""
 @export var display_name: String = ""
@@ -12,6 +13,14 @@ extends Resource
 ## The band it wants to fight in (metres). Inside it, it only kills relative drift.
 @export var range_min := 6000.0
 @export var range_max := 12000.0
+## Fight at the range the two loadouts favour and change range when losing the trade
+## (AIController._best_range / damage ledger, 2026-12-17). Off = hold range_min..range_max
+## whatever happens (the test kiter).
+@export var adaptive_range := true
+## How strongly the range it settles at keeps to range_min..range_max (score lost per km away from
+## the band's middle in AIController._best_range). 0.15 until 2026-12-17; personalities set it
+## (Brawler and Marksman high, so the loadout maths doesn't talk them out of their range).
+@export var range_loyalty := 0.15
 ## Fastest closing / opening speed it uses to get back into the band (m/s).
 @export var max_closing := 600.0
 ## Velocity error (m/s) worth turning the nose away from the target for a main-drive burn;
@@ -45,10 +54,6 @@ extends Resource
 @export var jink_interval := Vector2(1.5, 3.0)
 @export var jink_strength := 0.6
 
-@export_group("Cells")
-## The cell abilities this pilot fits, one per slot (e.g. ["swarm", "swarm"]); empty = chosen by
-## temperament (Ability.cells_for_pilot, docs/ai.md).
-@export var cells: Array[String] = []
 @export_group("Weapons")
 ## Keep the nose on the target (spinal weapons). Otherwise it faces where it burns.
 @export var face_target := true
@@ -57,6 +62,9 @@ extends Resource
 @export var railgun_min_odds := 0.3
 ## Aim error at 10 km (metres): its aim point wanders this far over the target hull.
 @export var aim_error := 8.0
+## Chance a railgun charge is a feint (2026-12-17, user): it lets go at 60-90% to bait a dodge,
+## then charges for real (never two feints in a row). Skill: not rolled.
+@export_range(0.0, 1.0) var feint_chance := 0.0
 
 
 ## A copy with this battle's style rolled from `rng` (the AI's seeded RNG, so a replay rolls the

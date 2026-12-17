@@ -65,11 +65,19 @@ var lead_time := 0.0
 ## Targeting computer's hit-odds estimate for the current solution, 0..1.
 var confidence := 0.0
 
+## Railgun aim lag (2026-12-17, user: the aim correction was so good that a dodge before the shot
+## didn't matter at all): a charged gun leads a ship on a LAGGED estimate of its velocity, which
+## follows the real one with this time constant (s). A ship cruising steadily is led exactly; one
+## that changed velocity shortly before the shot is led on part of its old velocity: a Kick 0.3 s
+## before the shot leaves ~67 m/s of it out (~30 m off at 0.45 s of flight), one 0.6 s before ~15
+## m/s. 0.4 until the same day (user: "cut the lag in half").
+const RAIL_VEL_LAG := 0.2
+## The lagged velocity of `_rail_track` (world-space velocity, not a position: no recentring).
+var _rail_vel := Vector3.ZERO
+var _rail_track: Ship = null
+
 var _salvo_left := 0
 var _salvo_timer := 0.0
-## Burst fire (WeaponDef.burst, the coilgun): rounds still to go and seconds to the next.
-var _burst_left := 0
-var _burst_timer := 0.0
 
 ## Seconds between missiles of one release.
 const SALVO_GAP := 0.18
@@ -133,7 +141,7 @@ func update_solution(dt: float) -> void:
 		_pd_settle = def.pd_acquire_time
 	elif engaged_target is Projectile:
 		_pd_track_time += dt
-	_compute_solution()
+	_compute_solution(dt)
 	_slew(dt)
 
 
@@ -169,16 +177,19 @@ func update_fire(dt: float) -> void:
 	var pd_engaging := pd_mode and engaged_target is Projectile and _pd_settle <= 0.0
 	var wants := pd_engaging
 	if not wants and fire_level > 0:
-		wants = fire_level >= 2 or confidence >= FAW_CONFIDENCE or (charging and def.charge_time > 0.0) or def.pressure_fire
+		wants = fire_level >= 2 or confidence >= FAW_CONFIDENCE or (charging and def.charge_time > 0.0)
 		if fire_level == 1 and def.charge_time > 0.0 and not charging:
 			wants = confidence >= RAIL_AUTO_CONFIDENCE and _target_side_accel() <= RAIL_AUTO_MAX_SIDE_ACCEL
 		if ship.ai_fire_all and not charging:
-			# Spinal guns (railgun, coilgun) wait for railgun odds (2026-12-17: the coilgun sprayed
-			# bursts at 10% odds). Pressure guns (the cannon) fire at any odds.
+			# Spinal guns wait for railgun odds.
 			var spinal := def.charge_time > 0.0 or mount_type() == "spinal"
 			var min_odds := ship.ai_railgun_min_odds if spinal else ship.ai_min_odds
-			if confidence < maxf(min_odds, AI_MIN_CONFIDENCE) and not def.pressure_fire:
+			# The 10% floor keeps guns from spraying; a spinal gun takes the pilot's own odds (a
+			# pilot may fire it at any odds, like a player on LMB: the test kiter).
+			if confidence < (min_odds if spinal else maxf(min_odds, AI_MIN_CONFIDENCE)):
 				wants = false
+	if ship.ai_cancel_charge and def.charge_time > 0.0:
+		wants = false  # an AI feint: the charge is let go (AIController._rail_feint)
 	if engaged_target is Projectile and _pd_settle > 0.0:
 		wants = false  # still acquiring the missile
 	if not on_target():
@@ -191,27 +202,10 @@ func update_fire(dt: float) -> void:
 		# Stream fire (2026-12-08): a gun whose interval is shorter than the step fires every
 		# round that came due during it (the autocannon at ~29/s), not one per step.
 		var extra := 0
-		while def.kind == WeaponDef.Kind.KINETIC and def.burst <= 1 and extra < 8 and can_fire():
+		while def.kind == WeaponDef.Kind.KINETIC and extra < 8 and can_fire():
 			_fire(dt)
 			extra += 1
-	_tick_burst(dt)
 	_tick_salvo(dt)
-
-
-## The rest of a burst (WeaponDef.burst): burst_gap s apart, on the current solution, while the
-## ship lives and the gun still has one (a burst stops when the target leaves the arc).
-func _tick_burst(dt: float) -> void:
-	if _burst_left <= 0:
-		return
-	_burst_timer -= dt
-	if _burst_timer > 0.0:
-		return
-	if not ship.alive or not has_solution:
-		_burst_left = 0
-		return
-	_burst_left -= 1
-	_burst_timer += def.burst_gap
-	_shoot_projectile(true)
 
 
 ## Sideways (across the line of fire) acceleration of the engaged ship, m/s².
@@ -267,7 +261,7 @@ func _pick_target() -> void:
 		engaged_target = ship.target
 
 
-func _compute_solution() -> void:
+func _compute_solution(dt: float) -> void:
 	has_solution = false
 	in_arc = false
 	in_range = false
@@ -280,6 +274,13 @@ func _compute_solution() -> void:
 		var t := engaged_target as Ship
 		tpos = t.global_transform * (ship.aim_local if t == ship.target else Vector3.ZERO)
 		tvel = t.velocity
+		if def.charge_time > 0.0:
+			if t != _rail_track:
+				_rail_track = t
+				_rail_vel = t.velocity
+			else:
+				_rail_vel = _rail_vel.lerp(t.velocity, 1.0 - exp(-dt / RAIL_VEL_LAG))
+			tvel = _rail_vel
 	else:
 		var p := engaged_target as Projectile
 		tpos = p.global_position
@@ -384,7 +385,7 @@ func _tick_salvo(dt: float) -> void:
 		ship.battle.on_weapon_fired(self)
 
 
-func _shoot_projectile(burst_round := false) -> void:
+func _shoot_projectile() -> void:
 	var spread := def.spread_deg
 	var walk := 0.0
 	# Autocannon PD walk-in: sustained fire on one missile tightens the group and covers its weave.
@@ -395,7 +396,7 @@ func _shoot_projectile(burst_round := false) -> void:
 	var p := ship.battle.spawn_projectile(def, ship, muzzle(), ship.velocity + dir * def.muzzle_speed, engaged_target)
 	# Stream fire: rapid kinetic guns only (not the charged railgun, which always fires from the
 	# muzzle at the moment its charge completes).
-	var stream := def.kind == WeaponDef.Kind.KINETIC and def.charge_time <= 0.0 and def.burst <= 1
+	var stream := def.kind == WeaponDef.Kind.KINETIC and def.charge_time <= 0.0
 	if stream:
 		# A round that came due earlier in this step starts where it would be by now, so rounds
 		# fired in the same step string out along the line of fire instead of clumping. Only its
@@ -407,16 +408,11 @@ func _shoot_projectile(burst_round := false) -> void:
 	p.pd_shot = engaged_target is Projectile
 	last_fire = ship.battle.elapsed
 	p.pd_radius = Projectile.PD_HIT_RADIUS + Projectile.PD_WALK_RADIUS * walk
-	if burst_round:
-		pass  # a burst's later rounds: the cooldown runs from its first
-	elif stream:
+	if stream:
 		# Keep the leftover time (capped at one step after an idle spell) so the rate is exact.
 		cooldown = maxf(cooldown, -_step_dt) + def.fire_interval
 	else:
 		cooldown = def.fire_interval
-		if def.burst > 1:
-			_burst_left = def.burst - 1
-			_burst_timer = def.burst_gap
 	ship.battle.on_weapon_fired(self)
 
 

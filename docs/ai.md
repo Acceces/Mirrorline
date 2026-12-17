@@ -1,10 +1,59 @@
 # AI (duel pilot)
 
 `scripts/battle/ai_controller.gd` (`AIController`), rebuilt 2026-12-06 for one-on-one duels
-(`duels.md`). Behaviour comes from a **pilot profile** (`scripts/data/pilot_profile.gd`,
-`data/pilots/*.tres`); an opponent (`EnemyDef`, `data/enemies/*.tres`) is hull + loadout (+
-variants) + pilot. The AI writes exactly the same inputs as the player controller (main drive,
+(`duels.md`). Behaviour comes from a **pilot profile** (`scripts/data/pilot_profile.gd`), which an opponent
+gets from its **skill level** and **personality** (below, since 2026-12-17; before, an `EnemyDef`
+was hull + loadout + a pilot from `data/pilots/`). The AI writes exactly the same inputs as the player controller (main drive,
 RCS thrust, desired orientation, aim point); it has no extra powers.
+
+## Skill and personality (2026-12-17, user)
+Opponents are built from two halves, picked separately (skirmish: two pickers, each with Random):
+- **Skill level** (`SkillLevel`, `scripts/data/skill_level.gd`, `data/skills/*.tres`): how
+  competent it is. Reaction time, aim error, dodge chance, `tactics` (timed railgun dodges, cranks,
+  flare timing, swarming into spent flares), `adaptive_range` (reads the trade and changes range
+  when losing) and `feint_chance`. Never rolled.
+- **Personality** (`Personality`, `scripts/data/personality.gd`, `data/personalities/*.tres`): the
+  fighting style laid over the skill. Range band, `range_loyalty`, closing speed, burn threshold,
+  aggression, caution, jinks, firing pickiness, variance (the style is re-rolled per battle as
+  before, `PilotProfile.rolled`), and the **kit it assembles**: weights per module group and gear
+  category, and a chance per turret of point defense mode. Every hardpoint gets the hull's weapon
+  (one weapon per hardpoint type today), so the kit varies in modules, gear and PD modes.
+
+`Personality.make_pilot(skill)` combines the two into the `PilotProfile` the AI flies (so the AI
+code reads the same fields as before); `Personality.roll_kit(rng)` rolls the kit from the
+weights. `Battle._spawn_enemies` builds each opponent from `config["opponents"]`
+(`[{"skill": id, "personality": id}]`, either may be `"random"`); the picks and the kit use an RNG
+seeded from the battle seed, so a replay meets the same opponent. The kit prints at battle start
+(`[Battle] VETERAN BRAWLER-1 kit: ...`), the rolled style after it (`[AI] ...`).
+
+| Skill | Reaction | Aim error at 10 km | Dodge | Tactics | Adaptive range | Feint |
+|---|---|---|---|---|---|---|
+| Rookie | 0.7 s | 20 m | 30% | no | no | 0 |
+| Regular | 0.45 s | 10 m | 55% | no | no | 0 |
+| Veteran | 0.3 s | 5 m | 75% | yes | yes | 10% |
+| Elite | 0.2 s | 2 m | 90% | yes | yes | 20% |
+| Ace | 0.12 s | 0 m | 100% | yes | yes | 30% (the old Ace pilot) |
+
+| Personality | Range | Style | Kit leans to (weights in the .tres) |
+|---|---|---|---|
+| Brawler | 2.5-6 km, loyal | aggression 0.9, caution 0.2, closes at 800 m/s, burns early | Vector or Pulse engine, Thick armour, Emergency Patch, Missile Swarm, Overburn; turrets mostly off PD |
+| Marksman | 22-32 km, loyal | aggression 0.4, caution 0.7, railgun at any odds above 3% | Torch, light armour (Thin / Standard / Whipple), Repair Crews, Interceptors, Retro; turrets on PD |
+| Dancer | 6-14 km | jinks hard and often (strength 1.0 every 0.8-1.8 s) | Cold-gas or Vector, Thin armour, Large rack, Kick |
+| Bulwark | 8-15 km | aggression 0.5, caution 0.3 (breaks off late), steady | Thick armour, Repair Crews, Interceptors; turrets on PD |
+
+**Range loyalty** (`PilotProfile.range_loyalty`, score lost per km from the band's middle in
+`_best_range`; 0.15 before): at `LOYAL` (0.5) or more (Brawler, Marksman 0.8) the personality
+keeps to its band. Every goal but a break-off is clamped into the band, a lost trade only brings
+it back when it is outside the band (it used to close in: a Marksman was dragged from 29 km to
+9 km), and the gun window gives way when it is far outside (beyond 1.5x the band's top or below
+0.8x its bottom), so it flies there instead of holding the nose on the target (a Brawler crept in
+from 33 km at ~450 m/s). First runs (veteran, one seed each vs the autopilot): the Brawler closes
+at ~750 m/s, the Marksman pulls away and holds ~11 km against a pilot chasing it to 4-9 km. Not
+balanced yet.
+
+Replaced: the Rival and the Wildcard (`EnemyDef`, `data/enemies/`, removed) and the Ace and
+Versatile pilots (now the Ace skill level and the personalities). `data/pilots/` keeps the pilots
+the debug autopilot flies (`average`, `test_kiter`).
 
 ## Layers (every frame)
 1. **Sensing:** range and direction to the target, relative velocity, own Integrity, the
@@ -48,6 +97,71 @@ RCS thrust, desired orientation, aim point); it has no extra powers.
    rolled per battle) or into active flares, and after a random 25-45 s patience window anyway.
    (2026-12-07: it used to swarm within ~4 s of coming into range in nearly every battle; over
    six seeds the first swarm now came at 15-48 s and interceptors at 8-23 s.)
+
+## Upgrade 2026-12-17 (user: "the AI lost almost every time against me"; "if it's receiving a lot of damage it just keeps doing what it's doing"; "I kited the AI on the edge of my railgun's range and it didn't try to close the gap")
+- **Range from the loadouts** (`adaptive_range`, on for every pilot but the test kiter):
+  `_dps_at(shooter, target, d)` estimates expected damage per second at range d from each
+  weapon's damage, rate, spread, muzzle speed and the target's dodge (the hit-odds model of
+  `WeaponMount`), missile streams at 35% getting through, charged shots x0.7 (warned dodges), PD
+  guns x0.5. Its own guns count only where its odds gates would fire them; the target is assumed to
+  fire at any odds, like a player. `_best_range(t, fear)` picks from 2-36 km the range maximising
+  own dps - fear x target dps, with a small pull to the pilot band. **HOLD** flies to within 20%
+  of it (fear 0.5 + caution), **PRESS** to the closer of 70% of `range_min` and its best attack
+  range, **BREAK** to where the target hurts it least (fear 3; was simply ≥ 18 km, which against a
+  long-range gun is where it gets shot).
+- **Damage ledger** (`_update_ledger`, `_losing`): Integrity lost and dealt over the last 10 s; it
+  is **losing the trade** when it has taken 12% of its max Integrity more than it dealt. Then, from
+  HOLD: **OPEN** to its best range if that is farther (more than 3 km), otherwise **CLOSE** to half
+  the distance (or its best range if closer): in a mirror match closer means better odds for every
+  gun it has. CLOSE / OPEN last 8-12 s. While losing it also takes worse shots (rail and gun odds
+  gates x0.5) instead of none.
+- **Urgent moves**: CLOSE / OPEN, or more than 5 km off the goal: closing speed up to 1.8 x
+  `max_closing`, main-drive burns from 220 m/s of error (not the pilot's threshold), Overburn.
+- **Weaving approach** beyond 15 km (and 3 km past the goal): burns ~32° off the line to the
+  target, switching sides every 1-2.2 s (`WEAVE_*`), so the main drive keeps it accelerating
+  sideways and a constant-velocity lead misses; toward the target only below the wanted closing
+  speed, away above 1.1x of it (it was arriving at 1.8 km/s). Inside 15 km it closes nose-on.
+- **Gun window** (`_gun_window`): while its spinal gun is ready (within 0.3 s, in range, odds over
+  the gate) or charging, it keeps the nose on the target, flying on thrusters, and only burns if the
+  burn points at the target; burns, weaves and cranks happen while it reloads. Measured: the
+  railgun was out of its 4° arc ~70% of a fight before, ~6-10% after. **This was the biggest win.**
+- Burns roughly at the target keep the nose on the gun's lead (`burn_at_target`), and RCS jinks
+  continue during burns.
+- **Railgun hold rule**: no new charge only while the target's sideways acceleration would carry it
+  off the aim point during the slug's flight (`_side_drift` > 0.6 x its radius); was any sideways
+  acceleration over 12 m/s², from when a slug took ~1 s (45 km/s now: 0.3-0.7 s).
+- **Kick against missiles** (`_kick_missiles`, every frame): Kick (or Retro for heavy ones) when a
+  missile homing on it is 0.3 s out inside the 3 km lock-break range, once per missile with
+  `dodge_chance`, keeping a Kick charge for railgun dodges unless the missile is heavy (40+ damage) or
+  it is hurt.
+- **Railgun dodges in time** (2026-12-17, user: "the ai doesnt dodge railgun shots in time"):
+  - The Kick fired a hair *before* the shot, so the shooter's lead (constant velocity at the moment
+    the slug leaves) took it in and the slug hit; it now kicks on seeing the slug
+    (`_kick_rail_slugs`, every frame, once per slug on course within `RAIL_KICK_MISS` 150 m, with
+    `dodge_chance`): 300 m/s, ~130 m off the aim point at 20 km.
+  - Without a Kick charge the dodge was thrusters only (the gun window keeps the nose on the
+    target): ~5 m in a slug's flight. Now, when the charge is seen and no Kick will be ready, it
+    swings the nose ~55 deg off the line during the charge (`_rail_preturn`; a swing takes ~1 s,
+    its own shot waits), so the dodge burns the main drive (Torch / Pulse / Vector; Cold-gas stays
+    on thrusters).
+  - Measured (Ace vs the autopilot's railgun, 4 seeds): 2 hits in 23 slugs, both inside 7 km where a
+    slug arrives in ~0.15 s; before, about a quarter of the slugs hit.
+  - **Earlier, and not fooled by feints** (same day, user, after the railgun's aim lag,
+    `weapons.md`): the armed dodge starts `RAIL_DODGE_EARLY` 0.25 s before the shot (was 0.08 s),
+    so the acceleration the lagged lead misses counts; and a charge let go without a shot (the
+    shooter's mount stops charging with no reload started) drops the armed dodge and the nose swing.
+- **Railgun feints** (`_rail_feint`, every frame; 2026-12-17, user): with the pilot's
+  `feint_chance` (Ace 0.3, Versatile 0.15, others 0; skill, not rolled) a railgun charge is let go
+  at 60-90% (`Ship.ai_cancel_charge` stops the mount's charge that step), baiting a dodge; the
+  charge after a feint is always real. Decided once per charge, on the AI's own RNG.
+- Spinal guns take the pilot's own odds gate without the 10% gun floor (`WeaponMount.AI_MIN_CONFIDENCE`,
+  which stays for turrets against spraying), and `railgun_min_odds = 0` means fire at any odds, like
+  a player on LMB (the test kiter).
+- Measured, 12 seeds each, the Rival vs the autopilot: vs the **test kiter** (a nose-on railgun
+  sniper firing at any odds, `--autopilot-pilot=test_kiter`, which reproduced the user's wins:
+  5 of 6 against the old AI) the Rival won **2 / 12 before, 5 / 12 after**; vs the average pilot
+  11 / 12 before, 11 / 12 after. The range picking, ledger and weaving alone did not move the
+  12-seed numbers (2 / 12); the gun window did.
 
 ## Tactics (`PilotProfile.tactics`, 2026-12-07)
 (2026-12-09: the railgun dodge and cranking now depend on the ship's **engine module**
@@ -104,7 +218,7 @@ difficulty stays put while the way it fights changes. The rolled style prints at
 Measured at variance 50 (12 seeds, `tools/duel_batch.sh`): the Ace won 10/12 (12/12 without it),
 the fights ending at 33-160 Integrity.
 
-## Pilot profiles
+## Pilot profiles (history: replaced by skill levels and personalities, 2026-12-17)
 | Pilot | Range | Character | Used by |
 |---|---|---|---|
 | **Ace** (2026-12-07) | 5–11 km (rolled) | **tactics on**, **variance 50**, aggression 0.7, caution 0.5, dodge 1.0, reaction 0.12 s, aim error 0 m, burn threshold 380 | the Rival |
@@ -114,7 +228,7 @@ the fights ending at 33-160 Integrity.
 (Brawler, sniper and missile-boat pilots were removed with the Kite / Mauler / Harrier on
 2026-12-07.)
 
-## Opponents
+## Opponents (history: the Rival and Wildcard were removed 2026-12-17)
 | Opponent | Hull | Loadout | Pilot |
 |---|---|---|---|
 | Rival | Harrow (160 Integrity, the player's model) | railgun, two autocannons (PD; ventral was flak until 2026-12-08), Missiles; cells by pilot (one interceptor rack + one swarm for its versatile pilot) + flares | Ace |

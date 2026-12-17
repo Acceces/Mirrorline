@@ -1,5 +1,9 @@
 # Duels: the shift to one-on-one fights (plan, 2026-12-06)
 
+Note (2026-12-17, user): the Rival and the Wildcard were replaced by opponents built from a
+**skill level** and a **personality** that assembles its own kit (`ai.md`, "Skill and personality");
+`--duel` now takes `skill:personality`. `EnemyDef` and `data/enemies/` are gone; what follows is history.
+
 Note (2026-12-07): the Kite / Mauler / Harrier opponents and their pilots were replaced by a
 single versatile opponent, the **Rival** (a Harrow with the Versatile pilot; the Ace pilot since later that day), to balance combat
 as a mirror match (`ai.md`). The balance numbers below predate the glass-cannon shift (`glass_cannon.md`); APS mentions are historical.

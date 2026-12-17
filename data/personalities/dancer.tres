@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="Personality" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/personality.gd" id="1_ps"]
+
+[resource]
+script = ExtResource("1_ps")
+id = "dancer"
+display_name = "Dancer"
+description = "Light and agile. Never flies straight for long."
+range_min = 6000.0
+range_max = 14000.0
+range_loyalty = 0.3
+max_closing = 650.0
+burn_threshold = 300.0
+aggression = 0.6
+caution = 0.5
+jink_interval = Vector2(0.8, 1.8)
+jink_strength = 1.0
+min_odds = 0.08
+railgun_min_odds = 0.12
+variance = 30
+module_weights = {"engine": {"coldgas": 3.0, "vector": 3.0, "orion": 1.0}, "armour": {"ar_thin": 3.0, "ar_whipple": 1.0, "ar_standard": 1.0}, "damage_control": {"dc_patch": 2.0, "dc_repair": 1.0}, "charge_rack": {"rk_deep": 3.0, "rk_quick": 2.0}}
+gear_weights = {"cells": {"interceptors": 2.0, "swarm": 2.0}, "countermeasures": {"flares": 1.0}, "boosters": {"kick": 4.0, "overburn": 1.0}}
+pd_chance = {"dorsal": 0.6, "ventral": 0.6}

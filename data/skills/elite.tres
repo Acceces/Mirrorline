@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillLevel" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_level.gd" id="1_sk"]
+
+[resource]
+script = ExtResource("1_sk")
+id = "elite"
+display_name = "Elite"
+description = "Quick and accurate. Dodges most shots and sometimes feints."
+rank = 3
+reaction_time = 0.2
+aim_error = 2.0
+dodge_chance = 0.9
+tactics = true
+adaptive_range = true
+feint_chance = 0.2

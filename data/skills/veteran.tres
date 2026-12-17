@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillLevel" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_level.gd" id="1_sk"]
+
+[resource]
+script = ExtResource("1_sk")
+id = "veteran"
+display_name = "Veteran"
+description = "Times its dodges to the shot and changes range when losing."
+rank = 2
+reaction_time = 0.3
+aim_error = 5.0
+dodge_chance = 0.75
+tactics = true
+adaptive_range = true
+feint_chance = 0.1

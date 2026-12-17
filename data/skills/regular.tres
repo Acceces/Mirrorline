@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillLevel" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_level.gd" id="1_sk"]
+
+[resource]
+script = ExtResource("1_sk")
+id = "regular"
+display_name = "Regular"
+description = "Steady reactions and aim. Dodges about half the time."
+rank = 1
+reaction_time = 0.45
+aim_error = 10.0
+dodge_chance = 0.55
+tactics = false
+adaptive_range = false
+feint_chance = 0.0

@@ -49,6 +49,8 @@ var ai_fire_all := false
 ## ...but fire only above these hit odds (guns / missiles, and railgun charges), and not at all
 var ai_min_odds := 0.1
 var ai_railgun_min_odds := 0.1
+## AI railgun feint (AIController._rail_feint): drop the charge this step.
+var ai_cancel_charge := false
 ## Manual fire (the player's LMB held): charges the railgun. Recorded for replays.
 var manual_fire := false
 ## Ability slots (docs/abilities.md) and this step's activation requests (slot indices), written by
@@ -252,8 +254,8 @@ func _update_abilities(dt: float) -> void:
 				threat = battle.interceptor_target(self)
 				if threat == null:
 					continue
-			# Swarm, torpedo: need a live target (the cooldown isn't spent otherwise).
-			if (a.id == "swarm" or a.id == "torpedo") and (target == null or not target.alive):
+			# Swarm: needs a live target (the cooldown isn't spent otherwise).
+			if a.id == "swarm" and (target == null or not target.alive):
 				continue
 			# Overburn: not while it runs or the drive is cold.
 			if a.id == "overburn" and (overburn_left > 0.0 or drive_cold_left > 0.0):
@@ -276,8 +278,6 @@ func _update_abilities(dt: float) -> void:
 					if _swarm_left <= 0:
 						_swarm_t = 0.0
 					_swarm_left += Ability.SWARM_COUNT
-				"torpedo":
-					battle.launch_torpedo(self)
 				"kick":
 					var d := boost_dir if boost_dir.length_squared() > 0.01 else thrust_input
 					if d.length_squared() < 0.01:
@@ -327,8 +327,7 @@ func _resolve_fire() -> void:
 			m.fire_level = 2
 		elif m.def.charge_time > 0.0 or m.mount_type() == "spinal":
 			# The railgun is the player's manual shot again (2026-12-07): it charges only while
-			# LMB is held (manual_fire), on any solution. Every spinal gun fires on LMB (the coilgun,
-			# 2026-12-17).
+			# LMB is held (manual_fire), on any solution. Every spinal gun fires on LMB.
 			m.fire_level = 2 if manual_fire else 0
 		else:
 			m.fire_level = 1 if auto_fire else 0
