@@ -1,10 +1,13 @@
-# CLAUDE.md — TestHardScifi
+# CLAUDE.md — Mirrorline
 
 Read this first, then the relevant file in `docs/`. **Keep docs current:** any change to
 code, data, controls or design decisions must update the matching doc in the same change
 (and the Decisions log in `docs/vision.md` when a design call is made).
 
 ## What this is
+**Mirrorline** (renamed from TestHardScifi 2026-12-18, user; the name comes from the lore: a
+network's beam onto a ship's sail, `docs/lore.md`). The GitHub repository is `Acceces/Mirrorline`;
+the project folder is `~/Mirrorline` (was `~/UntitledMafiosoGame/TestHardScifi` until 2026-12-18).
 A Godot 4.7 roguelike with hard sci-fi space combat (The Expanse, Children of a Dead Earth,
 Nebulous: Fleet Command as references) played at Armored Core pace.
 Three layers are planned: **3D battles**, a **2D map** between battles (hybrid orbital chart,
@@ -60,7 +63,7 @@ so the global class cache is rebuilt (otherwise headless runs fail to resolve cl
   Riven Meridian project). Use `UiStyle` tokens/helpers only, attach tooltips with
   `Tooltips.attach` / `Tooltips.compose`, animate every appearance (< 0.4 s, sharp edges), and
   set `theme = UiStyle.theme()` on each view's root Control.
-- Git remote: `https://github.com/Acceces/TestHardScifi.git` (branch `main`; SSH push fails host-key verification on this machine).
+- Git remote: `https://github.com/Acceces/Mirrorline.git` (renamed from `TestHardScifi` 2026-12-18; GitHub redirects the old URL) (branch `main`; SSH push fails host-key verification on this machine).
 
 ## Current state (2026-12-05)
 Combat vertical slice: 1 hull (Harrow), duel opponents built from a skill level (Rookie / Regular / Veteran / Elite / Ace) and a personality (Brawler / Marksman / Dancer / Bulwark / Jouster) that assembles its kit (`docs/ai.md`, 2026-12-17; replaced the Rival and Wildcard),

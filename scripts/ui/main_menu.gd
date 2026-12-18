@@ -95,5 +95,5 @@ func _draw_backdrop(c: Control) -> void:
 		c.draw_line(Vector2(s.x * 0.3, y), Vector2(s.x, y), Color(0.8, 0.8, 0.74, 0.025), 1.0)
 		y += step
 	var top := s.y * 0.5 - 150.0
-	UiStyle.draw_title(c, Vector2(LEFT, top), "TESTHARDSCIFI", UiStyle.TEXT_STRONG, HORIZONTAL_ALIGNMENT_LEFT, -1, 54)
+	UiStyle.draw_title(c, Vector2(LEFT, top), "MIRRORLINE", UiStyle.TEXT_STRONG, HORIZONTAL_ALIGNMENT_LEFT, -1, 54)
 

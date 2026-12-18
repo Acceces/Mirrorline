@@ -54,6 +54,19 @@ an incoherent, chaotic, old structure.
 - **No money, no beam** (user, 2026-12-09): beaming is a paid service, free only for the owning
   faction's own ships. A client who can't afford it doesn't get beamed.
 
+## The mirrorline (user, 2026-12-18)
+A **mirrorline** is the beam a network projects onto a ship's sail: the everyday word for "the beam",
+from the moment a network locks on until it cuts off. It is where the game's working title,
+**Mirrorline**, comes from.
+- **Usage:** pilots **ride a mirrorline** while they are beamed; they **lose the mirrorline** when a
+  network cuts them off (no money, no beam); a **dead mirrorline** is a derelict network that no
+  longer beams; **tapping a mirrorline** is stealing a beam by spoofing a registered beacon; a
+  **contested mirrorline** is a beam corridor factions fight over.
+- **Mostly unseen:** like any beam it is invisible in vacuum and shows only where it crosses dust,
+  a comet tail or calibration mist (see "Physics notes"). A mirrorline is known from instruments
+  and contracts, and from the sail it lights up like a new star, not seen as a glowing line.
+  Promotional art needs mist, dust or a lit sail to show one.
+
 ## How close to the Sun: the reach trade-off (user, 2026-12-09)
 Where a network orbits is a trade-off. **Closer to the Sun** each collector catches more light, so
 the same power needs **far fewer satellites**, but they run **hotter** and need much better heat

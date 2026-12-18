@@ -162,6 +162,10 @@ func _update_glitch(delta: float) -> void:
 ## Children draw with the root's glitch material (set every glitching frame: panels add labels).
 func _share_material(n: Node) -> void:
 	for c in n.get_children():
+		# Not the death screen (2026-12-18, user: wreck parts showed on it): the glitch dims every
+		# element to 40% on some frames and tears bands sideways, letting the 3D view through.
+		if c == _signal_lost:
+			continue
 		if c is CanvasItem:
 			(c as CanvasItem).use_parent_material = true
 		_share_material(c)
@@ -193,7 +197,8 @@ func _update_signal_lost() -> void:
 
 func _draw_signal_lost(c: Control) -> void:
 	var vs := c.size
-	c.draw_rect(Rect2(Vector2.ZERO, vs), Color(0, 0, 0, 1))
+	# Oversized: the HUD layer's glitch shake (offset, up to 6 px) mustn't uncover the screen edges.
+	c.draw_rect(Rect2(Vector2(-64, -64), vs + Vector2(128, 128)), Color(0, 0, 0, 1))
 	if _lost_t < LOST_STATIC:
 		# Static: scattered grey bars and specks, thinning out.
 		var k := 1.0 - _lost_t / LOST_STATIC

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fight log report (docs/fight_log.md): reads the logs the game writes to
-~/.local/share/godot/app_userdata/TestHardScifi/fight_logs/ and prints, per fight and over all of
+~/.local/share/godot/app_userdata/Mirrorline/fight_logs/ and prints, per fight and over all of
 them, what decided it (ranges, intents, damage by weapon, railgun shots and dodges, gear), and
 draws a picture of each fight: both ships' paths in the plane of the fight, range, Integrity and
 events over time.
@@ -19,7 +19,7 @@ import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
-LOG_DIR = os.path.expanduser("~/.local/share/godot/app_userdata/TestHardScifi/fight_logs")
+LOG_DIR = os.path.expanduser("~/.local/share/godot/app_userdata/Mirrorline/fight_logs")
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "fonts", "Quantico-Regular.ttf")
 RANGE_BINS = [(0, 5), (5, 10), (10, 20), (20, 30), (30, 1e9)]
 INTENT_COL = {"HOLD": (120, 120, 120), "PRESS": (230, 120, 40), "BREAK": (90, 160, 230),

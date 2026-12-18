@@ -5,7 +5,7 @@
 Field Console style (`ui_style.md`).
 
 ## Layout
-- Left: the `TESTHARDSCIFI` title (54 px; the `HARD SCI-FI SPACE COMBAT` caption above it and the
+- Left: the `MIRRORLINE` title (`TESTHARDSCIFI` until the rename, 2026-12-18) (54 px; the `HARD SCI-FI SPACE COMBAT` caption above it and the
   accent rule under it were removed 2026-12-09, user), then three menu entries (440 x 64): a coloured stripe on the left, title (18 px caps)
   and a one-line caption.
   | Entry | State | Action |

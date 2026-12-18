@@ -145,6 +145,7 @@ texture and the MSDF font coverage), so text stays crisp.
   rumble (`Sfx.muffle`: a 260 Hz low-pass on the Game bus, off again on the next scene). The overlay
   sits over the HUD and under the end panel (`BattleHUD._draw_signal_lost`). Live battles only: a
   replay shows the explosion.
+  The black screen is left out of the HUD glitch material and drawn 64 px past every edge (2026-12-18, user: broken ship parts showed through: the glitch dims every element to 40% on some frames, tears bands sideways and shakes the layer up to 6 px).
 - **Kill: the camera pulls back** (`camera.md`).
 - **On the death screen** the end panel is part of it (same day, user; then "make that ui element
   look better"): no panel box, no second title, no readouts. Under "SIGNAL LOST" a 470 px hairline

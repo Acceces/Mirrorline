@@ -12,6 +12,10 @@ extends CanvasLayer
 
 ## Lens flare strength on each firing RCS nozzle during Thruster Overburn.
 const THRUSTER_OB_FLARE := 0.35
+## Drive flares (2026-12-18, user): the watched ship's flare x OWN_DRIVE_FLARE, and every other ship's
+## at least ENEMY_DRIVE_FLARE (x throttle, more when its plume faces the camera), at any range.
+const OWN_DRIVE_FLARE := 1.8
+const ENEMY_DRIVE_FLARE := 1.0
 const STREAK_TINT := Color(0.55, 0.72, 1.0)
 ## "spikes": soft glow + four-point diffraction spikes (the reference look, default).
 ## "anamorphic": glow + long horizontal streak + ghost reflections.
@@ -110,16 +114,23 @@ func _process(delta: float) -> void:
 			var px := (tip as Vector2).distance_to(sp) if tip != null else 0.0
 			var size_k := clampf(px / 12.0, 0.15, 1.0)
 			var k := s.drive_throttle * (0.25 + 0.75 * pow(facing, 3.0)) * size_k * s.hull.drive_scale
+			# 2026-12-18 (user): the enemy's drive flares at any range (it was nearly invisible:
+			# far away and its plume pointing away), and the player's own flare is stronger.
+			if s == battle.view():
+				k *= OWN_DRIVE_FLARE
+			else:
+				k = maxf(k, ENEMY_DRIVE_FLARE * s.drive_throttle * (0.5 + 0.5 * facing))
 			# Overburn (2026-12-17, user): a large flare, seen from any side, with ghosts.
 			var over := s.overburn_left > 0.0
 			if over:
 				k = maxf(k * OVERBURN_FLARE, OVERBURN_FLARE_MIN * size_k)
 			if k > 0.03:
-				_sources.append({"screen": sp, "color": s.hull.drive_color, "strength": minf(k, OVERBURN_FLARE_MAX if over else 1.3), "ghosts": (facing > 0.85 and k > 0.6) or over, "big": over})
+				_sources.append({"screen": sp, "color": s.hull.drive_color, "strength": minf(k, OVERBURN_FLARE_MAX if over else 2.0), "ghosts": (facing > 0.85 and k > 0.6) or over, "big": over})
 
 	# Thruster Overburn (2026-12-17, user: more feedback): a small flare on every firing RCS nozzle.
+	# Own ship only (2026-12-18, user: an enemy's few-pixel hull disappeared under its flares).
 	for s in battle.ships:
-		if not s.alive or s.thruster_overburn_left <= 0.0:
+		if not s.alive or s.thruster_overburn_left <= 0.0 or s != battle.view():
 			continue
 		for j: Array in s._rcs_jets:
 			var lvl: float = j[4]

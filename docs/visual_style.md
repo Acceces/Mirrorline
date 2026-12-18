@@ -192,7 +192,7 @@ whatever is in front, stronger at its rim (`shaders/xray_silhouette.gdshader`,
 | Autocannon / missile hit markers (2026-12-15, user) | `Battle.spawn_impact` | autocannon: a 2.5 px pinpoint per round in the tracer colour (0.05 s); missiles: the shoot-down blast (`spawn_missile_kill`, k = damage / 40, 0.5–1) plus an orange 8 px x k flash (0.2 s) |
 | Ship death | `Battle.spawn_explosion` | **sharpened 2026-12-17** (user: the blast was a flat white disc over a third of the screen): flare (strength radius/10, 1.5–3.5) + three small, short flashes (white 0.35x radius for 0.1 s, orange 0.3x for 0.25 s, deep orange 0.22x for 0.5 s; were 1.1x / 0.6x / 0.4x for up to 0.9 s), on the main blast a flat **ring of glints** (160 at 560–620 m/s in a random plane, 0.5–0.75 s; `Fx.Debris.ring_normal`), 120 fragments 150–450 m/s, 80 sparks, 220 glints 10–110 m/s for 3–7 s, 24-energy light fading in 1 s; camera shake 0.15–0.7 by distance. All move with the dying ship. Before it, a **chain reaction** of four pops along the hull, and after it wreck chunks with **hot torn ends** and **venting** (`ships.md`, Destruction) |
 | Wreck chunks | `Wreck` (`ships.md` Destruction) | 4–6 tumbling hull chunks, hot glow + spark trails, 0–2 secondary blasts (`Battle.spawn_secondary`) |
-| Drive plume | `Ship`, `drive_plume.gdshader` | 70 m x drive scale long (35% at idle-off fade), radius 2 -> 7.5 m x drive scale, lights in 0.12 s, dies in 0.45 s |
+| Drive plume | `Ship`, `drive_plume.gdshader` | 85 m x drive scale long (70 until 2026-12-18; 35% at idle-off fade), radius 2 -> 6 m x drive scale (7.5 until 2026-12-18), lights in 0.12 s, dies in 0.45 s |
 | Radiators | `Ship._update_visuals` | emission 0.25 + 3 x heat^2, deep red |
 
 
@@ -228,6 +228,26 @@ The drive light and lens flares use the core colour.
 
 **Overburn** (2026-12-17, user): besides the 1.6x longer, 1.3x wider plume, the drive gets a large lens flare (`LensFlares`: strength x3, at least 2.2 by apparent size from any side, capped at 4; thicker, brighter spikes plus the anamorphic streak and ghosts, which a drive otherwise doesn't get). While the drive is **cold** after it, the glowing discs inside the engine bell (hull parts tagged `drive_core`, `Ship._drive_cores`) go dark.
 
+
+**End-on views and depth** (2026-12-18, user: "flat when looked at from the front of the ship, and
+invisible when looked at from the back"): along the axis the cone is all edge-on.
+- **From the front** (plume pointing away), the end-on glow falls off from the nozzle
+  (`pow(1 - along, 1.4)`; it was a constant 0.75 over the whole cone, a flat disc).
+- **From behind** (plume pointing at the camera; it had no end-on term), a glowing disc near the
+  nozzle (`exp(-along * 4)`) that fades before the cone's wide end reaches the chase camera, plus
+  the hot core.
+- **Turbulent filaments**: two value-noise layers around the circumference drift down the plume
+  (brightness x0.55-1.35), so the gas has structure from every side.
+- **Fluid, more aggressive** (same day, user: "a bit blocky, not fluid", "more aggressive"): the
+  filaments are three octaves of noise stretched along the length, rushing down the plume (14-37 /s,
+  was 7-13) with a slight sideways swirl and a fast flicker; the noise hash no longer uses `sin()`
+  (its large scrolling inputs lost GPU precision and the streaks turned into blocky steps) and
+  `TIME` is wrapped at 500 s. Energy 4.5 (was 3), the haze cone 2 -> 6 m (was 7.5, tighter),
+  `Ship.PLUME_LENGTH` 85 m (was 70), the mesh 48 x 24 (was 24 x 8), the core layer whiter (55% to
+  white) and denser (x1.8).
+- **Inner hot core**: a second cone per nozzle (radius 1.1 -> 3.2 m x drive scale, 45% of the plume's
+  length, `Ship.CORE_LENGTH`) with the same shader (`core_layer` 1: whiter, denser), so the plume has
+  depth.
 ## RCS thruster puffs (2026-12-06)
 Ships have no translation RCS, but their RCS thrusters are shown. `Ship._update_rcs` takes the
 ship's **angular acceleration** from the attitude controller (`_update_rotation`) and fires every
@@ -247,3 +267,5 @@ into white blobs over the sunlit hull (bloom starts at 1.2). The Harrow's ports 
 modelled thruster quads (`tools/harrow_model.py`; keep the two in sync).
 
 **Thruster Overburn** (2026-12-17, user): the RCS puffs burn hot while it runs (`rcs_jet.gdshader` `hot`, `Ship._rcs_mat_hot`): a white core near the nozzle that blooms, 2.2x longer, and a small lens flare on each firing nozzle (`LensFlares.THRUSTER_OB_FLARE`).
+
+**Drive lens flares** (2026-12-18, user): the watched ship's drive flare is `LensFlares.OWN_DRIVE_FLARE` (1.8x) stronger; every other ship's burning drive flares at least `ENEMY_DRIVE_FLARE` (1.0) x throttle x (0.5-1 by how much the plume faces the camera) at any range (it was ~0.2 far away with the plume pointing away, invisible). Thruster Overburn's nozzle flares only on the watched ship (an enemy's few-pixel hull disappeared under them).

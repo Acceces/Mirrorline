@@ -28,7 +28,7 @@ Answers from the design discussion of 2026-12-05. Add new rows when decisions ar
 
 | # | Topic | Decision |
 |---|---|---|
-| 1 | Project | Godot 4.7, GDScript, repo `Acceces/TestHardScifi` |
+| 1 | Project | Godot 4.7, GDScript, repo `Acceces/Mirrorline` (`Acceces/TestHardScifi` until 2026-12-18); the game is **Mirrorline** since 2026-12-18 (`lore.md`) |
 | 3 | Dimension | 3D battles, 2D map |
 | 4 | Controls | Camera always locked on the target. Final 2026-12-05: Shift = main drive along the nose, Space = next target (moved to T on 2026-12-06; Space = match velocity), middle mouse = nose-tracking toggle. Removed: quick boost, flight assist, roll, Tab Update 2026-12-06: RCS removed, then re-enabled the same day on W/A/S/D/E/Q (E up, Q down) at ~10% of the main drive. |
 | A | 3D movement | Full 3D movement, directions relative to the line to the target |
@@ -76,6 +76,7 @@ Answers from the design discussion of 2026-12-05. Add new rows when decisions ar
 | SD | Ship destroyed moment | 2026-12-17 (user picked options 1 and 2): a kill pulls the camera back to frame the wreck; the player's death cuts to black (static, "SIGNAL LOST", muffled sound); the end panel waits until the moment has played (`hud.md`, `camera.md`) |
 | GQ | Gear charges in quick succession | 2026-12-17 (user): 0.15 s between charges of interceptors, flares and Kick (was 0.3 / 1 / 1 s), presses during the gap buffered for 0.4 s; recharges unchanged (`abilities.md`) |
 | GB | Kick alternatives | 2026-12-17 (user): Thruster Overburn (RCS thrusters x6 for 1.5 s, 4 charges at one per 8 s: a dodge before every shot, where Kick is two perfect dodges after it; x5 with 2 per 20 s at first, which made it strictly worse than Kick) and Reactive Plating (takes 70% off the next heavy hit); Overburn renamed Engine Overburn; a Spoofer (EW against the firing solution) rejected as a low-skill option a competent player would rarely use (`abilities.md`) |
+| ML | Mirrorline | 2026-12-18 (user): "mirrorline" is the in-world word for a network's beam onto a ship's sail, and **Mirrorline** is the game's working title (`lore.md`) |
 | RG | Combat range | Stretched 5x (2026-12-06): fights at ~3–20 km, spawn 25–32 km, railgun 35 km, missiles 45 km; muzzle speeds unchanged so long shots take seconds; AI skips hopeless shots |
 | VS | 3D look | Match *The Lunar War* teaser (YouTube LEpm1_j1dYM, weapon effects 1:02–1:25): near-monochrome hard-lit grade, hair-thin tracers, dim red lasers, fragment glint clouds, short engine glows (`visual_style.md`) |
 | DU | Encounter format | 2026-12-06: **one-on-one duels** — a gauntlet of duels with occasional exceptions (drones, escort, missile platform); opponents are peer hulls + pilot profiles; duel AI gets RCS dodging, range control, weapon discipline and reads the player; duels last 60–120 s. Plan: `duels.md` |

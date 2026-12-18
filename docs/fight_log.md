@@ -6,7 +6,7 @@ strategy (`--autopilot-pilot`, like `test_kiter`).
 
 ## Files
 Written to the game's user folder, `user://fight_logs/`
-(`~/.local/share/godot/app_userdata/TestHardScifi/fight_logs/` on Linux), one pair per battle,
+(`~/.local/share/godot/app_userdata/Mirrorline/fight_logs/` on Linux; `TestHardScifi` before the rename, 2026-12-18), one pair per battle,
 named `<date-time>_<skill>_<personality>_s<seed>` (the seed since the same day: parallel test
 runs started in one second overwrote each other):
 - **`.json`**: the log (below). Saved when the battle ends, or when it is left early

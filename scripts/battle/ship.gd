@@ -839,8 +839,11 @@ func _update_rcs(dt: float) -> void:
 	rcs_level = level
 
 
-const PLUME_LENGTH := 70.0
+const PLUME_LENGTH := 85.0  # 70 until 2026-12-18 (user: more aggressive)
 var _plume_mat: ShaderMaterial
+## The inner hot core layer of the plumes (2026-12-18) and its length as a share of the plume.
+var _plume_core_mat: ShaderMaterial
+const CORE_LENGTH := 0.45
 ## Smoothed plume strength: the drive lights fast and dies away more slowly.
 var _plume_k := 0.0
 
@@ -851,6 +854,8 @@ func _build_drive() -> void:
 	_plume_mat.shader = load("res://shaders/drive_plume.gdshader")
 	_plume_mat.set_shader_parameter("core_color", hull.drive_color)
 	_plume_mat.set_shader_parameter("haze_color", hull.drive_haze_color)
+	_plume_core_mat = _plume_mat.duplicate() as ShaderMaterial
+	_plume_core_mat.set_shader_parameter("core_layer", 1.0)
 	for n: Vector3 in hull.drive_nozzles:
 		var pivot := Node3D.new()
 		pivot.position = n
@@ -865,16 +870,32 @@ func _build_drive() -> void:
 		plume.name = "Plume"
 		var cm := CylinderMesh.new()
 		cm.bottom_radius = 2.0 * hull.drive_scale
-		cm.top_radius = 7.5 * hull.drive_scale
+		cm.top_radius = 6.0 * hull.drive_scale  # 7.5 until 2026-12-18 (user: more aggressive: tighter)
 		cm.height = 1.0
-		cm.radial_segments = 24
-		cm.rings = 8
+		cm.radial_segments = 48  # 24 / 8 until 2026-12-18: smoother gradients and streaks
+		cm.rings = 24
 		cm.cap_top = false
 		cm.cap_bottom = false
 		plume.mesh = cm
 		plume.material_override = _plume_mat
 		plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pivot.add_child(plume)
+		# Inner hot core (2026-12-18, user: the plume looked flat): a narrower, shorter, brighter
+		# cone inside the haze, so the plume has depth from every side.
+		var core := MeshInstance3D.new()
+		core.name = "Core"
+		var ccm := CylinderMesh.new()
+		ccm.bottom_radius = 1.1 * hull.drive_scale
+		ccm.top_radius = 3.2 * hull.drive_scale
+		ccm.height = 1.0
+		ccm.radial_segments = 40
+		ccm.rings = 16
+		ccm.cap_top = false
+		ccm.cap_bottom = false
+		core.mesh = ccm
+		core.material_override = _plume_core_mat
+		core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pivot.add_child(core)
 		pivot.visible = false
 		add_child(pivot)
 		_plumes.append(pivot)
@@ -909,6 +930,7 @@ func _update_visuals(dt: float) -> void:
 		c.visible = drive_cold_left <= 0.0
 	if _plume_mat:
 		_plume_mat.set_shader_parameter("intensity", _plume_k * flicker)
+		_plume_core_mat.set_shader_parameter("intensity", _plume_k * flicker)
 	for p in _plumes:
 		p.visible = _plume_k > 0.01
 		var throat := p.get_node("Throat") as MeshInstance3D
@@ -917,6 +939,9 @@ func _update_visuals(dt: float) -> void:
 		var plume := p.get_node("Plume") as MeshInstance3D
 		plume.scale = Vector3(1, plen, 1)
 		plume.position = Vector3(0, plen * 0.5, 0)
+		var core := p.get_node("Core") as MeshInstance3D
+		core.scale = Vector3(1, plen * CORE_LENGTH, 1)
+		core.position = Vector3(0, plen * CORE_LENGTH * 0.5, 0)
 	if _drive_light:
 		_drive_light.light_energy = 6.0 * _plume_k * flicker
 	_update_rcs(dt)
