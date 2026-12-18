@@ -13,6 +13,7 @@ Goal: the look of The Expanse's ship shots, as if a camera very far away is zoom
   behind the player.
 - **Operator lag:** the camera tracks the ship's velocity with a delay, so hard burns make the
   ship surge or fall back in frame before the camera catches up (capped at 5% of distance).
+- **Jolt** (`BattleCamera.jolt`, 2026-12-17, Thruster Overburn): a velocity kick to the operator's tracked velocity (`_lag_vel`) opposite a push, worth about the given share of the camera distance; the offset builds over a few frames and the lag spring brings it back (2026-12-18: it set `_lag_offset` directly and the camera jumped in one frame).
 - **Handheld drift** (slow sine wobble) and **shake** (hits, railgun shots,
   nearby explosions), both scaled with distance.
 - **Tracking:** while locked, the camera follows the line of sight tightly (`TRACK_RATE` 30/s)
@@ -113,3 +114,8 @@ view for checking flares.
 ## Lighting
 One directional "sun" with shadows, low ambient, ACES tonemapping, glow. Drive plumes,
 tracers, beams and flashes are additive unshaded meshes bright enough to bloom.
+
+## Kill pull-back (2026-12-17, user: "make the camera zoom out" when a ship is destroyed)
+When the locked target dies, the long lens widens from `LOCK_FOV` (6.5 degrees) to `KILL_FOV` (18)
+over `KILL_PULL_TIME` (1.5 s) from its blast (`BattleCamera._lock_fov`, eased, then the usual FOV
+smoothing), framing the wreck spreading out. A new live target brings the long lens back.

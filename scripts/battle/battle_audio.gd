@@ -13,6 +13,8 @@ const AUTOCANNON_DB := -9.0
 ## Edge detection: key -> last value.
 var _prev: Dictionary = {}
 var _listener: Ship
+## Thruster Overburn: how much louder the RCS hiss runs while it lasts (dB).
+const THRUSTER_OB_DB := 9.0
 var _rcs_cooldown := 0.0
 ## The drive's ignition one-shot, cut short if the burn ends first.
 var _ignite: AudioStreamPlayer
@@ -105,8 +107,15 @@ func _process(delta: float) -> void:
         Sfx.play("rcs_puff", "Ship", -12.0 + rcs_db, 1.0, 0.1)
         _rcs_cooldown = 0.15
     _prev["rcs"] = rcs
-    var hiss := alive and v.rcs_level > 0.05
-    Sfx.loop("rcs", "rcs_loop", hiss, "Ship", -16.0 + rcs_db + linear_to_db(0.3 + 0.7 * v.rcs_level), 1.0, 0.05, 0.12)
+    # Thruster Overburn (2026-12-17, user: more feedback): the hiss runs THRUSTER_OB_DB louder and a
+    # little lower for as long as it lasts, then a cut-off hiss (the blast is on activation, ability_used).
+    var tob := alive and v.thruster_overburn_left > 0.0
+    var hiss := alive and (v.rcs_level > 0.05 or tob)
+    var tob_db := THRUSTER_OB_DB if tob else 0.0
+    Sfx.loop("rcs", "rcs_loop", hiss, "Ship", -16.0 + rcs_db + tob_db + linear_to_db(0.3 + 0.7 * (1.0 if tob else v.rcs_level)), 0.85 if tob else 1.0, 0.05, 0.12)
+    if bool(_prev.get("tob", false)) and not tob and alive:
+        Sfx.play("thruster_cutoff", "Ship", -8.0 + rcs_db, 1.0, 0.05)
+    _prev["tob"] = tob
     # Own guns: railgun charge (pitch rises with the charge), autocannon stream while firing.
     var charge := -1.0
     var stream := false
@@ -369,3 +378,5 @@ func ability_used(ship: Ship, id: String) -> void:
             emit(ship, "swarm_launch", -8.0)
         "flares":
             emit(ship, "flares_launch", -4.0)
+        "thruster_overburn":
+            emit(ship, "thruster_burst", -2.0)

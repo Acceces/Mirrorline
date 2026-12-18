@@ -105,6 +105,8 @@ var replay_speed := 1.0
 var replay_paused := false
 ## Debug (--replay-test): run the replay as fast as possible and report whether it matches.
 var replay_check := false
+## Debug (--replay-speed=N): play a watched replay at this fixed speed (performance tests).
+var debug_replay_speed := 0.0
 const REPLAY_SPEEDS := [0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
 ## True while rewinding (sound is muted meanwhile).
 var seeking := false
@@ -112,6 +114,8 @@ var seeking := false
 ## SNAP_EVERY s of battle time (SimSnapshot); holding left walks back through them (2x -> 8x),
 ## releasing plays on from there. index -> snapshot.
 const SNAP_EVERY := 0.5
+## Most simulation time a watched replay spends per shown frame (ms; see _replay_process).
+const REPLAY_FRAME_BUDGET_MS := 10.0
 var _snaps: Dictionary = {}
 var _rw_hold := 0.0
 ## Battle time shown while rewinding (-1 = not rewinding); rewind_speed for the HUD (0 = off).
@@ -270,7 +274,9 @@ func view() -> Ship:
 func _replay_process(delta: float) -> void:
 	# Hold right: fast-forward, ramping 2x -> 8x over ~1 s; release: 1x (user, 2026-12-08: the
 	# 10 s skip froze while it simulated). Steps still run frame by frame, so nothing freezes.
-	if not replay_check:
+	if not replay_check and debug_replay_speed > 0.0:
+		replay_speed = debug_replay_speed
+	elif not replay_check:
 		if Input.is_action_pressed("replay_faster"):
 			_ff_hold += delta
 			replay_speed = lerpf(2.0, REPLAY_FF_MAX, clampf(_ff_hold, 0.0, 1.0))
@@ -295,7 +301,15 @@ func _replay_process(delta: float) -> void:
 		return
 	_replay_acc += delta * (1.0e6 if replay_check else replay_speed)
 	var steps := 0
+	var t_start := Time.get_ticks_usec()
 	while _replay_i < replay.dts.size() and _replay_acc >= replay.dts[_replay_i]:
+		# Smooth fast-forward (2026-12-17, user: 8x was laggy): at most REPLAY_FRAME_BUDGET_MS of
+		# simulation per shown frame; what doesn't fit is dropped instead of carried over (it used to
+		# pile up: a slow frame owed more steps, so the next was slower still, down to ~19 fps).
+		# Playback runs a little under speed in busy moments instead. Not for the headless checks.
+		if not replay_check and Time.get_ticks_usec() - t_start > REPLAY_FRAME_BUDGET_MS * 1000.0:
+			_replay_acc = minf(_replay_acc, replay.dts[_replay_i])
+			break
 		_replay_acc -= replay.dts[_replay_i]
 		_sim_step(replay.dts[_replay_i])
 		if snapping:
@@ -1293,6 +1307,27 @@ func break_missile_locks(ship: Ship, radius: float) -> void:
 		if p.alive and p.is_missile and not p.missed and p.target == ship \
 				and p.global_position.distance_to(ship.global_position) <= radius:
 			p.lose_lock()
+
+
+## Thruster Overburn fired (2026-12-17, user: more feedback): the blast sound, and for the viewed
+## ship a camera shove opposite the push (the ship lurches sideways in frame) and a short shake.
+## Presentation only.
+func on_thruster_overburn(ship: Ship) -> void:
+	if audio:
+		audio.ability_used(ship, "thruster_overburn")
+	if camera and ship == view():
+		camera.jolt(ship.thrust_input, THRUSTER_OB_JOLT)
+		camera.add_shake(0.3)
+const THRUSTER_OB_JOLT := 0.03
+
+
+## Reactive Plating took a hit (2026-12-17): a hard white blast off the hull and a spray of plate
+## fragments at the hit point. Visual RNG only.
+func on_plating(ship: Ship, at: Vector3) -> void:
+	var out := (at - ship.global_position).normalized()
+	spawn_flash(at, Color(1.0, 0.9, 0.75), maxf(1.2, Fx.pixel_world(at) * 7.0), 0.12, 7.0, ship.velocity)
+	spawn_debris(at, ship.velocity, out, 16, Vector2(40, 160), 55.0, Vector2(0.3, 0.8), Color(1.0, 0.8, 0.55), 4.0, 0.2, false)
+	add_flare(at, Color(1.0, 0.9, 0.75), 0.7, 0.2, ship.velocity)
 
 
 ## A booster fired (Kick, docs/abilities.md): the retired APS blast (2026-12-16, user; the

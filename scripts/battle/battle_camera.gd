@@ -236,6 +236,17 @@ func free_rotate(rel: Vector2) -> void:
 		_free_fwd = f.normalized()
 
 
+## A shove opposite `push` (world direction), worth about `amount` x the camera distance: the
+## camera's tracked velocity (_lag_vel) jumps back, so the lag offset builds up over a few frames
+## and the lag spring brings it back; the ship lurches toward `push` in frame (Thruster Overburn).
+## (2026-12-18: it set _lag_offset directly, and the camera jumped to the new spot in one frame.)
+func jolt(push: Vector3, amount: float) -> void:
+	if push.length_squared() < 0.01:
+		return
+	# The offset this adds is the velocity change / 2.5 (the rate _lag_vel catches up at).
+	_lag_vel -= push.normalized() * distance * amount * 2.5
+
+
 func add_shake(amount: float) -> void:
 	_shake = minf(_shake + amount, 1.0)
 
@@ -260,6 +271,21 @@ func _wanted_forward() -> Vector3:
 		if to.length_squared() > 1.0:
 			return to.normalized()
 	return ship.forward()
+
+
+## The locked view's field of view: the long lens, widening after the target's death blast to
+## frame the wreck spreading out (2026-12-17, user: "make the camera zoom out" on a kill).
+func _lock_fov() -> float:
+	var t := ship.target
+	if t == null or t.alive or t.death_time < 0.0 or ship.battle == null:
+		return LOCK_FOV
+	var k := clampf((ship.battle.elapsed - t.death_time - Ship.CRIPPLE_TIME) / KILL_PULL_TIME, 0.0, 1.0)
+	return lerpf(LOCK_FOV, KILL_FOV, UiStyle.ease_out(k))
+
+
+## Kill pull-back: the field of view it widens to, and over how long from the blast.
+const KILL_FOV := 18.0
+const KILL_PULL_TIME := 1.5
 
 
 func update_camera(dt: float) -> void:
@@ -289,7 +315,7 @@ func update_camera(dt: float) -> void:
 			want = ahead.normalized()
 	_fwd = _fwd.slerp(want, 1.0 - exp(-rate * dt)).normalized() if dt > 0.0 else _fwd
 	if dt > 0.0:
-		fov = lerpf(fov, free_fov if free_mode else LOCK_FOV, 1.0 - exp(-FOV_RATE * dt))
+		fov = lerpf(fov, free_fov if free_mode else _lock_fov(), 1.0 - exp(-FOV_RATE * dt))
 		_mode_k = move_toward(_mode_k, 1.0 if free_mode else 0.0, dt * MODE_RATE * 0.5)
 	var up := _up - _fwd * _up.dot(_fwd)
 	if up.length_squared() < 0.01:

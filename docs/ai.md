@@ -139,6 +139,11 @@ but both were off point defense; it had no interceptors and no Kick (Overburn).
   minute), hits 41 -> 41 (**44% -> 64%**), shots under 60% odds 25 -> 2, shots kicked away
   32 -> 13; AI damage 4058 -> 4112; AI nose on target 46% -> 29% (fewer gun windows).
 
+**New gear in kits** (2026-12-17): Thruster Overburn (Boosters) weighted Dancer 3 (with Kick 4, Engine
+Overburn 1), Marksman 2 (Kick 3), Jouster 2, Brawler 1, Bulwark 1; Reactive Plating
+(Countermeasures, against Flares) Bulwark 2:1, Brawler and Jouster 1:2; Dancer and Marksman keep
+Flares. How the AI uses them: `abilities.md`.
+
 ## Layers (every frame)
 1. **Sensing:** range and direction to the target, relative velocity, own Integrity, the
    target's state (Integrity, main gun just fired, how long it has burned straight),

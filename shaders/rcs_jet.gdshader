@@ -1,4 +1,4 @@
-// Attitude-thruster (RCS) cold-gas jet on a cone mesh (Ship._build_rcs, docs/visual_style.md).
+// RCS thruster cold-gas jet on a cone mesh (Ship._build_rcs, docs/visual_style.md).
 // Alpha-blended white wisp (cold gas scatters light, it doesn't glow; additive jets bloomed
 // over the sunlit hull). Densest at the nozzle (mesh bottom, y = -0.5), fading along the jet and toward
 // the silhouette edges so the cone reads as a soft puff of gas, not a solid shape.
@@ -9,6 +9,9 @@ uniform vec3 color : source_color = vec3(0.85, 0.9, 1.0);
 uniform float energy = 1.6;      // brightness of the gas (kept <= 1 so it never blooms)
 uniform float opacity = 0.6;
 uniform float intensity = 1.0;
+// Thruster Overburn (2026-12-17, user: more feedback): 1 = burning hot, a white core near the
+// nozzle bright enough to bloom, denser along the jet.
+uniform float hot = 0.0;
 
 varying float along;
 varying float end_on;
@@ -26,6 +29,6 @@ void fragment() {
 	float edge = pow(facing, 1.8);
 	float fade = pow(along, 1.6);
 	float dim = 1.0 - 0.75 * smoothstep(0.5, 0.95, end_on);
-	ALBEDO = color * min(energy, 1.0);
-	ALPHA = clamp(opacity * intensity * edge * fade * dim, 0.0, 1.0);
+	ALBEDO = mix(color * min(energy, 1.0), vec3(1.0, 0.93, 0.82) * 3.5, hot * pow(along, 2.0));
+	ALPHA = clamp(opacity * intensity * edge * fade * dim * (1.0 + hot), 0.0, 1.0);
 }

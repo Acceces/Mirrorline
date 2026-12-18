@@ -581,6 +581,7 @@ func _evaluate_threats(dir_to_target: Vector3) -> void:
 			if m.charging and m.engaged_target == ship and m.charge > m.def.charge_time * 0.4:
 				if rng.randf() < pilot.dodge_chance:
 					_dodge(dir_to_target)
+					_request("thruster_overburn")
 				_dodge_cooldown = DODGE_COOLDOWN
 				return
 	for p in battle.missiles:
@@ -635,7 +636,9 @@ func _evaluate_threats_tactical(dir_to_target: Vector3) -> void:
 			var los := -_rail_threat_dir
 			var nose_perp := ship.forward() - los * ship.forward().dot(los)
 			var dangerous := ship.integrity <= ship.hull.max_integrity * PRETURN_BELOW
-			if (k == null or k.charges < 1.0) and _engine_dodge() != "rcs" and nose_perp.length() < 0.5 \
+			var tob := ship.ability("thruster_overburn")
+			var tob_ready := tob != null and tob.charges >= 1.0
+			if (k == null or k.charges < 1.0) and not tob_ready and _engine_dodge() != "rcs" and nose_perp.length() < 0.5 \
 					and dangerous and not _own_shot_within(s, to_fire + 1.0):
 				var side := FireControl.perpendicular(los).rotated(los, rng.randf() * TAU)
 				_rail_preturn = (los * 0.57 + side * 0.82).normalized()
@@ -675,6 +678,12 @@ func _start_rail_dodge() -> void:
 	var nose_perp := ship.forward() - los * ship.forward().dot(los)
 	_dodge(los)
 	_dodge_left = _rail_dodge_len
+	# Thruster Overburn (2026-12-17): five times the thrusters through the dodge, which starts just
+	# before the shot. Reactive Plating when no Kick will take the shot away after it leaves.
+	_request("thruster_overburn")
+	var kk := ship.ability("kick")
+	if kk == null or kk.charges < 1.0:
+		_request("reactive_plating")
 	var style := _engine_dodge()
 	if style == "turn_burn":
 		_dodge_turn = true
@@ -731,6 +740,17 @@ func _use_abilities(t: Ship) -> void:
 			_request("flares")
 	elif close >= (1 if hurt else pd + 1) and rng.randf() < pilot.dodge_chance:
 		_request("flares")
+	# Reactive Plating against a heavy missile about to hit (2026-12-17), when no Kick is ready to
+	# break its lock.
+	var kick_ready := ship.ability("kick") != null and ship.ability("kick").ready()
+	if not kick_ready and ship.plating_left <= 0.0:
+		for p in battle.missiles:
+			if p.alive and p.is_missile and not p.missed and p.target == ship and p.def.damage >= Ability.REACTIVE_MIN:
+				var to_p := p.global_position - ship.global_position
+				var closing := (p.velocity - ship.velocity).dot(-to_p.normalized())
+				if closing > 1.0 and to_p.length() / closing < 1.2:
+					_request("reactive_plating")
+					break
 	if near_unclaimed > 0 and (near_unclaimed > pd or hurt or rng.randf() < 0.15):
 		_request("interceptors")
 	# Boosters: a backward Kick (away from the target) when closing 200 m/s faster than it ever

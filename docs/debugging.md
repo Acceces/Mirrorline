@@ -24,6 +24,7 @@ Pass after `--` (parsed in `scripts/main.gd`):
 | `--joust` | With `--autopilot`: the player flies high-speed passes (burns at the target to 3.5 km/s closing, coasts nose-on through, turns back from 25 km), like the user's logged fights (`ai.md`) |
 | `--swarm-every=SEC` | With `--autopilot`: the player launches its Missile Swarm (if fitted and ready) every SEC s from 6 s, to test the AI's missile defence (`ai.md`) |
 | `--fight-log` | Write a fight log even with `--autopilot` (`fight_log.md`) |
+| `--replay-speed=N` | Play a watched replay at a fixed speed N (with `--replay-file`; performance tests, e.g. with `--perf`) |
 | `--replay-file=PATH` | Watch a replay saved with a fight log; with `--exit-on-end --replay-test`, check it at full speed (`fight_log.md`) |
 | `--replay-test` | With `--exit-on-end`: after the battle, replay it at full speed and report `MATCH` / `MISMATCH` (`replay.md`) |
 - `--rewind-test` (with `--replay-test`): after the replay ends, restore the middle rewind snapshot and replay to the end again; both ends must MATCH (`docs/replay.md`, Rewind).

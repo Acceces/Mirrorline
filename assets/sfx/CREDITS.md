@@ -19,7 +19,7 @@ supplied by the project owner, 2026-12-16) for `drive_ignite`, `drive_loop`, `dr
 | [611449](https://freesound.org/s/611449/) | M61A2 Minigun | Seidhepriest | `autocannon_loop`, `autocannon_tail` (user's pick, 2026-12-17) |
 | [398213](https://freesound.org/s/398213/) | CAS Missile Launching | morganpurkis | `missile_launch`, `interceptor_launch`, `swarm_launch` |
 | [803852](https://freesound.org/s/803852/) | Rocket launch | Sanderboah | the main drive 2026-12-08 to 2026-12-16 (source kept, no longer used) |
-| [131302](https://freesound.org/s/131302/) | release_air_pffft | reg7783 | `rcs_puff` |
+| [131302](https://freesound.org/s/131302/) | release_air_pffft | reg7783 | `rcs_puff`, `thruster_burst` (0.8x, with a synthesised burst and knock; 2026-12-17) |
 | [209772](https://freesound.org/s/209772/) | Metal Boom | Johnnyfarmer | `hit_metal`, `hit_metal_short` (hits on our own hull; user's pick, 2026-12-09) |
 | [155576](https://freesound.org/s/155576/) | Impact on a mast recorded by a contact microphone | felix.blume | `hull_stress`, `hull_stress_2` (heavy damage at once; user's pick, 2026-12-09) |
 | [71274](https://freesound.org/s/71274/) | Dull Decompression Punch Impact Explodes | qubodup | all four hits |

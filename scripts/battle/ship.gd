@@ -33,6 +33,8 @@ const AFTERSHOCKS := [1.43, 1.68, 2.20, 2.76]
 ## Chain reaction before the blast (2026-12-17, user): battle-seconds after the kill of the pops
 ## that run along the hull, from one end toward the other (presentation only).
 const CHAIN_POPS := [0.10, 0.22, 0.32, 0.42]
+## Wreck chunks' outward speed from the blast (m/s; small bits 1.5x).
+const CHUNK_SPEED := Vector2(220.0, 480.0)
 var _pop_i := 0
 var _pop_from := 1.0
 ## The wreck tear, cut on a worker thread while crippled (WreckCutter.Job; presentation only).
@@ -75,6 +77,9 @@ var _flare_spray_t := 0.0
 ## seconds the main drive stays cold after it.
 var boost_dir := Vector3.ZERO
 var overburn_left := 0.0
+## Thruster Overburn running (s left) and Reactive Plating armed (s left; 0 once a hit spent it).
+var thruster_overburn_left := 0.0
+var plating_left := 0.0
 var drive_cold_left := 0.0
 ## Orientation the attitude controller steers toward.
 var desired_basis := Basis.IDENTITY
@@ -258,6 +263,8 @@ func _update_abilities(dt: float) -> void:
 			var n := mini(2, _swarm_left)
 			_swarm_left -= n
 			battle.launch_swarm(self, n)
+	thruster_overburn_left = maxf(thruster_overburn_left - dt, 0.0)
+	plating_left = maxf(plating_left - dt, 0.0)
 	if overburn_left > 0.0:
 		overburn_left -= dt
 		if overburn_left <= 0.0:
@@ -310,6 +317,11 @@ func _update_abilities(dt: float) -> void:
 					battle.on_boost(self, d, 1.0, d * Ability.KICK_DV)
 				"overburn":
 					overburn_left = float(a.def().get("duration", 3.0))
+				"thruster_overburn":
+					thruster_overburn_left = float(a.def().get("duration", 1.5))
+					battle.on_thruster_overburn(self)
+				"reactive_plating":
+					plating_left = float(a.def().get("duration", 3.0))
 	ability_requests.clear()
 	boost_dir = Vector3.ZERO
 
@@ -357,15 +369,15 @@ func _update_rotation(dt: float) -> void:
 	if q_err.w < 0.0:
 		q_err = -q_err
 	var angle := q_err.get_angle()
-	var max_rate := deg_to_rad(hull.max_turn_rate)
-	var acc := deg_to_rad(hull.turn_accel)
+	var max_rate := deg_to_rad(hull.max_turn_rate) * turn_mult()
+	var acc := deg_to_rad(hull.turn_accel) * turn_mult()
 	var desired_w := Vector3.ZERO
 	if angle > 0.0005:
 		# Bang-bang attitude control: fastest turn that can still stop on the target.
 		desired_w = q_err.get_axis().normalized() * minf(max_rate, sqrt(2.0 * acc * angle))
 	var w_before := angular_velocity
 	angular_velocity = angular_velocity.move_toward(desired_w, acc * dt)
-	# Angular acceleration in ship space: what the attitude thrusters are doing (RCS visuals).
+	# Angular acceleration in ship space: what the RCS thrusters are doing (their visuals).
 	if dt > 0.0:
 		_ang_accel_local = current.inverse() * ((angular_velocity - w_before) / dt)
 	var w_len := angular_velocity.length()
@@ -380,7 +392,7 @@ func _update_translation(dt: float) -> void:
 	var kick := Vector3.ZERO
 	drive_throttle = 0.0
 	# Propellant is unlimited in battle (permanent since 2026-12-07, docs/ships.md).
-	accel = thrust_input.limit_length(1.0) * hull.rcs_accel
+	accel = thrust_input.limit_length(1.0) * hull.rcs_accel * (Ability.THRUSTER_OVERBURN_MULT if thruster_overburn_left > 0.0 else 1.0)
 	var mult := drive_mult()
 	if main_drive and mult <= 0.0:
 		pass  # Overburn's cold drive: no thrust.
@@ -401,6 +413,12 @@ func _update_translation(dt: float) -> void:
 	last_accel = accel
 	velocity += accel * dt + kick
 	global_position += velocity * dt
+
+
+## Turn rate and turn acceleration multiplier: Thruster Overburn drives the turn harder too
+## (2026-12-17, user).
+func turn_mult() -> float:
+	return Ability.THRUSTER_OVERBURN_TURN if thruster_overburn_left > 0.0 else 1.0
 
 
 ## Main-drive thrust multiplier from Boosters: 0 while the drive is cold, Overburn's while it runs.
@@ -433,6 +451,11 @@ func take_damage(amount: float, at: Vector3, src: WeaponDef = null) -> float:
 		return 0.0
 	var raw := amount
 	amount *= armour_factor(src)
+	# Reactive Plating (2026-12-17): an armed plate takes most of the next heavy hit and is spent.
+	if plating_left > 0.0 and raw >= Ability.REACTIVE_MIN:
+		amount *= 1.0 - Ability.REACTIVE_CUT
+		plating_left = 0.0
+		battle.on_plating(self, at)
 	if armour and armour.ar_ablate_start > 0.0:
 		ablated += raw
 	integrity -= amount
@@ -650,10 +673,14 @@ func _break_apart() -> void:
 		w.global_transform = Transform3D(_model.global_basis.orthonormalized(), _model.global_transform * local)
 		var out := (w.global_position - centre)
 		out = out.normalized() if out.length_squared() > 1.0 else Fx.vrand_unit()
+		# Spread: chunks near the middle would otherwise barely move sideways.
+		out = (out * 0.75 + Fx.vrand_unit() * 0.55).normalized()
 		var small := chunk.size() <= 2
-		# Violent (2026-12-06): chunks are blown out hard and tumble fast; small bits fastest.
-		var kick := out * Fx.vrand_range(50.0, 130.0) * (2.0 if small else 1.0) + Fx.vrand_unit() * 25.0
-		var spin := Fx.vrand_unit() * Fx.vrand_range(0.8, 2.2) * (2.5 if small else 1.0)
+		# Blown outward (2026-12-17, user: "make the chunks explode outward instead of drifting
+		# away"; 50-130 m/s since 2026-12-06): 220-480 m/s, small bits 1.5x, tumbling fast. No drag
+		# in space, so they keep it and clear the scene within seconds.
+		var kick := out * Fx.vrand_range(CHUNK_SPEED.x, CHUNK_SPEED.y) * (1.5 if small else 1.0) + Fx.vrand_unit() * 40.0
+		var spin := Fx.vrand_unit() * Fx.vrand_range(1.5, 3.5) * (2.0 if small else 1.0)
 		var lo: float = bounds[ci][0]
 		var hi: float = bounds[ci][1]
 		w.setup(battle, chunk, velocity + kick, spin, Fx.vrand_range(0.7, 1.0),
@@ -711,6 +738,9 @@ var rcs_level := 0.0
 var _ang_accel_local := Vector3.ZERO
 static var _rcs_mesh: CylinderMesh
 static var _rcs_mat: ShaderMaterial
+## The same jets burning hot (Thruster Overburn, 2026-12-17): swapped in while it runs.
+static var _rcs_mat_hot: ShaderMaterial
+var _rcs_hot := false
 static var _rcs_core_mat: ShaderMaterial
 
 
@@ -729,6 +759,8 @@ func _build_rcs() -> void:
 		_rcs_mat.shader = sh
 		_rcs_mat.set_shader_parameter("energy", 0.85)
 		_rcs_mat.set_shader_parameter("opacity", 0.65)
+		_rcs_mat_hot = _rcs_mat.duplicate() as ShaderMaterial
+		_rcs_mat_hot.set_shader_parameter("hot", 1.0)
 		_rcs_core_mat = ShaderMaterial.new()
 		_rcs_core_mat.shader = sh
 		_rcs_core_mat.set_shader_parameter("energy", 1.0)
@@ -770,7 +802,7 @@ func _build_rcs() -> void:
 ## ship is turning. Constant-rate turns need no thrust, so jets fire as turns start and stop.
 func _update_rcs(dt: float) -> void:
 	var a := _ang_accel_local.length()
-	var acc_max := deg_to_rad(hull.turn_accel)
+	var acc_max := deg_to_rad(hull.turn_accel) * turn_mult()
 	var strength := clampf(a / maxf(acc_max, 0.001), 0.0, 1.0)
 	var adir := _ang_accel_local / a if a > 0.0001 else Vector3.ZERO
 	# Translation (RCS keys): nozzles whose exhaust points away from the thrust fire too.
@@ -778,6 +810,11 @@ func _update_rcs(dt: float) -> void:
 	var tstr := clampf(tl.length(), 0.0, 1.0)
 	var tdir := tl / tl.length() if tl.length() > 0.001 else Vector3.ZERO
 	var level := 0.0
+	var hot := thruster_overburn_left > 0.0 and alive
+	if hot != _rcs_hot:
+		_rcs_hot = hot
+		for j: Array in _rcs_jets:
+			(j[0] as MeshInstance3D).material_override = _rcs_mat_hot if hot else _rcs_mat
 	for j: Array in _rcs_jets:
 		var mi: MeshInstance3D = j[0]
 		var want := 0.0
@@ -796,7 +833,7 @@ func _update_rcs(dt: float) -> void:
 		mi.visible = k > 0.03
 		if mi.visible:
 			var d: Vector3 = j[2]
-			var length := hull.rcs_jet_length * k * Fx.vrand_range(0.85, 1.15)
+			var length := hull.rcs_jet_length * k * Fx.vrand_range(0.85, 1.15) * (2.2 if thruster_overburn_left > 0.0 else 1.0)
 			var w := 0.6 + 0.6 * k
 			mi.transform = Transform3D(FireControl.look_basis(d, Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT) * Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3(w, length, w)), (j[1] as Vector3) + d * length * 0.5)
 	rcs_level = level

@@ -11,6 +11,7 @@ extends Node
 ##   --joust              with --autopilot: the player flies high-speed passes (AI tuning test)
 ##   --swarm-every=SEC    with --autopilot: the player launches its swarm every SEC s (AI test)
 ##   --fight-log          write a fight log even with --autopilot (docs/fight_log.md)
+##   --replay-speed=N     play a watched replay at a fixed speed N (performance tests)
 ##   --replay-file=PATH   watch a replay saved with a fight log (with --replay-test: check it at full speed)
 ##   --rewind-test        with --replay-test: then rewind to the middle snapshot and replay to
 ##                        the end again (both ends must MATCH; docs/replay.md "Rewind")
@@ -187,6 +188,7 @@ func start_replay(data: ReplayData, check := false) -> void:
 	b.replay = data
 	b.replay_check = check
 	b.debug_rewind_test = _args.has("rewind-test")
+	b.debug_replay_speed = float(_args.get("replay-speed", "0"))
 	b.debug_log = _args.has("log")
 	b.debug_perf = _args.has("perf")
 	b.finished.connect(_on_battle_finished)

@@ -228,8 +228,8 @@ The drive light and lens flares use the core colour.
 
 **Overburn** (2026-12-17, user): besides the 1.6x longer, 1.3x wider plume, the drive gets a large lens flare (`LensFlares`: strength x3, at least 2.2 by apparent size from any side, capped at 4; thicker, brighter spikes plus the anamorphic streak and ghosts, which a drive otherwise doesn't get). While the drive is **cold** after it, the glowing discs inside the engine bell (hull parts tagged `drive_core`, `Ship._drive_cores`) go dark.
 
-## Attitude-thruster (RCS) puffs (2026-12-06)
-Ships have no translation RCS, but their attitude thrusters are shown. `Ship._update_rcs` takes the
+## RCS thruster puffs (2026-12-06)
+Ships have no translation RCS, but their RCS thrusters are shown. `Ship._update_rcs` takes the
 ship's **angular acceleration** from the attitude controller (`_update_rotation`) and fires every
 nozzle whose torque helps it: each thruster block (`HullDef.rcs_ports`; empty = eight default
 blocks at the hull corners) has nozzles up, down, outward, forward and aft, and a nozzle fires
@@ -245,3 +245,5 @@ Look: a cone (`rcs_jet_length`, Harrow 6.5 m) with `shaders/rcs_jet.gdshader`: a
 and dimmed when seen end-on, plus a short denser core. Additive jets were tried first and bloomed
 into white blobs over the sunlit hull (bloom starts at 1.2). The Harrow's ports are its eight
 modelled thruster quads (`tools/harrow_model.py`; keep the two in sync).
+
+**Thruster Overburn** (2026-12-17, user): the RCS puffs burn hot while it runs (`rcs_jet.gdshader` `hot`, `Ship._rcs_mat_hot`): a white core near the nozzle that blooms, 2.2x longer, and a small lens flare on each firing nozzle (`LensFlares.THRUSTER_OB_FLARE`).

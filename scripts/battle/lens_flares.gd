@@ -10,6 +10,8 @@ extends CanvasLayer
 ## Elements per source: a soft core glow, a long horizontal anamorphic streak (blue-tinted),
 ## and, for strong sources, ghost reflections along the line through the screen centre.
 
+## Lens flare strength on each firing RCS nozzle during Thruster Overburn.
+const THRUSTER_OB_FLARE := 0.35
 const STREAK_TINT := Color(0.55, 0.72, 1.0)
 ## "spikes": soft glow + four-point diffraction spikes (the reference look, default).
 ## "anamorphic": glow + long horizontal streak + ghost reflections.
@@ -114,6 +116,21 @@ func _process(delta: float) -> void:
 				k = maxf(k * OVERBURN_FLARE, OVERBURN_FLARE_MIN * size_k)
 			if k > 0.03:
 				_sources.append({"screen": sp, "color": s.hull.drive_color, "strength": minf(k, OVERBURN_FLARE_MAX if over else 1.3), "ghosts": (facing > 0.85 and k > 0.6) or over, "big": over})
+
+	# Thruster Overburn (2026-12-17, user: more feedback): a small flare on every firing RCS nozzle.
+	for s in battle.ships:
+		if not s.alive or s.thruster_overburn_left <= 0.0:
+			continue
+		for j: Array in s._rcs_jets:
+			var lvl: float = j[4]
+			if lvl < 0.3:
+				continue
+			var wp: Vector3 = s.global_transform * (j[1] as Vector3)
+			if cam.is_position_behind(wp):
+				continue
+			var jp := cam.unproject_position(wp)
+			if Rect2(Vector2.ZERO, vs).grow(60).has_point(jp):
+				_sources.append({"screen": jp, "color": Color(0.9, 0.95, 1.0), "strength": THRUSTER_OB_FLARE * lvl, "ghosts": false})
 
 	# Missile motors (small, while burning) and rounds whose weapon asks for an in-flight flare
 	# (WeaponDef.tracer_flare: the railgun's blue slug).

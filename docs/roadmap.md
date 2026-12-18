@@ -90,7 +90,7 @@ encounters (drones, escorts, missile platforms) with the map layer.
 
 ## Later
 - (System damage dropped 2026-12-07: ships die too fast for it to matter, `abilities.md`)
-- Map layer (`map.md`), then meta progression and ascension tiers
+- Map layer (`map.md`): since 2026-12-17 a **flagship** with sortie ships, named pilots, flagship upgrades per run and defence / boss battles where the flagship is in the fight (an AI-flown big hull); then meta progression (unlockable starting flagships) and ascension tiers
 
 ## Open questions
 - Map: how transfer costs interact with "no run-level fuel" (decision 14)

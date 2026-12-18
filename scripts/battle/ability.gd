@@ -78,21 +78,63 @@ const DEFS := {
 		"pros": ["2 charges", "Effective against railgun shots", "Breaks the lock of missiles close in"],
 		"cons": ["One charge back every 20 s"],
 	},
+	# Renamed from "Overburn" 2026-12-17 (user); the id stays "overburn".
 	"overburn": {
 		"category": "boosters",
-		"name": "Overburn",
-		"short": "OVERBURN",
-		"abbr": "OVB",
+		"name": "Engine Overburn",
+		"short": "ENG OVERBURN",
+		"abbr": "EOB",
 		"duration": 3.0,
 		"cooldown": 20.0,
 		"desc": "Main drive at four times thrust for 3 s, then cold for 3 s.",
 		"pros": [],
 		"cons": ["No main drive for 3 s after"],
 	},
+	# Thruster Overburn (2026-12-17, user): the RCS thrusters at THRUSTER_OVERBURN_MULT x for
+	# a moment, toward the held movement keys (the AI's dodge). A dodge started before a railgun
+	# shot (its lead lags, WeaponMount.RAIL_VEL_LAG) rather than Kick's instant push after it.
+	"thruster_overburn": {
+		"category": "boosters",
+		"name": "Thruster Overburn",
+		"short": "THR OVERBURN",
+		"abbr": "TOB",
+		"duration": 1.5,
+		"cooldown": 1.5,
+		"charges": 4,
+		"recharge": 8.0,
+		"desc": "RCS thrusters at six times thrust for 1.5 s, toward the held movement keys. The ship turns twice as fast meanwhile.",
+		"pros": ["4 charges"],
+		"cons": ["One charge back every 8 s"],
+	},
+	# Reactive Plating (2026-12-17, user): armed for a few seconds, it takes most of the next
+	# heavy hit (REACTIVE_MIN damage or more: a railgun slug, a guided missile) and is spent.
+	"reactive_plating": {
+		"category": "countermeasures",
+		"name": "Reactive Plating",
+		"short": "PLATING",
+		"abbr": "RPL",
+		"event": "armed",
+		"duration": 3.0,
+		"cooldown": 3.0,
+		"charges": 2,
+		"recharge": 25.0,
+		"desc": "Arms explosive plates that blunt the next heavy hit within 3 s.",
+		"pros": ["2 charges", "Takes 70% off a hit of 30 damage or more"],
+		"cons": ["One charge back every 25 s", "No effect on lighter hits"],
+	},
 }
 ## Boosters: Kick's push (m/s; Retro, removed 2026-12-17, cancelled up to 400); Overburn's main-drive
 ## multiplier and the seconds the drive stays cold after it.
 const KICK_DV := 300.0
+## Thruster Overburn: RCS thruster thrust multiplier while it runs.
+## x6 and 4 charges at one per 8 s since 2026-12-17 (user; was x5, 2 per 20 s like Kick, which made
+## it strictly worse): Kick is two perfect late dodges, this an answer to every shot if timed.
+const THRUSTER_OVERBURN_MULT := 6.0
+## ...and its turn rate and turn acceleration multiplier (2026-12-17, user).
+const THRUSTER_OVERBURN_TURN := 2.0
+## Reactive Plating: the smallest hit it answers, and the share of that hit it takes away.
+const REACTIVE_MIN := 30.0
+const REACTIVE_CUT := 0.7
 const OVERBURN_MULT := 4.0  # 2.0 until 2026-12-17 (user: quadruple)
 const OVERBURN_COLD := 3.0
 ## Kick breaks the lock of every missile homing on the ship within this range: the

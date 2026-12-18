@@ -52,16 +52,16 @@ Answers from the design discussion of 2026-12-05. Add new rows when decisions ar
 | 13 | Resources | Heat (propellant unlimited in battle since 2026-12-07), magazines with reload, finite missiles per battle |
 | 14 | Map fuel | No run-level propellant for now |
 | 15 | Slots | Hardpoints by size S / M / L / XL (2026-12-06): weapons fit their size or larger, missiles fit any and scale with it. Mount type (spinal / turret / launcher) is geometry only. Modules + one utility slot not built |
-| 16 | Refit | Only at stations |
+| 16 | Refit | Only at stations **Superseded 2026-12-17 (FS): sortie ships are refitted and repaired on the flagship (takes time); the flagship is repaired and resupplied at stations and events.** |
 | 17 | Roster | Railgun, guided missiles, laser, flak, autocannon (+ interceptor missiles for PD) |
 | M | PD | Flak, interceptor missiles and (since 2026-12-06) the autocannon have a PD mode that targets incoming missiles |
 | 18 | Aiming | Targeting computer guides weapons; player picks the aim point in the telescope window |
 | 19 | Battles | Mix of squads, rival duels, capital bosses |
 | 20 | Objectives | Destroy-all first |
 | 21 | Arena | Empty, no boundary yet |
-| 22/23 | Allies/pause | No wingmen, no tactical pause |
+| 22/23 | Allies/pause | No wingmen, no tactical pause **22 superseded 2026-12-17 (FS): a flagship with sortie ships; fights stay one-on-one duels, fought one after another.** No tactical pause stands. |
 | 24 | Map style | **Option 3 locked**: hybrid orbital chart (`map.md`) |
-| 29 | Saves | Autosave at map nodes, no save-scumming |
+| 29 | Saves | Autosave at map nodes, no save-scumming (what ends a run is **open** since 2026-12-17, FS) |
 | 31/32 | Meta | Mostly breadth unlocks; ascension-style difficulty tiers: yes |
 | 33-35 | Presentation | Basic primitive models, silent, keyboard + mouse |
 | 36 | Data | Godot Resources (`.tres`) |
@@ -73,7 +73,9 @@ Answers from the design discussion of 2026-12-05. Add new rows when decisions ar
 | LOG | Fight logs | 2026-12-17 (user: analyse the games played to tune the AI against the strategies it loses to): every battle the player flies writes a log (0.1 s samples of both ships, shots, hits, gear, the AI's intent) and its replay to the user folder; `tools/fight_report.py` summarises them and draws each fight (`fight_log.md`); first use the same day: the AI barely shot back against high-speed passes, so its defensive nose swings were cut back and it shoots through passes (`ai.md`) |
 | XR | Hidden enemy silhouette | 2026-12-17 (user): an enemy ship hidden behind an object (such as the player's ship) shows its silhouette through it, in red (`visual_style.md`) |
 | EX | Explosion look | 2026-12-17 (user): ship deaths get a chain reaction of pops before the blast, a sharper blast (small short flashes, strong flare, a ring of glints), wreck chunks glowing only at their torn ends, and venting jets; then chunks torn along jagged surfaces instead of split between whole parts (`ships.md`, `visual_style.md`) |
+| SD | Ship destroyed moment | 2026-12-17 (user picked options 1 and 2): a kill pulls the camera back to frame the wreck; the player's death cuts to black (static, "SIGNAL LOST", muffled sound); the end panel waits until the moment has played (`hud.md`, `camera.md`) |
 | GQ | Gear charges in quick succession | 2026-12-17 (user): 0.15 s between charges of interceptors, flares and Kick (was 0.3 / 1 / 1 s), presses during the gap buffered for 0.4 s; recharges unchanged (`abilities.md`) |
+| GB | Kick alternatives | 2026-12-17 (user): Thruster Overburn (RCS thrusters x6 for 1.5 s, 4 charges at one per 8 s: a dodge before every shot, where Kick is two perfect dodges after it; x5 with 2 per 20 s at first, which made it strictly worse than Kick) and Reactive Plating (takes 70% off the next heavy hit); Overburn renamed Engine Overburn; a Spoofer (EW against the firing solution) rejected as a low-skill option a competent player would rarely use (`abilities.md`) |
 | RG | Combat range | Stretched 5x (2026-12-06): fights at ~3–20 km, spawn 25–32 km, railgun 35 km, missiles 45 km; muzzle speeds unchanged so long shots take seconds; AI skips hopeless shots |
 | VS | 3D look | Match *The Lunar War* teaser (YouTube LEpm1_j1dYM, weapon effects 1:02–1:25): near-monochrome hard-lit grade, hair-thin tracers, dim red lasers, fragment glint clouds, short engine glows (`visual_style.md`) |
 | DU | Encounter format | 2026-12-06: **one-on-one duels** — a gauntlet of duels with occasional exceptions (drones, escort, missile platform); opponents are peer hulls + pilot profiles; duel AI gets RCS dodging, range control, weapon discipline and reads the player; duels last 60–120 s. Plan: `duels.md` |
@@ -89,6 +91,7 @@ Answers from the design discussion of 2026-12-05. Add new rows when decisions ar
 | DC | Decentralisation | 2026-12-13 (user): disputes settled by formal champion duels (the in-world reason fights are duels); law ends at the hull, blacklists per network; information slow and local; protection private (escorts, mercenaries, insurers and their hunters); many small factions generated per run (`lore.md`) |
 | BC | Beam credits | 2026-12-13 (user): one currency per faction, non-transferable (a quota on the ship's beacon registration); credits spent, standing (lifetime earned) unlocks tiers; stealing by raids, beam theft or duels; barter as the universal fallback (`lore.md`, `map.md`) |
 | SB | Run structure | 2026-12-13 (user): the middle path, a **sandbox inside each run** (open, systemic, generated factions, contracts, duels, raids); **long runs** (several hours); **permadeath** and **one ship** kept; meta progression between runs (`map.md`) |
+| FS | Flagship campaign | 2026-12-17 (user): the player commands a flagship on the map that sends sortie ships (one named pilot each) to points of interest; the flagship moves between regions by beamed transfer, sorties take time and several can go out at once; fights are duels one after another (spare ships as extra lives), enemies bring visible reserves by location and difficulty; a lost ship loses its hull, modules, gear and pilot (no wreck recovery); pilots are named, can die, grow through perks on ship systems (never aim or dodging); the flagship can be attacked (raids, a hunter fleet as the clock, defence battles, flagship-vs-flagship bosses); upgrades are per run, meta progression unlocks starting flagships; what ends a run is open (`map.md`) |
 | MG | Module groups | 2026-12-15 (user): Harrow gets one **fire control** slot (removed the same day, see MV) (Standard, Aggressive (was Predictive), Precise (was Conservative), Salvo; PD Priority removed the same day) and one **armour** slot (Standard (was Plating), Whipple Shield, Ablative with later hits above normal, Thin, Thick (mirror of Thin) added the same day); sensors put off (`modules.md`) |
 | MV | Modules must be visible in play | 2026-12-15 (user): a module group only goes in if the player can see or feel it working in a fight within seconds. Fire control removed (too abstract; its Salvo duplicated Missile Swarm), sensors rejected; engines and armour stay (`modules.md`) |
 | MS | Same modules on every ship | 2026-12-15 (user): every ship has the same module groups and slot counts (`ModuleDef.SLOTS`); only hardpoints, cells and countermeasures differ per hull. Damage control and charge rack added; no Frame group, no weapon-tied modules (`modules.md`) |

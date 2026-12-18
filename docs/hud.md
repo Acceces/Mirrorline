@@ -21,7 +21,7 @@ ring, the target on the right, each half the mirror of the other (`_draw_half(sh
 text only for what needs a decision.
 - **Ring arcs** carry the constant values: per side, Integrity (left = you, right = the target).
   The inner heat arc was removed with heat, 2026-12-08.
-- **Each half:** the ship's name; its Integrity as one large number (tinted by health); (the
+- **Each half:** the ship's name (above the top of the ability chip column since 2026-12-17, user: long opponent names like VETERAN BRAWLER-1 ran into the chips); its Integrity as one large number (tinted by health); (the
   engine module readout under it, 2026-12-09, was removed 2026-12-15, user); (APS pips removed with APS, 2026-12-09); an **event list** that appears only when something happens (`_half_events`);
   a **vertical column** of compact **ability chips** just outside the name / Integrity block
   (key 1 on top; event lines start below the last chip, however many there are), 68 px each (key and a three-letter code from
@@ -53,7 +53,7 @@ text only for what needs a decision.
 - **Centre:** range and closing speed above the ring, warnings stacking over them (a new
   warning flashes the accent colour once: accent text on an accent band, fading to its own
   colour over 0.7 s, `WARN_FLASH_TIME`); below it only
-  the tags that are on (TRACK / MATCH / HOLD, with LOCK); the key hint only for the first 8 s.
+  the tags that are on (TRACK / MATCH / HOLD, with LOCK); (the "F1 Controls  Esc Pause" key hint for the first 8 s was removed 2026-12-17, user: the pause menu has a **Controls** button (F1) between Resume and Abort battle instead).
 - Dropped from the full version: PD, heat and propellant rows, weapon lines while nothing
   happens, idle tags, the permanent key hint.
 - No target: only your half and `No target`.
@@ -138,3 +138,20 @@ flicker, and the HUD layer shakes a few pixels. The pattern re-rolls ~20 times a
 rewinding, fast-forwarding or paused. The fragment starts from `COLOR` (it already holds the
 texture and the MSDF font coverage), so text stays crisp.
 
+## Ship destroyed (2026-12-17, user)
+- **Your death: signal lost.** At the blast (`Ship.CRIPPLE_TIME` after the kill) the view cuts to
+  black: 0.3 s of static (grey bars, thinning out) with the HUD glitch, then black with "SIGNAL LOST"
+  (hostile tint, 26 px at 1080p, flickering now and then); the battle sound drops to a low muffled
+  rumble (`Sfx.muffle`: a 260 Hz low-pass on the Game bus, off again on the next scene). The overlay
+  sits over the HUD and under the end panel (`BattleHUD._draw_signal_lost`). Live battles only: a
+  replay shows the explosion.
+- **Kill: the camera pulls back** (`camera.md`).
+- **On the death screen** the end panel is part of it (same day, user; then "make that ui element
+  look better"): no panel box, no second title, no readouts. Under "SIGNAL LOST" a 470 px hairline
+  with end ticks, then two equal quiet buttons (watch replay, return to setup): frame and corner
+  ticks only, muted text; hovered = accent frame and text over a faint accent tint
+  (`BattleHUD._draw_lost_block`, `LOST_W` / `LOST_H`). It still opens with the panel wipe. The
+  victory and pause panels keep their box and readouts.
+- **The end panel waits** for the moment to play (`_end_panel_due`): "Targets destroyed" 2.8 s after
+  the kill (`END_PANEL_KILL`), "Ship lost" 1.2 s after the cut to black (`END_PANEL_LOST`); pause
+  and abort open it at once. (It opened at the kill until then.)

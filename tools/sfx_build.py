@@ -308,6 +308,22 @@ def railgun_shot():
 	return fade(mix(near, *wet), 0.0005, 0.9)
 
 
+def thruster_burst():
+	"""Thruster Overburn firing (2026-12-17, user: more feedback): a hard cold-gas blast. The RCS
+	puff recording (131302) at 0.8x, a bright noise burst and a 120 -> 60 Hz knock, saturated so
+	it hits at once; ~0.45 s."""
+	puff = norm(src(131302, 0.0, 0.55, "asetrate=%d,aresample=%d,highpass=f=200,lowpass=f=6000" % (int(SR * 0.8), SR)))
+	burst = crunch(0.4, 0.09, 5000)
+	knock = thump(120, 60, 0.35, 0.07)
+	return fade(saturate(mix(puff, gain(burst, -2), gain(knock, -3)), 1.6), 0.001, 0.2)
+
+
+def thruster_cutoff():
+	"""Thruster Overburn running out: the jets choking off, a high hiss falling away in 0.3 s."""
+	hiss = highpass(noise(0.35, decay=0.08), 1500)
+	return fade(gain(lowpass(hiss, 7000), -2), 0.002, 0.15)
+
+
 def railgun_powerdown():
 	"""Charge dumped (2026-12-17): the charge whine spinning down (0.6 s of the charge loop slid
 	from 1.0x to 0.3x) and a short electric fizzle (jensfelger's 160 kV sliding discharge, 367458)."""
@@ -399,6 +415,8 @@ def build():
 		env = 1.0 if t < 0.1 else math.exp(-(t - 0.1) / 0.32)
 		cut.append(((1.0 - k) * burn[i] + k * rumble[i] * 1.6) * env)
 	save("drive_shutdown", fade(cut, 0.002, 0.3))
+	save("thruster_burst", thruster_burst())
+	save("thruster_cutoff", thruster_cutoff())
 	save("rcs_puff", fade(src(131302, 0.0, 0.55, "highpass=f=300,lowpass=f=4000"), 0.003, 0.25))
 	# RCS hiss while thrusters fire (continuous, 2026-12-09: the puff alone stopped after a
 	# moment, like the autocannon did): the recording's steady 0.42-0.70 s stitched into 2 s, over

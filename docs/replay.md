@@ -40,7 +40,7 @@ plays back exactly as it happened, from any camera, at any speed.
 | Key | Action |
 |---|---|
 | Space | Pause / resume |
-| ← / → (hold) | **Rewind / fast-forward** (2026-12-08, user), each ramping 2x -> 8x over ~1 s; release returns to 1x. Both work while paused too (fast-forward since 2026-12-13, user): the replay steps while the key is held and stays paused where it stopped. The bar shows `<< 8x` / `>> 8x`. (Earlier the same day they skipped 10 s, which froze while simulating; before that they changed the playback speed.) See "Rewind" below |
+| ← / → (hold) | **Rewind / fast-forward** (2026-12-08, user), each ramping 2x -> 8x over ~1 s; release returns to 1x. Both work while paused too (fast-forward since 2026-12-13, user): the replay steps while the key is held and stays paused where it stopped. The bar shows `<< 8x` / `>> 8x`. (Earlier the same day they skipped 10 s, which froze while simulating; before that they changed the playback speed.) See "Rewind" below. **Smooth since 2026-12-17** (user: 8x was laggy): a watched replay spends at most `Battle.REPLAY_FRAME_BUDGET_MS` (10 ms) simulating per shown frame and drops what doesn't fit instead of carrying it over (a slow frame used to owe more steps, so the next was slower still: ~19 fps with 150-260 ms frames in busy moments of a 144 fps recording; now ~65 fps, frames under ~22 ms). Busy moments play a little under the chosen speed. `--replay-speed=N` plays at a fixed speed for tests |
 | Tab | Switch the point of view to the next ship: camera and HUD |
 | F | Free camera on / off |
 | V | Technical mode on / off (below) |

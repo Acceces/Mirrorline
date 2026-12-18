@@ -83,6 +83,13 @@ func _ready() -> void:
     _treat_bus("Ship", SHIP_EQ, SHIP_LOWPASS, SHIP_REVERB)
     var ext := _treat_bus("External", EXT_EQ, EXT_LOWPASS, EXT_REVERB)
     AudioServer.set_bus_volume_db(ext, EXT_DB)
+    # Signal lost (2026-12-17, the player's death, muffle()): a low-pass on the Game bus, off until then.
+    var game_i := AudioServer.get_bus_index("Game")
+    var lp := AudioEffectLowPassFilter.new()
+    lp.cutoff_hz = MUFFLE_HZ
+    AudioServer.add_bus_effect(game_i, lp)
+    _muffle_fx = AudioServer.get_bus_effect_count(game_i) - 1
+    AudioServer.set_bus_effect_enabled(game_i, _muffle_fx, false)
     var boom := _treat_bus("Explosion", BOOM_EQ, BOOM_LOWPASS, BOOM_REVERB)
     AudioServer.set_bus_volume_db(boom, 3.0)
     AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Ambience"), -14.0)
@@ -269,6 +276,19 @@ func fade_scene() -> void:
 ## The new scene is in (the transition's midpoint): its sound may play again.
 func scene_changed() -> void:
     leaving = false
+    muffle(false)
+
+
+## Signal lost (2026-12-17, user): the player's ship is gone and the view cut to black, so the
+## battle's sound drops to a low, muffled rumble (low-pass at MUFFLE_HZ on the Game bus).
+const MUFFLE_HZ := 260.0
+var _muffle_fx := -1
+
+
+func muffle(on: bool) -> void:
+    if _silent or _muffle_fx < 0:
+        return
+    AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Game"), _muffle_fx, on)
 
 
 ## Fades out a one-shot started by play() (e.g. the drive ignition cut short), if it is still

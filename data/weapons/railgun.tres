@@ -6,7 +6,7 @@
 script = ExtResource("1_wd")
 id = "railgun"
 display_name = "Railgun"
-description = "Magnetic accelerator. Hard to stop, slow to bear."
+description = "Magnetic accelerator. Hard to stop, slow to aim."
 kind = 0
 mount = "spinal"
 damage = 40.0

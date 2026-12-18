@@ -125,6 +125,9 @@ func _ready() -> void:
 	_help_panel.draw_fn = _draw_help_panel
 	_root.add_child(_help_panel)
 
+	# Signal lost (the player's death): over the HUD, under the end panel.
+	_signal_lost = _full_rect_canvas(_draw_signal_lost)
+
 	_center_panel = HudPanel.new()
 	_center_panel.draw_fn = _draw_center_panel
 	_center_panel.gui_input.connect(_on_center_input)
@@ -164,6 +167,66 @@ func _share_material(n: Node) -> void:
 		_share_material(c)
 
 
+## Signal lost (2026-12-17, user: "make the screen cut to black" when the player dies; docs/hud.md):
+## at the player's death blast (Ship.CRIPPLE_TIME after the kill) the view cuts to black after a
+## burst of static and the HUD glitch, "SIGNAL LOST" flickers in, and the sound goes muffled
+## (Sfx.muffle). Live battles only: a replay shows the explosion.
+var _signal_lost: Control
+var _lost_t := -1.0  # seconds since the cut (-1 = not cut)
+const LOST_STATIC := 0.3
+
+
+func _update_signal_lost() -> void:
+	var p := battle.player
+	var cut := battle.replay == null and p != null and not p.alive and p.death_time >= 0.0 \
+			and battle.elapsed >= p.death_time + Ship.CRIPPLE_TIME
+	if cut and _lost_t < 0.0:
+		_lost_t = 0.0
+		_glitch = 1.0
+		Sfx.muffle(true)
+	elif cut:
+		_lost_t = battle.elapsed - p.death_time - Ship.CRIPPLE_TIME
+	_signal_lost.visible = cut
+	if cut:
+		_signal_lost.queue_redraw()
+
+
+func _draw_signal_lost(c: Control) -> void:
+	var vs := c.size
+	c.draw_rect(Rect2(Vector2.ZERO, vs), Color(0, 0, 0, 1))
+	if _lost_t < LOST_STATIC:
+		# Static: scattered grey bars and specks, thinning out.
+		var k := 1.0 - _lost_t / LOST_STATIC
+		for i in int(260 * k) + 40:
+			var y := Fx.vrandf() * vs.y
+			var h := Fx.vrand_range(1.0, 4.0)
+			var x := Fx.vrandf() * vs.x
+			var w := Fx.vrand_range(20.0, vs.x * 0.4)
+			c.draw_rect(Rect2(x - w * 0.5, y, w, h), Color(0.8, 0.8, 0.77, Fx.vrand_range(0.15, 0.8) * k))
+		return
+	# The caption fades in and flickers now and then.
+	var a := clampf((_lost_t - LOST_STATIC) / 0.4, 0.0, 1.0)
+	if Fx.vrandf() < 0.06:
+		a *= 0.4
+	var col := Color(UiStyle.HOSTILE.lerp(UiStyle.TEXT, 0.3), a)
+	var unit := vs.y / 1080.0
+	_stext(c, Vector2(0, vs.y * 0.5), "Signal lost", col, int(26 * unit), true, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+
+
+## The end panel waits until the moment has played (2026-12-17): ~2.8 s after a kill (blast and
+## the camera pulling back), ~1.2 s after the cut to black when the player dies.
+func _end_panel_due() -> bool:
+	var since := battle.elapsed - battle._end_time
+	match battle.result:
+		"victory":
+			return since >= END_PANEL_KILL
+		"defeat":
+			return since >= Ship.CRIPPLE_TIME + END_PANEL_LOST
+	return true
+const END_PANEL_KILL := 2.8
+const END_PANEL_LOST := 1.2
+
+
 func _process(delta: float) -> void:
 	_update_glitch(delta)
 	var vs := _root.size
@@ -173,10 +236,17 @@ func _process(delta: float) -> void:
 	_help_panel.open = show_help
 	_help_panel.full_size = Vector2(SHIP_W, UiStyle.HEADER_HEIGHT + UiStyle.PADDING * 2.0 + HELP_ROWS.size() * 20.0)
 	_help_panel.anchor_point = Vector2(UiStyle.GAP, UiStyle.GAP)
-	_center_panel.open = (battle.paused or battle.result != "") and battle.replay == null
+	_center_panel.open = (battle.paused or (battle.result != "" and _end_panel_due())) and battle.replay == null
+	_update_signal_lost()
 	_center_panel.mouse_filter = Control.MOUSE_FILTER_STOP if _center_panel.open else Control.MOUSE_FILTER_IGNORE
-	_center_panel.full_size = Vector2(CENTER_W, 150)
-	_center_panel.anchor_point = Vector2(roundf((vs.x - CENTER_W) * 0.5), roundf(vs.y * 0.18))
+	if _lost_t >= 0.0:
+		# Part of the death screen (2026-12-17, user): a hairline and two quiet buttons under
+		# SIGNAL LOST, no panel box (_draw_lost_block).
+		_center_panel.full_size = Vector2(LOST_W, LOST_H)
+		_center_panel.anchor_point = Vector2(roundf((vs.x - LOST_W) * 0.5), roundf(vs.y * 0.5 + 26.0 * vs.y / 1080.0))
+	else:
+		_center_panel.full_size = Vector2(CENTER_W, 150)
+		_center_panel.anchor_point = Vector2(roundf((vs.x - CENTER_W) * 0.5), roundf(vs.y * 0.18))
 	# Target switch: the bracket sweeps in.
 	if p.target != _last_target:
 		_last_target = p.target
@@ -232,6 +302,9 @@ func _draw_help_panel(c: Control, full: Vector2) -> void:
 
 
 func _draw_center_panel(c: Control, full: Vector2) -> void:
+	if _lost_t >= 0.0:
+		_draw_lost_block(c, full)
+		return
 	# Opaque under the overlap so world markers don't ghost through.
 	c.draw_rect(Rect2(Vector2.ZERO, full), UiStyle.BACKGROUND, true)
 	UiStyle.draw_panel(c, Rect2(Vector2.ZERO, full))
@@ -255,7 +328,34 @@ func _draw_center_panel(c: Control, full: Vector2) -> void:
 		["Hostiles down", "%d / %d" % [down, total]],
 	])
 	UiStyle.draw_rule(c, Vector2(UiStyle.PADDING, y + 16), full.x - UiStyle.PADDING * 2.0)
-	# Key prompts as an equal-width row of buttons (clickable since 2026-12-09, user).
+	_draw_center_prompts(c, full)
+
+
+## The death screen's block under SIGNAL LOST (2026-12-17, user: "make that ui element look
+## better"): no panel, just a hairline with end ticks and two quiet, equal buttons (frame and
+## corner ticks only; accent frame and text when hovered). No readouts, no second title.
+const LOST_W := 470.0
+const LOST_H := 58.0
+
+
+func _draw_lost_block(c: Control, full: Vector2) -> void:
+	var rule_y := 6.0
+	UiStyle.draw_rule(c, Vector2(0, rule_y), full.x)
+	for x: float in [0.0, full.x - 1.0]:
+		c.draw_rect(Rect2(x, rule_y - 3.0, 1.0, 7.0), UiStyle.TICK, true)
+	var prompts := _center_prompts()
+	for i in prompts.size():
+		var r := _prompt_rect(i, prompts.size(), full)
+		var hot := i == _prompt_hover
+		if hot:
+			c.draw_rect(r, Color(UiStyle.ACCENT, 0.08), true)
+		UiStyle.draw_frame(c, r, UiStyle.ACCENT if hot else UiStyle.FRAME, UiStyle.ACCENT if hot else UiStyle.TICK)
+		var text := "%s  |  %s" % [String(prompts[i][0]).to_upper(), String(prompts[i][1]).to_upper()]
+		c.draw_string(UiStyle.caps_font(), Vector2(r.position.x, r.position.y + 20), text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, UiStyle.ACCENT_TEXT if hot else UiStyle.TEXT_MUTED)
+
+
+## Key prompts as an equal-width row of buttons (clickable since 2026-12-09, user).
+func _draw_center_prompts(c: Control, full: Vector2) -> void:
 	var prompts := _center_prompts()
 	for i in prompts.size():
 		var r := _prompt_rect(i, prompts.size(), full)
@@ -270,10 +370,17 @@ func _draw_center_panel(c: Control, full: Vector2) -> void:
 func _center_prompts() -> Array:
 	if battle.result != "":
 		return [[Controls.action_text("watch_replay"), "Watch replay", battle.watch_replay], [Controls.action_text("confirm"), "Return to setup", battle.leave]]
-	return [[Controls.action_text("pause"), "Resume", battle.toggle_pause], [Controls.action_text("confirm"), "Abort battle", battle.leave]]
+	return [[Controls.action_text("pause"), "Resume", battle.toggle_pause],
+		[Controls.action_text("help"), "Controls", func() -> void: show_help = not show_help],
+		[Controls.action_text("confirm"), "Abort battle", battle.leave]]
 
 
 func _prompt_rect(i: int, n: int, full: Vector2) -> Rect2:
+	if _lost_t >= 0.0:
+		# Death screen: edge to edge under the hairline, 10 px apart.
+		var g := 10.0
+		var w := (full.x - g * (n - 1)) / n
+		return Rect2(i * (w + g), full.y - 32.0, w, 32.0)
 	var gap := 6.0
 	var bw := (full.x - UiStyle.PADDING * 2.0 - gap * (n - 1)) / n
 	return Rect2(UiStyle.PADDING + i * (bw + gap), full.y - UiStyle.PADDING - 30.0, bw, 30.0)
@@ -697,7 +804,6 @@ const CHIP_GAP := 96.0
 ## Seconds a new warning's accent flash takes to fade.
 const WARN_FLASH_TIME := 0.7
 ## Seconds the key hint shows at the start of a battle.
-const HINT_TIME := 8.0
 
 
 func _draw_ring(c: Control) -> void:
@@ -767,9 +873,8 @@ func _draw_shared(c: Control, ctr: Vector2, p: Ship, t: Ship) -> void:
 		var tx := ctr.x - (tw - 4.0) * 0.5
 		for tag: String in tags:
 			tx += UiStyle.draw_tag(c, Vector2(tx, ty), tag, true) + 4.0
-	if battle.elapsed < HINT_TIME:
-		var hint_col := Color(UiStyle.TEXT_FAINT, clampf(HINT_TIME - battle.elapsed, 0.0, 1.0))
-		_stext(c, Vector2(ctr.x - 150, ty + 38.0), "F1 Controls    Esc Pause", hint_col, 9, true, HORIZONTAL_ALIGNMENT_CENTER, 300)
+	# (The "F1 Controls  Esc Pause" hint for the first 8 s was removed 2026-12-17, user: Controls is a
+	# button in the pause menu now.)
 
 
 ## One half (side -1 = you, aligned against the ring's left; +1 = the target, mirrored).
@@ -780,7 +885,9 @@ func _draw_half(c: Control, ctr: Vector2, s: Ship, side: float) -> void:
 	var x0 := edge - HALF_W if mine else edge
 	var name_col := UiStyle.FRIENDLY.lerp(UiStyle.TEXT, 0.3) if mine else UiStyle.ACCENT_TEXT
 	# Name, then Integrity as one number (colour follows health). (APS pips removed with APS, 2026-12-09.)
-	_stext(c, Vector2(x0, ctr.y - 34.0), s.display_name, name_col, 10, true, align, HALF_W)
+	# Above the ability chip column (which starts at ctr.y - 44): long names (VETERAN BRAWLER-1)
+	# ran into the chips (2026-12-17, user; was ctr.y - 34).
+	_stext(c, Vector2(x0, ctr.y - 62.0), s.display_name, name_col, 10, true, align, HALF_W)
 	var int_r := s.integrity / s.hull.max_integrity
 	var int_txt := UiStyle.fmt_int(s.integrity)
 	var int_col := UiStyle.health_color(int_r).lerp(UiStyle.TEXT_STRONG, 0.35)

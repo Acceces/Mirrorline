@@ -98,7 +98,7 @@ add("cylinder", (0.6, 0.6, 0.12), (0, 0, 20.5), (0.85, 0.95, 1.0), segments=24, 
 mbox((2.4, 0.35, 0.7), (5.0, 0, 9.0), DARK)
 mbox((8.5, 0.18, 8.5), (10.2, 0, 9.0), (0.32, 0.32, 0.35), rot=(0, 0, 5), tag="radiator")
 
-# --- attitude thruster quads at the four corners, fore and aft (keep in sync with rcs_ports in harrow.tres)
+# --- RCS thruster quads at the four corners, fore and aft (keep in sync with rcs_ports in harrow.tres)
 for (x, y, z) in [(3.6, 2.7, -24.5), (3.6, -2.4, -24.5), (3.9, 2.7, 12.0), (3.9, -2.6, 12.0)]:
     mbox((0.9, 0.9, 0.9), (x, y, z), DARK)
     mbox((0.4, 0.4, 0.25), (x + 0.5, y, z), MID)
