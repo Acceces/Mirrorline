@@ -40,6 +40,11 @@ var _cards: Dictionary = {}        # hardpoint id -> ConsoleCard
 var _hp_sizes: Dictionary = {}     # hardpoint id -> WeaponDef.Size index
 ## Module slots (docs/modules.md): group -> [OptionButton per slot]; group -> option ids.
 var _module_opts: Dictionary = {}
+## Armour thickness step -2..2 (2026-12-18, docs/modules.md) and its slider row.
+var _armour_step := 0
+var _thick_ctrl: Control
+var _thick_label: Label
+const THICK_PAD := 8.0
 var _module_ids: Dictionary = {}
 ## Profile values that modules change: caption -> value Label.
 var _profile_vals: Dictionary = {}
@@ -155,6 +160,9 @@ func _build_ship_panel() -> ConsolePanel:
 		var ids: Array = fitted_mods.get(group, ModuleDef.DEFAULTS.get(group, []))
 		for i in int(ModuleDef.SLOTS[group]):
 			vb.add_child(_module_row(group, i, String(ids[i]) if i < ids.size() else ""))
+		if group == "armour":
+			_armour_step = clampi(int(config.get("armour_thickness", 0)), -2, 2)
+			vb.add_child(_thickness_row())
 	_update_profile()
 
 	_hardpoint_section = ConsoleSection.new("Hardpoints")
@@ -222,6 +230,87 @@ func _module_row(group: String, slot: int, module_id: String) -> ConsoleCard:
 	return card
 
 
+## Armour thickness (2026-12-18): a 5-step slider under the armour picker, drawn in the console
+## style (hairline track, tick per step, a square marker); click or drag snaps to a step.
+func _thickness_row() -> ConsoleCard:
+	var card := ConsoleCard.new(UiStyle.GOOD)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	card.add_child(row)
+	var key := UiStyle.caps_label("thickness", 11, UiStyle.TEXT_STRONG, false)
+	key.custom_minimum_size = Vector2(124, 0)
+	key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(key)
+	_thick_ctrl = Control.new()
+	_thick_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_thick_ctrl.custom_minimum_size = Vector2(0, 28)
+	_thick_ctrl.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_thick_ctrl.draw.connect(_draw_thickness)
+	_thick_ctrl.gui_input.connect(_on_thickness_input)
+	row.add_child(_thick_ctrl)
+	_thick_label = UiStyle.body_label("", 14, UiStyle.TEXT)
+	_thick_label.custom_minimum_size = Vector2(84, 0)
+	_thick_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(_thick_label)
+	return card
+
+
+func _thick_x(i: int) -> float:
+	return THICK_PAD + (_thick_ctrl.size.x - THICK_PAD * 2.0) * float(i) / 4.0
+
+
+func _draw_thickness() -> void:
+	var c := _thick_ctrl
+	var y := roundf(c.size.y * 0.5) + 0.5
+	c.draw_line(Vector2(THICK_PAD, y), Vector2(c.size.x - THICK_PAD, y), UiStyle.TEXT_FAINT, 1.0)
+	for i in 5:
+		var x := roundf(_thick_x(i)) + 0.5
+		c.draw_line(Vector2(x, y - (5.0 if i == 2 else 3.0)), Vector2(x, y + (5.0 if i == 2 else 3.0)), UiStyle.TEXT_MUTED, 1.0)
+	var cur := ModuleDef.thickness_index(_armour_step)
+	c.draw_line(Vector2(_thick_x(2), y), Vector2(_thick_x(cur), y), UiStyle.GOOD, 2.0)
+	var tx := roundf(_thick_x(cur))
+	c.draw_rect(Rect2(tx - 5.0, y - 5.5, 10.0, 10.0), UiStyle.GOOD)
+
+
+func _on_thickness_input(ev: InputEvent) -> void:
+	var press := ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
+	var drag := ev is InputEventMouseMotion and ((ev as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0
+	if not (press or drag):
+		return
+	var x: float = (ev as InputEventMouse).position.x
+	var i := clampi(roundi((x - THICK_PAD) / maxf(_thick_ctrl.size.x - THICK_PAD * 2.0, 1.0) * 4.0), 0, 4)
+	if i - 2 != _armour_step:
+		_armour_step = i - 2
+		_update_profile()
+		_refresh_all()
+
+
+## The armour type's effect at thickness `step` (ModuleDef.scaled_armour), as tooltip lines:
+## [pros, cons]. (Thickness's own toughness is Integrity, shown in the profile.)
+static func _armour_lines(m: ModuleDef, step: int) -> Array:
+	var plating := 1.0
+	var pros: Array = []
+	var cons: Array = []
+	if m != null and m.ar_ablate_start > 0.0:
+		var first := ModuleDef.scaled_armour(m.ar_ablate_start, step) * plating
+		var worn := ModuleDef.scaled_armour(m.ar_ablate_end, step) * plating
+		(pros if first < 1.0 else cons).append("First hits do %d%% damage" % roundi(first * 100.0))
+		(pros if worn < 1.0 else cons).append("Worn through, hits do %d%% damage" % roundi(worn * 100.0))
+		return [pros, cons]
+	var by := {"Autocannon": m.ar_kinetic if m else 1.0, "Railgun": m.ar_railgun if m else 1.0, "Missile": m.ar_missile if m else 1.0}
+	var vals := {}
+	for k: String in by:
+		vals[k] = roundi(ModuleDef.scaled_armour(float(by[k]), step) * plating * 100.0)
+	if vals["Autocannon"] == vals["Railgun"] and vals["Railgun"] == vals["Missile"]:
+		if vals["Railgun"] != 100:
+			(pros if vals["Railgun"] < 100 else cons).append("All hits do %d%% damage" % vals["Railgun"])
+		return [pros, cons]
+	for k: String in vals:
+		if vals[k] != 100:
+			(pros if vals[k] < 100 else cons).append("%s hits do %d%% damage" % [k, vals[k]])
+	return [pros, cons]
+
+
 func _current_modules() -> Dictionary:
 	var out := {}
 	for group: String in _module_opts:
@@ -244,7 +333,7 @@ func _update_profile() -> void:
 			if m != null:
 				fitted.append(m)
 				Tooltips.attach(opt, Tooltips.compose(m.description, Array(m.pros), [], Array(m.cons)))
-	# Same order as Ship: every override, then every multiplier.
+	# Same order as Ship: every override, then every multiplier, then the armour thickness.
 	for pass_i in 2:
 		for m in fitted:
 			var d: Dictionary = m.hull_overrides if pass_i == 0 else m.hull_multipliers
@@ -258,6 +347,38 @@ func _update_profile() -> void:
 						if not causes.has(f):
 							causes[f] = []
 						(causes[f] as Array).append([m.display_name, delta])
+	var tm := ModuleDef.thickness_multipliers(_armour_step)
+	var tname: String = ModuleDef.THICKNESS_NAMES[ModuleDef.thickness_index(_armour_step)]
+	for k: Variant in tm:
+		var f := String(k)
+		var before := float(h.get(f))
+		h.set(f, before * float(tm[k]))
+		var delta := float(h.get(f)) - before
+		if absf(delta) >= 0.5:
+			if not causes.has(f):
+				causes[f] = []
+			(causes[f] as Array).append(["%s armour" % tname, delta])
+	if _thick_ctrl:
+		_thick_label.text = tname
+		_thick_ctrl.queue_redraw()
+		var arm: ModuleDef = null
+		for opt: OptionButton in _module_opts.get("armour", []):
+			arm = GameDB.get_module(String(_module_ids["armour"][opt.selected]))
+		var lines := _armour_lines(arm, _armour_step)
+		var integ := int(round((float(tm["max_integrity"]) - 1.0) * 100.0))
+		if integ > 0:
+			(lines[0] as Array).insert(0, "%d%% more Integrity" % integ)
+		elif integ < 0:
+			(lines[1] as Array).insert(0, "%d%% less Integrity" % -integ)
+		var a := int(round((float(tm["main_accel"]) - 1.0) * 100.0))
+		var tr := int(round((float(tm["max_turn_rate"]) - 1.0) * 100.0))
+		if a > 0:
+			(lines[0] as Array).append("%d%% more thrust and turn acceleration" % a)
+			(lines[0] as Array).append("Turns %d%% faster" % tr)
+		elif a < 0:
+			(lines[1] as Array).append("%d%% less thrust and turn acceleration" % -a)
+			(lines[1] as Array).append("Turns %d%% slower" % -tr)
+		Tooltips.attach(_thick_ctrl, Tooltips.compose("How thick the armour is.", lines[0], ["Sets how strongly the armour type works"], lines[1]))
 	var drive := "%s m/s²" % UiStyle.fmt_int(h.main_accel)
 	for group: String in _module_opts:
 		for opt: OptionButton in _module_opts[group]:
@@ -306,7 +427,7 @@ func _ability_row(cid: String, slot: int, slots: int, key_i: int, ability_id: St
 	var key := UiStyle.caps_label(cap, 11, UiStyle.TEXT_STRONG, false)
 	key.custom_minimum_size = Vector2(130, 0)
 	key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	Tooltips.attach(key, Tooltips.compose("In-battle gear slot"))
+	Tooltips.attach(key, _slot_tooltip(cid, slots))
 	row.add_child(key)
 	var opt := OptionButton.new()
 	opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -543,6 +664,23 @@ func _build_opposition_panel() -> ConsolePanel:
 	return panel
 
 
+
+## A gear slot's tooltip (2026-12-18, user: it only said "In-battle gear slot"): the category's
+## description and the gear that fits it (from Ability.DEFS, so new gear shows up by itself).
+static func _slot_tooltip(cid: String, slots: int) -> String:
+	var desc := ""
+	for cat: Dictionary in Ability.CATEGORIES:
+		if String(cat["id"]) == cid:
+			desc = String(cat["desc"])
+	var names: Array = []
+	for aid: String in Ability.ids_in(cid):
+		names.append(String(Ability.DEFS[aid]["name"]))
+	var fits: String = names[0] if names.size() == 1 else ", ".join(names.slice(0, names.size() - 1)) + " or " + String(names[-1])
+	var notes: Array = [fits]
+	if slots > 1:
+		notes.append("The same gear can fill several slots")
+	return Tooltips.compose(desc, [], notes, [])
+
 ## One selectable card in a picker (skill or personality): just its name (descriptions and
 ## tooltips removed 2026-12-17, user).
 func _choice_card(cards: Dictionary, id: String, title: String, on_pick: Callable) -> ConsoleCard:
@@ -683,4 +821,5 @@ func _current_config() -> Dictionary:
 		if not b.disabled:
 			pd[hid] = b.button_pressed
 	return {"hull": config.get("hull", "harrow"), "loadout": loadout, "pd_modes": pd,
-		"opponents": [{"skill": _skill, "personality": _personality}], "abilities": _current_abilities(), "modules": _current_modules()}
+		"opponents": [{"skill": _skill, "personality": _personality}], "abilities": _current_abilities(), "modules": _current_modules(),
+		"armour_thickness": _armour_step}

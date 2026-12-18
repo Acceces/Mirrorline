@@ -99,8 +99,34 @@ Missile Swarm ability) and PD Priority (removed first). Weapons fire by the fixe
 | Standard (`ar_standard`, Plating until 2026-12-15) | every hit x1 |
 | Whipple Shield (`ar_whipple`) | autocannon x0.4, railgun x1.35, missiles x1 |
 | Ablative (`ar_ablative`) | each hit x a factor rising from 0.3 to **1.6** as raw damage taken reaches max Integrity (`Ship.ablated`, saved in rewind snapshots as a ship variable): it shrugs off the opening and then breaks faster than Standard (total raw damage to kill ≈ the same) |
-| Thin (`ar_thin`, Thin Hull until 2026-12-15) | `ModuleDef.hull_multipliers` (applied after every module's overrides): Integrity x0.7, turn rate x1.25, turn accel x1.3, main drive and RCS x1.15 |
-| Thick (`ar_thick`, 2026-12-15, user: the mirror of Thin) | Integrity x1.3, turn rate x0.75, turn accel x0.7, main drive and RCS x0.85 |
+| ~~Thin~~ (`ar_thin`, Thin Hull until 2026-12-15; **removed 2026-12-18**, replaced by armour thickness below) | `ModuleDef.hull_multipliers` (applied after every module's overrides): Integrity x0.7, turn rate x1.25, turn accel x1.3, main drive and RCS x1.15 |
+| ~~Thick~~ (`ar_thick`, 2026-12-15, user: the mirror of Thin; **removed 2026-12-18**) | Integrity x1.3, turn rate x0.75, turn accel x0.7, main drive and RCS x0.85 |
+- **Armour thickness** (2026-12-18, user: replaces the Thin and Thick modules; "allow extreme builds",
+  no mass system, no visible change): a 5-step setting beside the armour type (`config["armour_thickness"]`
+  -2..2, `Ship.armour_step`, `ModuleDef.THICKNESS_*`). Each step:
+
+  | Step | Integrity | Armour type's effect | Thrust, RCS, turn accel | Top turn rate |
+  |---|---|---|---|---|
+  | -2 Very thin | x0.6 | x0.25 | x1.4 | x1.2 |
+  | -1 Thin | x0.8 | x0.6 | x1.2 | x1.1 |
+  | 0 Normal | x1 | x1 | x1 | x1 |
+  | +1 Thick | x1.25 | x1.4 | x0.85 | x0.92 |
+  | +2 Very thick | x1.6 | x1.8 | x0.7 | x0.84 |
+
+  Thickness scales **Integrity** (Harrow 96 / 128 / 160 / 200 / 256); the first version (same day)
+  multiplied every hit's damage instead (x1.6 to x0.6), changed at the user's request ("avoid damage
+  reduction percentages, just scale the amount of integrity instead").
+
+  The type's effect scales each of its multipliers' distance from 1 (`ModuleDef.scaled_armour`,
+  never below x0.05), strength and weakness alike (Whipple Shield Very thick: autocannon x0.4 ->
+  x0.04, railgun x1.35 -> x1.63); an ablative layer also lasts that much longer (its ramp x the
+  effect). Menu: a THICKNESS row
+  under the armour picker, a 5-step slider drawn in the console style (hairline, ticks, square
+  marker; click or drag snaps), the step's name beside it; the profile panel follows it ("from
+  Thick armour" in the stat tooltips) and its tooltip lists the effective damage for the chosen
+  type at that step. AI: each personality has `armour_thickness_weights` (Bulwark leans thick,
+  Dancer thin, the others around Normal); Elite and Ace (safe kits) never take -2 / +2. Debug:
+  `--armour-thickness=N`.
 - **Readable from the other side:** the opponent card lists a fixed opponent's modules
   ("Modules: ..."). Armour shows only through damage so far.
 - **AI:** the Wildcard rolled its armour. Not built yet: the AI reacting to the player's armour

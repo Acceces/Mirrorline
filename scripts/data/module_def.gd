@@ -70,6 +70,36 @@ const DEFAULTS := {"engine": ["torch"], "armour": ["ar_standard"], "damage_contr
 @export var ar_ablate_end := 1.0
 @export var ar_ablate_ramp := 1.0
 
+## Armour thickness (2026-12-18, user; docs/modules.md): a 5-step setting beside the armour type,
+## step -2..2 (index = step + 2). It scales Integrity (x THICKNESS_INTEGRITY; a damage multiplier
+## until the same day, user: "just scale the amount of integrity instead"), how strongly the armour
+## type works (its multipliers' distance from 1 x THICKNESS_EFFECT, both its strength and its
+## weakness; an ablative layer also lasts that much longer) and costs agility (main / RCS / turn
+## acceleration x THICKNESS_ACCEL, top turn rate x THICKNESS_TURN). Replaced Thin and Thick.
+const THICKNESS_NAMES := ["Very thin", "Thin", "Normal", "Thick", "Very thick"]
+const THICKNESS_INTEGRITY := [0.6, 0.8, 1.0, 1.25, 1.6]
+const THICKNESS_EFFECT := [0.25, 0.6, 1.0, 1.4, 1.8]
+const THICKNESS_ACCEL := [1.4, 1.2, 1.0, 0.85, 0.7]
+const THICKNESS_TURN := [1.2, 1.1, 1.0, 0.92, 0.84]
+
+
+static func thickness_index(step: int) -> int:
+	return clampi(step, -2, 2) + 2
+
+
+## Hull stat multipliers for an armour thickness step (applied like a module's hull_multipliers):
+## Integrity and agility.
+static func thickness_multipliers(step: int) -> Dictionary:
+	var i := thickness_index(step)
+	var a: float = THICKNESS_ACCEL[i]
+	return {"max_integrity": float(THICKNESS_INTEGRITY[i]), "main_accel": a, "rcs_accel": a, "turn_accel": a, "max_turn_rate": float(THICKNESS_TURN[i])}
+
+
+## An armour type multiplier `k` at thickness `step`: its distance from 1 scaled (never below 0.05).
+static func scaled_armour(k: float, step: int) -> float:
+	return maxf(1.0 + (k - 1.0) * float(THICKNESS_EFFECT[thickness_index(step)]), 0.05)
+
+
 @export_group("AI")
 ## How an AI pilot dodges a railgun shot with this engine (AIController._start_rail_dodge):
 ## "nose_burn": crank the nose off the line between shots, burn along the nose (big main drive);

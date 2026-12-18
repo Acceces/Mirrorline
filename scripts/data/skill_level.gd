@@ -26,3 +26,7 @@ extends Resource
 @export var adaptive_range := false
 ## Chance a railgun charge is a feint (PilotProfile.feint_chance).
 @export_range(0.0, 1.0) var feint_chance := 0.0
+## Kit quality (2026-12-18, user): the personality's rolled kit always has a railgun dodge (Kick or
+## Thruster Overburn) in the booster slot and at least one Interceptors rack (Personality.roll_kit).
+## It doesn't counter-pick the player's loadout.
+@export var safe_kit := false

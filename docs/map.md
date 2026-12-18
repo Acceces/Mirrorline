@@ -116,3 +116,6 @@ Economy (`lore.md`, 2026-12-13): **beam credits per faction, non-transferable** 
 for that faction, spent with it; separate lifetime **standing** unlocks tiers), stealing by raids,
 beam theft or duels, and **barter** (salvage, materials, modules) as the one universal fallback.
 
+## Enemy difficulty (user, 2026-12-18)
+The duel AI's play is settled (`ai.md`). Harder encounters in a run come from giving the opponent
+a **bigger budget** to build its ship with, on top of its skill level and personality.

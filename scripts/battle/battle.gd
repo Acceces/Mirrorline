@@ -825,7 +825,7 @@ func _spawn_player() -> void:
 	player = Ship.new()
 	player.name = "Player"
 	player.is_player = true
-	player.setup(self, hull, config.get("loadout", hull.default_loadout), config.get("pd_modes", {}), PLAYER_TEAM, hull.display_name, Ship.module_list(config.get("modules", {})))
+	player.setup(self, hull, config.get("loadout", hull.default_loadout), config.get("pd_modes", {}), PLAYER_TEAM, hull.display_name, Ship.module_list(config.get("modules", {})), int(config.get("armour_thickness", 0)))
 	add_child(player)
 	player.auto_fire = true
 	player.abilities = Ability.list_for(hull, config.get("abilities", {}), player.charge_rack)
@@ -860,15 +860,15 @@ func _spawn_enemies() -> void:
 		if skill == null or pers == null:
 			push_warning("Unknown opponent %s" % str(o))
 			continue
-		var kit := pers.roll_kit(kit_rng)
+		var kit := pers.roll_kit(kit_rng, skill)
 		var pilot := pers.make_pilot(skill)
 		opponent_info["Enemy%d" % n] = {"skill": skill.id, "personality": pers.id, "kit": kit}
 		var s := Ship.new()
 		s.name = "Enemy%d" % n
 		var label := "%s-%d" % [pilot.display_name.to_upper(), n]
-		s.setup(self, pers.get_hull(), kit["loadout"], kit["pd_modes"], ENEMY_TEAM, label, Ship.module_list(kit["modules"]))
+		s.setup(self, pers.get_hull(), kit["loadout"], kit["pd_modes"], ENEMY_TEAM, label, Ship.module_list(kit["modules"]), int(kit.get("armour_thickness", 0)))
 		s.abilities = Ability.list_for(pers.get_hull(), kit["abilities"], s.charge_rack)
-		print("[Battle] %s kit: PD %s | gear %s | modules %s" % [label, str(kit["pd_modes"]), str(kit["abilities"]), str(kit["modules"])])
+		print("[Battle] %s kit: PD %s | gear %s | modules %s | armour thickness %d" % [label, str(kit["pd_modes"]), str(kit["abilities"]), str(kit["modules"]), int(kit.get("armour_thickness", 0))])
 		add_child(s)
 		var reach := maxf(_engage_range(player), _engage_range(s))
 		var dist := maxf(reach + SPAWN_MARGIN, reach * 1.06) if reach > 0.0 else ENEMY_SPAWN_DISTANCE
@@ -1323,11 +1323,14 @@ const THRUSTER_OB_JOLT := 0.03
 
 ## Reactive Plating took a hit (2026-12-17): a hard white blast off the hull and a spray of plate
 ## fragments at the hit point. Visual RNG only.
-func on_plating(ship: Ship, at: Vector3) -> void:
+## `cut` = the damage it took away: the blast scales with it (a slug's ~28 is the full one, a swarm
+## missile's ~8 a small pop).
+func on_plating(ship: Ship, at: Vector3, cut := 28.0) -> void:
+	var k := clampf(cut / 28.0, 0.3, 1.0)
 	var out := (at - ship.global_position).normalized()
-	spawn_flash(at, Color(1.0, 0.9, 0.75), maxf(1.2, Fx.pixel_world(at) * 7.0), 0.12, 7.0, ship.velocity)
-	spawn_debris(at, ship.velocity, out, 16, Vector2(40, 160), 55.0, Vector2(0.3, 0.8), Color(1.0, 0.8, 0.55), 4.0, 0.2, false)
-	add_flare(at, Color(1.0, 0.9, 0.75), 0.7, 0.2, ship.velocity)
+	spawn_flash(at, Color(1.0, 0.9, 0.75), maxf(1.2 * k, Fx.pixel_world(at) * 7.0 * k), 0.12, 7.0, ship.velocity)
+	spawn_debris(at, ship.velocity, out, int(16 * k), Vector2(40, 160), 55.0, Vector2(0.3, 0.8), Color(1.0, 0.8, 0.55), 4.0, 0.2, false)
+	add_flare(at, Color(1.0, 0.9, 0.75), 0.7 * k, 0.2, ship.velocity)
 
 
 ## A booster fired (Kick, docs/abilities.md): the retired APS blast (2026-12-16, user; the

@@ -80,6 +80,10 @@ var overburn_left := 0.0
 ## Thruster Overburn running (s left) and Reactive Plating armed (s left; 0 once a hit spent it).
 var thruster_overburn_left := 0.0
 var plating_left := 0.0
+## Damage the armed plating can still absorb (Ability.REACTIVE_ABSORB per arming).
+var plating_absorb_left := 0.0
+## Armour thickness step -2..2 (ModuleDef.THICKNESS_*, 2026-12-18); set at setup.
+var armour_step := 0
 var drive_cold_left := 0.0
 ## Orientation the attitude controller steers toward.
 var desired_basis := Basis.IDENTITY
@@ -143,10 +147,11 @@ static func module_list(configured: Dictionary) -> Array:
 	return out
 
 
-func setup(p_battle: Battle, p_hull: HullDef, loadout: Dictionary, pd_modes: Dictionary, p_team: int, p_name: String, module_ids: Array = []) -> void:
+func setup(p_battle: Battle, p_hull: HullDef, loadout: Dictionary, pd_modes: Dictionary, p_team: int, p_name: String, module_ids: Array = [], p_armour_step := 0) -> void:
 	battle = p_battle
+	armour_step = clampi(p_armour_step, -2, 2)
 	# Modules augment this ship's own copy of the hull baseline (docs/modules.md).
-	hull = p_hull.duplicate() if not module_ids.is_empty() else p_hull
+	hull = p_hull.duplicate() if not module_ids.is_empty() or armour_step != 0 else p_hull
 	var mods: Array[ModuleDef] = []
 	for mid: Variant in module_ids:
 		var md := GameDB.get_module(String(mid))
@@ -168,6 +173,10 @@ func setup(p_battle: Battle, p_hull: HullDef, loadout: Dictionary, pd_modes: Dic
 	for md in mods:
 		for k: Variant in md.hull_multipliers:
 			hull.set(String(k), float(hull.get(String(k))) * float(md.hull_multipliers[k]))
+	# Armour thickness (2026-12-18): Integrity and agility, like a module's multipliers.
+	var tm := ModuleDef.thickness_multipliers(armour_step)
+	for k: Variant in tm:
+		hull.set(String(k), float(hull.get(String(k))) * float(tm[k]))
 	team = p_team
 	display_name = p_name
 	integrity = hull.max_integrity
@@ -322,6 +331,7 @@ func _update_abilities(dt: float) -> void:
 					battle.on_thruster_overburn(self)
 				"reactive_plating":
 					plating_left = float(a.def().get("duration", 3.0))
+					plating_absorb_left = Ability.REACTIVE_ABSORB
 	ability_requests.clear()
 	boost_dir = Vector3.ZERO
 
@@ -451,11 +461,15 @@ func take_damage(amount: float, at: Vector3, src: WeaponDef = null) -> float:
 		return 0.0
 	var raw := amount
 	amount *= armour_factor(src)
-	# Reactive Plating (2026-12-17): an armed plate takes most of the next heavy hit and is spent.
-	if plating_left > 0.0 and raw >= Ability.REACTIVE_MIN:
-		amount *= 1.0 - Ability.REACTIVE_CUT
-		plating_left = 0.0
-		battle.on_plating(self, at)
+	# Reactive Plating: armed, it takes REACTIVE_CUT off every hit until it has absorbed
+	# REACTIVE_ABSORB (2026-12-18; until then only the next hit of 30+ damage), then it is spent.
+	if plating_left > 0.0 and plating_absorb_left > 0.0:
+		var cut := minf(amount * Ability.REACTIVE_CUT, plating_absorb_left)
+		amount -= cut
+		plating_absorb_left -= cut
+		if plating_absorb_left <= 0.001:
+			plating_left = 0.0
+		battle.on_plating(self, at, cut)
 	if armour and armour.ar_ablate_start > 0.0:
 		ablated += raw
 	integrity -= amount
@@ -479,7 +493,10 @@ func take_damage(amount: float, at: Vector3, src: WeaponDef = null) -> float:
 
 ## Armour (docs/modules.md): the multiplier on the next hit from `src`. Autocannon rounds are
 ## uncharged kinetic weapons, railgun slugs charged ones; missiles by warhead.
+## Damage multiplier of this ship's armour for a hit by `src`: the type's multipliers scaled by
+## the thickness (ModuleDef.scaled_armour; the thickness's own toughness is Integrity, 2026-12-18).
 func armour_factor(src: WeaponDef) -> float:
+	var i := ModuleDef.thickness_index(armour_step)
 	if armour == null:
 		return 1.0
 	var k := 1.0
@@ -490,9 +507,12 @@ func armour_factor(src: WeaponDef) -> float:
 			k = armour.ar_railgun
 		else:
 			k = armour.ar_kinetic
+	k = ModuleDef.scaled_armour(k, armour_step)
 	if armour.ar_ablate_start > 0.0:
-		var worn := clampf(ablated / maxf(armour.ar_ablate_ramp * hull.max_integrity, 1.0), 0.0, 1.0)
-		k *= lerpf(armour.ar_ablate_start, armour.ar_ablate_end, worn)
+		# A thicker ablative layer also lasts longer.
+		var ramp := armour.ar_ablate_ramp * float(ModuleDef.THICKNESS_EFFECT[i])
+		var worn := clampf(ablated / maxf(ramp * hull.max_integrity, 1.0), 0.0, 1.0)
+		k *= lerpf(ModuleDef.scaled_armour(armour.ar_ablate_start, armour_step), ModuleDef.scaled_armour(armour.ar_ablate_end, armour_step), worn)
 	return k
 
 

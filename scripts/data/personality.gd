@@ -48,6 +48,12 @@ extends Resource
 @export var gear_weights: Dictionary = {}
 ## Hardpoint id -> chance its point-defense-capable gun starts in PD mode.
 @export var pd_chance: Dictionary = {}
+## Armour thickness step ("-2".."2") -> weight (ModuleDef.THICKNESS_*, 2026-12-18); empty = Normal.
+@export var armour_thickness_weights: Dictionary = {}
+
+
+## Boosters that dodge a railgun shot (safe kits).
+const DODGE_BOOSTERS := ["kick", "thruster_overburn"]
 
 
 func get_hull() -> HullDef:
@@ -88,7 +94,7 @@ func make_pilot(skill: SkillLevel) -> PilotProfile:
 ## This battle's kit ({"loadout", "pd_modes", "abilities",
 ## "modules"}): every hardpoint gets the hull's default weapon, PD modes, gear and modules are
 ## rolled from the weights with `rng` (seeded from the battle seed: a replay rolls the same kit).
-func roll_kit(rng: RandomNumberGenerator) -> Dictionary:
+func roll_kit(rng: RandomNumberGenerator, skill: SkillLevel = null) -> Dictionary:
 	var h := get_hull()
 	var lo: Dictionary = h.default_loadout.duplicate()
 	var pd := {}
@@ -105,12 +111,32 @@ func roll_kit(rng: RandomNumberGenerator) -> Dictionary:
 			if gid != "":
 				got.append(gid)
 		gear[cat] = got
+	# Safe kit (SkillLevel.safe_kit, Elite and Ace): a railgun dodge in the booster slot (re-picked
+	# between Kick and Thruster Overburn by this personality's weights) and an Interceptors rack.
+	if skill and skill.safe_kit:
+		var b: Array = gear.get("boosters", [])
+		if not b.is_empty() and not (String(b[0]) in DODGE_BOOSTERS):
+			var w := {}
+			var bw: Dictionary = gear_weights.get("boosters", {})
+			for id: String in DODGE_BOOSTERS:
+				if bw.has(id):
+					w[id] = bw[id]
+			b[0] = pick(w, rng) if not w.is_empty() else "kick"
+		var c: Array = gear.get("cells", [])
+		if not c.is_empty() and not c.has("interceptors"):
+			c[c.size() - 1] = "interceptors"
+	# Armour thickness (2026-12-18): by this personality's lean; safe kits never take the extremes.
+	var thick := 0
+	if not armour_thickness_weights.is_empty():
+		thick = int(pick(armour_thickness_weights, rng))
+	if skill and skill.safe_kit:
+		thick = clampi(thick, -1, 1)
 	var mods := {}
 	for group: String in module_weights:
 		var mid := pick(module_weights[group], rng)
 		if mid != "" and GameDB.get_module(mid) != null:
 			mods[group] = [mid]
-	return {"loadout": lo, "pd_modes": pd, "abilities": gear, "modules": mods}
+	return {"loadout": lo, "pd_modes": pd, "abilities": gear, "modules": mods, "armour_thickness": thick}
 
 
 ## A weighted pick from {id: weight} (keys sorted, so the roll doesn't depend on dictionary order).

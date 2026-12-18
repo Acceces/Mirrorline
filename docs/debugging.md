@@ -23,6 +23,7 @@ Pass after `--` (parsed in `scripts/main.gd`):
 | `--duel=SKILL:PERSONALITY` | Start a duel against that opponent right away (e.g. `ace:brawler`, `veteran:random`; default loadout); prints `[Summary]` lines at the end |
 | `--joust` | With `--autopilot`: the player flies high-speed passes (burns at the target to 3.5 km/s closing, coasts nose-on through, turns back from 25 km), like the user's logged fights (`ai.md`) |
 | `--swarm-every=SEC` | With `--autopilot`: the player launches its Missile Swarm (if fitted and ready) every SEC s from 6 s, to test the AI's missile defence (`ai.md`) |
+| `--armour-thickness=N` | Your armour thickness step, -2..2 (`modules.md`), for the battle and the skirmish setup |
 | `--fight-log` | Write a fight log even with `--autopilot` (`fight_log.md`) |
 | `--replay-speed=N` | Play a watched replay at a fixed speed N (with `--replay-file`; performance tests, e.g. with `--perf`) |
 | `--replay-file=PATH` | Watch a replay saved with a fight log; with `--exit-on-end --replay-test`, check it at full speed (`fight_log.md`) |

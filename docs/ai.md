@@ -144,6 +144,64 @@ Overburn 1), Marksman 2 (Kick 3), Jouster 2, Brawler 1, Bulwark 1; Reactive Plat
 (Countermeasures, against Flares) Bulwark 2:1, Brawler and Jouster 1:2; Dancer and Marksman keep
 Flares. How the AI uses them: `abilities.md`.
 
+**Fifth round** (2026-12-18, the user's 26 fights since the last round, all Ace: the AI won 13, but
+the user won 7 of the last 8): the AI now out-damages the player with the railgun (1400 vs 1285)
+and guided missiles (1080 vs 614), but the player's **Missile Swarm** became the top damage source
+(1432, 4.7 hits a swarm). Every swarm that landed 12-13 hits was against a kit with Reactive Plating
+in the Countermeasures slot instead of Flares (it then answered only hits of 30+ damage); kits with
+Flares stopped most swarms. Fix (user picked this one; a proposal to let Ace / Elite counter-pick
+the player's kit was declined): Reactive Plating takes 70% off every hit up to 60 absorbed, can be
+re-armed at once, and the AI arms it against a wave of 3 missiles (`abilities.md`). Test (Ace
+Bulwark with plating vs `--swarm-every=18`): one swarm did 113 damage, 153 before the re-arm fix.
+
+**Sixth round** (2026-12-18, the user's next 4 fights vs the Ace Brawler: the AI won 1):
+- **False railgun starts:** Vector-engine AIs fired 4 of 16 charges. A trace showed charges starting
+  the instant the nose swept across the target and dying a frame later out of arc. Now no new charge
+  until the spinal gun has held the target in its arc for `ARC_SETTLE` (0.3 s, `_arc_time`); and a
+  Vector ship's dodge no longer swings onto the dodge line while its own charge runs (RCS thrusters
+  instead). Six test fights: 9 of 11 charges fired (the rest can be feints), 7 hits.
+- **Kick braking** (the backward Kick when closing far too fast, Retro's old job) only within 1.5x the
+  top of its band: a Brawler charging in from 33 km spent both Kicks braking in the first 2.4 s.
+- **Plating in reserve** (`_plating_spare`): a single railgun shot or heavy missile may take a Reactive
+  Plating charge only if one stays for the wave, or the target's swarm is more than `SWARM_SOON`
+  (6 s) from ready, or the AI is at 60% Integrity or below. An AI had spent all its plating early and
+  met the player's swarm with none (13 hits, 156 damage, the kill).
+
+**Seventh round** (2026-12-18, the user's next 5 fights, all Ace: the user won 4, all but the Jouster):
+- **Flares one deployment per wave:** with 0.15 s between charges the AI fired 3-4 flares in the
+  first second of every swarm and met the next swarm with none (10 hits, 120 damage). While its
+  flares burn, only missiles that weren't inbound at the last deployment count (`_flared`, by
+  uid); the simpler pilots don't flare at all while flares burn. Test: one flare per swarm.
+- **Marksman out of range:** it spent half of two fights beyond 22 km (band 15-22), where its
+  railgun never fires. A range-loyal personality outside its band now closes urgently (faster,
+  earlier burns), and a break-off goes only to 1.15x the top of its band (a hurt Marksman broke
+  off to 36 km, beyond its own railgun, for 16 s). Test: beyond 22 km only during the opening
+  approach from 33 km (~13 s).
+
+**Safe kits for Elite and Ace** (2026-12-18, user; after 7 fights the AI won 5 of, both losses kits
+with a weak spot: a Bulwark with Engine Overburn took all 3 railgun shots, a Marksman with two swarms
+and no interceptors took 3 guided missiles): `SkillLevel.safe_kit` makes `Personality.roll_kit`
+re-pick the booster between Kick and Thruster Overburn (the personality's weights) when it rolled
+anything else, and turn the last cell into Interceptors when no cell has them. Lower skills keep
+fully random kits; it doesn't counter-pick the player's loadout (declined earlier).
+
+**Eighth round** (2026-12-18, the user's next 6 fights, all Ace: the user won 5, four of them with
+9-33% Integrity left; the AI hit 11 of 19 railgun shots and dodged 24 of the user's 34):
+- **Flares wait for the whole swarm:** a Brawler flared 0.23 s into the player's swarm (14 missiles
+  launch in pairs over ~0.7 s, and flares only decoy what is already in flight) and 8 hits landed.
+  While the target is still launching a swarm (`Ship._swarm_left`), no flares unless the first
+  missile arrives within 0.6 s (`_first_tti`).
+- **Close-range personalities swarm in their band:** a range-loyal personality whose band ends inside
+  `CLOSE_BAND_MAX` (8 km: the Brawler) counts being in its band as a swarm opening (it launched one
+  swarm a fight).
+- The Marksman lost both fights with Thin armour (112 Integrity): Thin / Thick were replaced by an
+  armour thickness setting with per-personality leans (`modules.md`, "Armour thickness").
+
+**Settled** (2026-12-18, user): the AI's battle competency is sufficient. Campaign difficulty
+beyond the skill levels comes from a **bigger budget** for the AI to build its ships with (better
+modules, gear and weapons as the campaign economy defines them), not from further play tuning.
+The fight logs stay on for spotting regressions.
+
 ## Layers (every frame)
 1. **Sensing:** range and direction to the target, relative velocity, own Integrity, the
    target's state (Integrity, main gun just fired, how long it has burned straight),

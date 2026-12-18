@@ -57,3 +57,11 @@ Removed: the `PLAYER` tag on the Specification header and `| Player` under the h
 `DUEL` tag on the Opponent header, the `PICK ONE / <opponent>` section row, the pilot description
 on each opponent card (still in its tooltip), `F1 in battle lists every control.`, and the viewer's
 `Drag to turn | wheel to zoom | click a mount to fit it` hint.
+
+## Gear slot tooltips (2026-12-18, user)
+Hovering a gear slot's name (`CELL 1`, `COUNTERMEASURE`, `BOOSTER`) shows its category's description
+and the gear that fits it, listed from `Ability.DEFS` (`SkirmishMenu._slot_tooltip`); Cells add that
+the same gear can fill several slots. It only said "In-battle gear slot" before. Category
+descriptions (`Ability.CATEGORIES`): Cells "Missile gear for attack or defence.", Countermeasures
+"Gear against incoming weapons." (was "Spoof or confuse incoming weapons.", before Reactive Plating),
+Boosters "Bursts of extra thrust." (was "Strap-on rockets for one hard push.", before Thruster Overburn).

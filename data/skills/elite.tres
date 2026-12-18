@@ -14,3 +14,4 @@ dodge_chance = 0.9
 tactics = true
 adaptive_range = true
 feint_chance = 0.2
+safe_kit = true

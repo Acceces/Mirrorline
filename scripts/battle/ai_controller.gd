@@ -124,6 +124,11 @@ var _crank_side := Vector3.ZERO
 ## Jouster (2026-12-17): the side of the target this pass goes by (a direction across the line),
 ## re-picked at each turn-around.
 var _joust_side := Vector3.ZERO
+## Missiles that were inbound at the last flare deployment (by Projectile.uid).
+var _flared: Dictionary = {}
+## Seconds the spinal gun has held the target in its arc (settled aim before a charge).
+var _arc_time := 0.0
+const ARC_SETTLE := 0.3
 var _dodge_cooldown := 0.0
 var _dodged: Dictionary = {}
 var _aim_timer := 0.0
@@ -207,7 +212,10 @@ func tick(dt: float) -> void:
 	# Urgent: changing range because the trade is lost, or far off the goal (2026-12-17): close /
 	# open faster and burn earlier (the band used to be met at max_closing and RCS speeds while a
 	# kiter shot it to pieces).
-	var urgent := pilot.adaptive_range and (intent == "CLOSE" or intent == "OPEN" or absf(dist - goal) > URGENT_GAP)
+	# A range-loyal personality outside its band gets back urgently too (2026-12-18, fight logs: a
+	# Marksman spent half of two fights beyond 22 km, where its railgun never fires).
+	var outside := pilot.range_loyalty >= LOYAL and (dist > pilot.range_max or dist < pilot.range_min * 0.8)
+	var urgent := pilot.adaptive_range and (intent == "CLOSE" or intent == "OPEN" or absf(dist - goal) > URGENT_GAP or outside)
 	var max_close := pilot.max_closing * (1.8 if urgent else 1.0)
 	var desired_closing := clampf((dist - goal) * RANGE_GAIN, -max_close, max_close)
 
@@ -371,6 +379,16 @@ func tick(dt: float) -> void:
 	if _losing() and pilot.railgun_min_odds > 0.0:
 		ship.ai_railgun_min_odds = minf(ship.ai_railgun_min_odds, pilot.railgun_min_odds * 0.75)
 		ship.ai_min_odds = pilot.min_odds * 0.5
+	# Settled aim (2026-12-18, fight logs: charges started the instant the nose swept across the
+	# target and died a frame later, out of arc): no new charge until the spinal gun has held the
+	# target in its arc for ARC_SETTLE s.
+	var on_arc := false
+	for m in ship.mounts:
+		if m.mount_type() == "spinal" and m.engaged_target == t and m.in_arc:
+			on_arc = true
+	_arc_time = _arc_time + dt if on_arc else 0.0
+	if _arc_time < ARC_SETTLE:
+		ship.ai_railgun_min_odds = 2.0
 	_aim_timer -= dt
 	if _aim_timer <= 0.0:
 		_aim_timer = rng.randf_range(0.8, 1.6)
@@ -482,8 +500,10 @@ func _choose_intent(t: Ship) -> void:
 			# gun, far is where it gets shot.
 			_goal_range = _best_range(t, 3.0)
 	# A range-loyal personality keeps every goal but a break-off inside its band (2026-12-17).
-	if pilot.range_loyalty >= LOYAL and intent != "BREAK" and _goal_range > 0.0:
-		_goal_range = clampf(_goal_range, pilot.range_min * 0.8, pilot.range_max)
+	if pilot.range_loyalty >= LOYAL and _goal_range > 0.0:
+		# A break-off only to the top of the band (2026-12-18, fight logs: a hurt Marksman broke off
+		# to 36 km, beyond its own railgun, and spent 16 s there).
+		_goal_range = clampf(_goal_range, pilot.range_min * 0.8, pilot.range_max * (1.15 if intent == "BREAK" else 1.0))
 
 
 ## Damage ledger (2026-12-17): Integrity drops of this ship and its target, kept for LEDGER_WINDOW s.
@@ -645,6 +665,22 @@ func _evaluate_threats_tactical(dir_to_target: Vector3) -> void:
 			return
 
 
+## Seconds until the first missile homing on this ship arrives (INF when none is closing).
+func _first_tti() -> float:
+	var best := INF
+	for p in battle.missiles:
+		if p.alive and p.is_missile and not p.missed and p.target == ship:
+			best = minf(best, _tti(p))
+	return best
+
+
+## Seconds until missile `p` reaches this ship (INF when it isn't closing).
+func _tti(p: Projectile) -> float:
+	var to_p := p.global_position - ship.global_position
+	var closing := (p.velocity - ship.velocity).dot(-to_p.normalized())
+	return to_p.length() / closing if closing > 1.0 else INF
+
+
 ## Live missiles homing on this ship that will arrive within `tti` seconds.
 func _imminent_missiles(tti: float) -> int:
 	var n := 0
@@ -682,9 +718,14 @@ func _start_rail_dodge() -> void:
 	# before the shot. Reactive Plating when no Kick will take the shot away after it leaves.
 	_request("thruster_overburn")
 	var kk := ship.ability("kick")
-	if kk == null or kk.charges < 1.0:
+	if (kk == null or kk.charges < 1.0) and _plating_spare():
 		_request("reactive_plating")
 	var style := _engine_dodge()
+	# Its own charge under way: no swing onto the dodge line, which takes the target out of the
+	# gun's arc and loses the charge (2026-12-18, fight logs: Vector ships fired 4 of 16 charges).
+	# It dodges on the RCS thrusters instead (with Thruster Overburn / Kick).
+	if style == "turn_burn" and _own_charging():
+		style = "rcs"
 	if style == "turn_burn":
 		_dodge_turn = true
 		_dodge_dir = nose_perp.normalized() if nose_perp.length() > 0.2 else FireControl.perpendicular(los).rotated(los, rng.randf() * TAU)
@@ -736,21 +777,41 @@ func _use_abilities(t: Ship) -> void:
 		var wave := _imminent_missiles(3.0)
 		var fl := ship.ability("flares")
 		var last := fl != null and fl.charges >= 0.0 and fl.charges < 2.0
-		if wave > (0 if hurt else pd) and (not last or wave >= FLARE_WAVE or hurt) and rng.randf() < pilot.dodge_chance:
+		# One deployment per wave (2026-12-18, fight logs: with 0.15 s between charges the AI fired
+		# 3-4 flares in the first second of a swarm and met the next swarm with none): while its
+		# flares burn, only missiles that weren't inbound at the last deployment count.
+		if fl != null and fl.active():
+			wave = 0
+			for p in battle.missiles:
+				if p.alive and p.is_missile and not p.missed and p.target == ship and not _flared.has(p.uid) and _tti(p) < 3.0:
+					wave += 1
+		# Not while the target is still launching a swarm (2026-12-18, fight logs: a Brawler flared
+		# 0.23 s into the player's swarm, flares only decoy what is already in flight, and 8 of the
+		# missiles launched after them hit), unless the first missile is about to arrive.
+		var still_launching := t.alive and t._swarm_left > 0 and _first_tti() > 0.6
+		if wave > (0 if hurt else pd) and (not last or wave >= FLARE_WAVE or hurt) and not still_launching and rng.randf() < pilot.dodge_chance:
 			_request("flares")
-	elif close >= (1 if hurt else pd + 1) and rng.randf() < pilot.dodge_chance:
+			for p in battle.missiles:
+				if p.alive and p.is_missile and p.target == ship:
+					_flared[p.uid] = true
+	elif close >= (1 if hurt else pd + 1) and not ship.ability_active("flares") and rng.randf() < pilot.dodge_chance:
 		_request("flares")
-	# Reactive Plating against a heavy missile about to hit (2026-12-17), when no Kick is ready to
-	# break its lock.
+	# Reactive Plating against missiles about to hit (2026-12-17): a heavy one when no Kick is ready
+	# to break its lock, or a wave of PLATING_WAVE (since 2026-12-18 the plating takes 70% off
+	# every hit up to 60 damage, so it answers a swarm too).
 	var kick_ready := ship.ability("kick") != null and ship.ability("kick").ready()
-	if not kick_ready and ship.plating_left <= 0.0:
+	if ship.plating_left <= 0.0:
+		var arriving := 0
+		var heavy_in := false
 		for p in battle.missiles:
-			if p.alive and p.is_missile and not p.missed and p.target == ship and p.def.damage >= Ability.REACTIVE_MIN:
+			if p.alive and p.is_missile and not p.missed and p.target == ship:
 				var to_p := p.global_position - ship.global_position
 				var closing := (p.velocity - ship.velocity).dot(-to_p.normalized())
 				if closing > 1.0 and to_p.length() / closing < 1.2:
-					_request("reactive_plating")
-					break
+					arriving += 1
+					heavy_in = heavy_in or p.def.damage >= Ability.REACTIVE_MIN
+		if arriving >= PLATING_WAVE or (heavy_in and not kick_ready and _plating_spare()):
+			_request("reactive_plating")
 	if near_unclaimed > 0 and (near_unclaimed > pd or hurt or rng.randf() < 0.15):
 		_request("interceptors")
 	# Boosters: a backward Kick (away from the target) when closing 200 m/s faster than it ever
@@ -762,7 +823,9 @@ func _use_abilities(t: Ship) -> void:
 		var closing := (ship.velocity - t.velocity).dot(to_t.normalized())
 		var kk := ship.ability("kick")
 		var spare_kick := kk != null and kk.ready() and kk.charges >= 2.0
-		if spare_kick and closing > pilot.max_closing + 200.0:
+		# Only near its range (2026-12-18, fight logs: a Brawler charging in from 33 km spent both
+		# Kick charges braking in the first 2.4 s, before the first railgun shot).
+		if spare_kick and closing > pilot.max_closing + 200.0 and to_t.length() < pilot.range_max * 1.5:
 			_kick(-to_t.normalized())
 		elif spare_kick and pilot.range_loyalty >= LOYAL and to_t.length() < pilot.range_min * 0.8 and closing > 50.0:
 			# Too close for a loyal long-range personality (2026-12-17, fight logs): stop closing
@@ -780,7 +843,10 @@ func _use_abilities(t: Ship) -> void:
 		# point defense) and the target's railgun reloading.
 		var d_t := t.global_position.distance_to(ship.global_position)
 		var closing_t := (ship.velocity - t.velocity).dot((t.global_position - ship.global_position).normalized())
-		var opening := _swarm_opening(t) or (not ship.is_player and ((d_t < 12000.0 and closing_t > 300.0) or _target_rail_eta(t) > 3.0))
+		# A close-range personality (the Brawler) also swarms once it is in its band (2026-12-18,
+		# fight logs: it reached 2-6 km and launched one swarm a fight).
+		var close_band := pilot.range_loyalty >= LOYAL and pilot.range_max <= CLOSE_BAND_MAX and d_t <= pilot.range_max
+		var opening := _swarm_opening(t) or (not ship.is_player and ((d_t < 12000.0 and closing_t > 300.0) or _target_rail_eta(t) > 3.0 or close_band))
 		var bored := battle.elapsed - _swarm_last_chance > _swarm_patience
 		if (opening and rng.randf() < pilot.aggression * 0.5) or bored:
 			_request("swarm")
@@ -842,6 +908,8 @@ func _kick_missiles() -> void:
 ## Missiles in a wave worth the last flare charge, and inside the lock-break range worth a Kick
 ## (2026-12-17).
 const FLARE_WAVE := 4
+## Missiles arriving within 1.2 s worth arming the Reactive Plating for (2026-12-18).
+const PLATING_WAVE := 3
 const KICK_WAVE := 3
 
 
@@ -906,6 +974,28 @@ func _joust(dir: Vector3, rv: Vector3, dist: float) -> Vector3:
 		_joust_side = (s - dir * s.dot(dir)).normalized()
 	return (dir + _joust_side * JOUST_LEAN).normalized()
 const JOUST_LEAN := 0.15
+
+
+## Reactive Plating may go on a single shot or missile (2026-12-18, fight logs: an AI spent all its
+## plating on early railgun shots and met the player's swarm with none): not while the target's
+## Missile Swarm is ready within SWARM_SOON s unless it keeps a charge for the wave, or it is badly
+## hurt (Integrity at or below PRETURN_BELOW).
+func _plating_spare() -> bool:
+	var pl := ship.ability("reactive_plating")
+	if pl == null:
+		return false
+	if pl.charges >= 2.0 or ship.integrity <= ship.hull.max_integrity * PRETURN_BELOW:
+		return true
+	var t := ship.target
+	if t == null or not t.alive:
+		return true
+	for a in t.abilities:
+		if a.id == "swarm" and a.cooldown_left < SWARM_SOON:
+			return false
+	return true
+const SWARM_SOON := 6.0
+## A range-loyal personality whose band ends inside this (m) fights close (swarms in its band).
+const CLOSE_BAND_MAX := 8000.0
 
 
 ## Its own charged gun is charging (a dodge then keeps the nose on the target).

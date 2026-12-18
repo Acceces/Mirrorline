@@ -13,8 +13,8 @@ const KEYS := 4
 ## Slot categories in key order: a ship's abilities are listed category by category.
 const CATEGORIES := [
 	{"id": "cells", "name": "Cells", "desc": "Missile gear for attack or defence."},
-	{"id": "countermeasures", "name": "Countermeasures", "desc": "Spoof or confuse incoming weapons."},
-	{"id": "boosters", "name": "Boosters", "desc": "Strap-on rockets for one hard push."},
+	{"id": "countermeasures", "name": "Countermeasures", "desc": "Gear against incoming weapons."},
+	{"id": "boosters", "name": "Boosters", "desc": "Bursts of extra thrust."},
 ]
 
 ## id -> definition. `cooldown` starts at activation (it includes `duration`). Charge abilities
@@ -106,8 +106,10 @@ const DEFS := {
 		"pros": ["4 charges"],
 		"cons": ["One charge back every 8 s"],
 	},
-	# Reactive Plating (2026-12-17, user): armed for a few seconds, it takes most of the next
-	# heavy hit (REACTIVE_MIN damage or more: a railgun slug, a guided missile) and is spent.
+	# Reactive Plating (2026-12-17, user): armed for a few seconds, it takes REACTIVE_CUT off every
+	# hit until it has absorbed REACTIVE_ABSORB damage, then it is spent. Since 2026-12-18 (user,
+	# after the fight logs: a plating kit had no answer to a swarm; it used to answer only the next
+	# hit of 30+ damage).
 	"reactive_plating": {
 		"category": "countermeasures",
 		"name": "Reactive Plating",
@@ -115,12 +117,12 @@ const DEFS := {
 		"abbr": "RPL",
 		"event": "armed",
 		"duration": 3.0,
-		"cooldown": 3.0,
+		"cooldown": CHARGE_GAP,  # 3 s until 2026-12-18: a spent plate can be followed at once
 		"charges": 2,
 		"recharge": 25.0,
-		"desc": "Arms explosive plates that blunt the next heavy hit within 3 s.",
-		"pros": ["2 charges", "Takes 70% off a hit of 30 damage or more"],
-		"cons": ["One charge back every 25 s", "No effect on lighter hits"],
+		"desc": "Arms explosive plates that take 70% off every hit for 3 s, up to 60 damage absorbed.",
+		"pros": ["2 charges"],
+		"cons": ["One charge back every 25 s"],
 	},
 }
 ## Boosters: Kick's push (m/s; Retro, removed 2026-12-17, cancelled up to 400); Overburn's main-drive
@@ -132,9 +134,12 @@ const KICK_DV := 300.0
 const THRUSTER_OVERBURN_MULT := 6.0
 ## ...and its turn rate and turn acceleration multiplier (2026-12-17, user).
 const THRUSTER_OVERBURN_TURN := 2.0
-## Reactive Plating: the smallest hit it answers, and the share of that hit it takes away.
-const REACTIVE_MIN := 30.0
+## Reactive Plating: the share of each hit it takes away, and the most damage one arming absorbs.
+## (Until 2026-12-18 it answered only the next hit of REACTIVE_MIN or more.)
 const REACTIVE_CUT := 0.7
+const REACTIVE_ABSORB := 60.0
+## A missile this heavy is worth arming the plating for on its own (AIController).
+const REACTIVE_MIN := 30.0
 const OVERBURN_MULT := 4.0  # 2.0 until 2026-12-17 (user: quadruple)
 const OVERBURN_COLD := 3.0
 ## Kick breaks the lock of every missile homing on the ship within this range: the

@@ -10,6 +10,7 @@ extends Node
 ##   --replay-test        after the battle, replay it at full speed and report MATCH / MISMATCH
 ##   --joust              with --autopilot: the player flies high-speed passes (AI tuning test)
 ##   --swarm-every=SEC    with --autopilot: the player launches its swarm every SEC s (AI test)
+##   --armour-thickness=N your armour thickness step, -2..2 (docs/modules.md)
 ##   --fight-log          write a fight log even with --autopilot (docs/fight_log.md)
 ##   --replay-speed=N     play a watched replay at a fixed speed N (performance tests)
 ##   --replay-file=PATH   watch a replay saved with a fight log (with --replay-test: check it at full speed)
@@ -87,6 +88,8 @@ func _ready() -> void:
 		for pair: String in String(_args["opponents"]).split(","):
 			list.append(_opponent_arg(pair))
 		config["opponents"] = list
+	if _args.has("armour-thickness"):
+		config["armour_thickness"] = clampi(int(_args["armour-thickness"]), -2, 2)
 	if _args.has("loadout"):
 		var lo: Dictionary = (config.get("loadout", {}) as Dictionary).duplicate()
 		for pair: String in String(_args["loadout"]).split(","):
