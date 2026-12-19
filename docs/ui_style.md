@@ -17,7 +17,7 @@ is active, chosen or worth a second look. Square corners, no gradients, glows, s
 | `scripts/ui/tooltips.gd` (`Tooltips`) | Tooltip text format (`compose` with `[+]` / `[~]` / `[x]` lines) and the dotted underline (`attach` for Labels/Buttons, `underline` for drawn text) |
 | `scripts/ui/tooltip_view.gd` (`TooltipView`) | Draws all tooltips (Godot's own are disabled with `gui/timers/tooltip_delay_sec=100000`) |
 | `scripts/ui/console_panel.gd` | Panel container: body, 30 px header band, title, right tag, corner ticks |
-| `scripts/ui/console_card.gd` | List row/card with the 3 px left stripe and hover |
+| `scripts/ui/console_card.gd` | List row/card with a coloured "[" bracket on its left edge and hover |
 | `scripts/ui/console_section.gd` | Section heading: caps label, caps count, hairline |
 | `scripts/ui/hud_panel.gd` | Immediate-mode panel that opens with a sharp wipe and bright moving edge |
 | `scripts/ui/screen_transition.gd` | Full-screen "signal acquired" tile reveal for view switches |
@@ -68,8 +68,11 @@ separated by `  |  `.
 - **Sections:** caps label left, caps count right, RULE hairline. No boxes.
 - **Field grid:** caption above value, three columns.
 - **Inline readouts:** `CAPTION value  CAPTION value` (caption 10 px caps muted, value 12 px strong).
-- **Cards:** CARD fill, 1 px FRAME, 3 px stripe on the left for ownership/type (FRIENDLY = own
-  mounts, HOSTILE = enemies, ACCENT = active right now), optional 2 px progress bar at the bottom.
+- **Cards:** CARD fill, 1 px FRAME, a coloured "[" bracket on the left edge for ownership/type
+  (the full left edge plus 8 px arms along the top and bottom, 2 px thick, `UiStyle.CARD_TICK*`;
+  corner ticks only for a moment the same day, then the gap filled at the user's request; FRIENDLY = own mounts, HOSTILE =
+  enemies, ACCENT = active right now; a 3 px stripe down the left edge until 2026-12-19, user),
+  optional 2 px progress bar at the bottom.
 - **Buttons:** quiet until touched; pressed/on = accent-tinted fill and accent frame, never a
   solid bright block; disabled = faint, with the reason in the tooltip; no focus ring. Rows of
   buttons are equal size. Destructive buttons use `UiStyle.make_red`.

@@ -40,6 +40,9 @@ const COVER := Color("#6aa2ea")
 
 # Metrics / motion ---------------------------------------------------------------
 const TICK_LENGTH := 5.0
+## Card type ticks (draw_card): arm length and thickness (px).
+const CARD_TICK := 8.0
+const CARD_TICK_WIDTH := 2.0
 const HEADER_HEIGHT := 30.0
 const PADDING := 10.0
 const ROW_HEIGHT := 26.0
@@ -199,9 +202,17 @@ static func draw_bar(canvas: CanvasItem, rect: Rect2, ratio: float, fill: Color)
 static func draw_card(canvas: CanvasItem, rect: Rect2, stripe: Color, hovered := false, progress := -1.0, progress_color := TEXT_MUTED) -> void:
 	canvas.draw_rect(rect, CARD_HOVER if hovered else CARD, true)
 	canvas.draw_rect(Rect2(rect.position + Vector2(0.5, 0.5), rect.size - Vector2.ONE), THUMB if hovered else FRAME, false, 1.0)
-	canvas.draw_rect(Rect2(rect.position, Vector2(3.0, rect.size.y)), stripe, true)
+	# Type colour as a "[" bracket on the left edge (2026-12-19, user: corner ticks, then the gap
+	# between them filled; was a 3 px stripe): the full left edge plus CARD_TICK px arms along the
+	# top and bottom, CARD_TICK_WIDTH px thick, over the frame.
+	var tl := rect.position
+	var bl := Vector2(rect.position.x, rect.end.y)
+	var w := CARD_TICK_WIDTH
+	canvas.draw_rect(Rect2(tl, Vector2(w, rect.size.y)), stripe, true)
+	canvas.draw_rect(Rect2(tl, Vector2(CARD_TICK, w)), stripe, true)
+	canvas.draw_rect(Rect2(bl - Vector2(0.0, w), Vector2(CARD_TICK, w)), stripe, true)
 	if progress >= 0.0:
-		draw_bar(canvas, Rect2(rect.position.x + 3.0, rect.end.y - 2.0, rect.size.x - 3.0, 2.0), progress, progress_color)
+		draw_bar(canvas, Rect2(rect.position.x + 1.0, rect.end.y - 2.0, rect.size.x - 2.0, 2.0), progress, progress_color)
 
 
 ## A small framed caps tag ("FA", "PD"). `on` = accent-tinted (active), otherwise quiet.

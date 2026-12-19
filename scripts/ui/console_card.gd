@@ -1,7 +1,7 @@
 class_name ConsoleCard
 extends MarginContainer
-## A list row / card: CARD fill, 1 px frame, a 3 px coloured stripe on the left edge
-## (ownership/type, never a coloured outline), lighter while hovered.
+## A list row / card: CARD fill, 1 px frame, a coloured "[" bracket on its left edge
+## (ownership/type, never a coloured outline; a 3 px stripe until 2026-12-19), lighter while hovered.
 
 var stripe := UiStyle.FRIENDLY
 var _hovered := false
