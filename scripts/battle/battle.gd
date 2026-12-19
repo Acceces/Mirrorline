@@ -245,6 +245,7 @@ func _process(delta: float) -> void:
 		_replay_process(delta)
 	elif not paused:
 		_sim_step(dt)
+	Fx.advance_time()
 	if debug_perf:
 		_perf_frame(delta, float(Time.get_ticks_usec() - t0) / 1000.0)
 	Fx.observer_velocity = view().velocity

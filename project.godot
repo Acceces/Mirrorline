@@ -47,3 +47,10 @@ theme/custom_font="res://assets/fonts/Quantico-Regular.ttf"
 rendering_device/driver.windows="d3d12"
 lights_and_shadows/directional_shadow/size=8192
 anti_aliasing/quality/msaa_3d=2
+
+[shader_globals]
+
+fx_time={
+"type": "float",
+"value": 0.0
+}

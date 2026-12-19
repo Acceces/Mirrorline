@@ -14,6 +14,8 @@ shader_type spatial;
 // filaments along the length give the surface structure from every side.
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 
+// Effects clock (Fx.time): stops while the battle is paused (2026-12-19, user), unlike TIME.
+global uniform float fx_time;
 uniform vec3 core_color : source_color = vec3(0.45, 0.85, 1.0);
 uniform vec3 haze_color : source_color = vec3(0.55, 0.5, 1.0);
 // 0..1: drive throttle (with flicker). Scales brightness.
@@ -54,7 +56,7 @@ void fragment() {
 	// (2026-12-18, user: the first version looked blocky: coarse noise cells read as patches).
 	// Stretched along the length, three octaves, the second warped sideways by the first so the
 	// streaks swirl a little; a fast flicker on top.
-	float t = mod(TIME, 500.0);  // keep the scroll inputs small
+	float t = mod(fx_time, 500.0);  // keep the scroll inputs small
 	float n1 = vnoise(vec2(UV.x * 36.0, along * 1.6 - t * 14.0));
 	float n2 = vnoise(vec2(UV.x * 82.0 + n1 * 3.0, along * 3.2 - t * 23.0));
 	float n3 = vnoise(vec2(UV.x * 170.0, along * 6.0 - t * 37.0));

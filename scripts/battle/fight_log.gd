@@ -58,7 +58,7 @@ func start() -> void:
 		"columns": {
 			"ship": "[x, y, z, vx, vy, vz, fx, fy, fz, integrity, alive, main_drive, rail_charge, extra]",
 			"player_extra": "[thrust_x, thrust_y, thrust_z, lmb_held, tracking]",
-			"ai_extra": "[intent, goal_range, dodging, rail_dodge_armed]",
+			"ai_extra": "[intent, goal_range, dodging, rail_dodge_armed, outmatched]",
 			"positions": "world metres including the floating-origin shift (continuous)",
 		},
 	}
@@ -90,7 +90,7 @@ func _ship_row(s: Ship) -> Array:
 	else:
 		for ai in battle.ai_controllers:
 			if ai.ship == s:
-				extra = [ai.intent, roundi(ai._goal_range), ai._dodge_left > 0.0, ai._rail_dodge_at >= 0.0]
+				extra = [ai.intent, roundi(ai._goal_range), ai._dodge_left > 0.0, ai._rail_dodge_at >= 0.0, snappedf(ai._outmatched(ai.ship.target), 0.01)]
 	return [_r(p.x, 1), _r(p.y, 1), _r(p.z, 1), _r(v.x, 1), _r(v.y, 1), _r(v.z, 1),
 		_r(f.x, 3), _r(f.y, 3), _r(f.z, 3), _r(s.integrity, 1), s.alive, s.main_drive, _r(charge, 2), extra]
 
@@ -177,7 +177,7 @@ static func load_replay(path: String) -> ReplayData:
 
 func _module_ids(s: Ship) -> Array:
 	var out: Array = []
-	for m: Variant in [s.engine, s.armour, s.damage_control, s.charge_rack]:
+	for m: Variant in [s.engine, s.damage_control, s.charge_rack]:
 		if m != null:
 			out.append((m as ModuleDef).id)
 	return out

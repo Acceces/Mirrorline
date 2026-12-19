@@ -75,6 +75,15 @@ const RAIL_VEL_LAG := 0.2
 ## The lagged velocity of `_rail_track` (world-space velocity, not a position: no recentring).
 var _rail_vel := Vector3.ZERO
 var _rail_track: Ship = null
+## Steady burns (2026-12-19, the user's fight logs: a player holding a sideways burn was never shot
+## at, the lead assumed constant velocity and the AI held every charge): a charged gun also leads
+## the target's acceleration once it has held steady (within RAIL_ACC_TOL of a lagged estimate,
+## time constant RAIL_ACC_LAG) for RAIL_ACC_STEADY s. A dodge or jink is fresh and isn't led.
+const RAIL_ACC_LAG := 0.3
+const RAIL_ACC_STEADY := 1.0
+const RAIL_ACC_TOL := 0.2
+var _rail_acc := Vector3.ZERO
+var _rail_acc_held := 0.0
 
 var _salvo_left := 0
 var _salvo_timer := 0.0
@@ -179,7 +188,7 @@ func update_fire(dt: float) -> void:
 	if not wants and fire_level > 0:
 		wants = fire_level >= 2 or confidence >= FAW_CONFIDENCE or (charging and def.charge_time > 0.0)
 		if fire_level == 1 and def.charge_time > 0.0 and not charging:
-			wants = confidence >= RAIL_AUTO_CONFIDENCE and _target_side_accel() <= RAIL_AUTO_MAX_SIDE_ACCEL
+			wants = confidence >= RAIL_AUTO_CONFIDENCE and (_target_side_accel() <= RAIL_AUTO_MAX_SIDE_ACCEL or leads_accel())
 		if ship.ai_fire_all and not charging:
 			# Spinal guns wait for railgun odds.
 			var spinal := def.charge_time > 0.0 or mount_type() == "spinal"
@@ -314,9 +323,16 @@ func _compute_solution(dt: float) -> void:
 			if t != _rail_track:
 				_rail_track = t
 				_rail_vel = t.velocity
+				_rail_acc = t.last_accel
+				_rail_acc_held = 0.0
 			else:
 				_rail_vel = _rail_vel.lerp(t.velocity, 1.0 - exp(-dt / RAIL_VEL_LAG))
+				_rail_acc = _rail_acc.lerp(t.last_accel, 1.0 - exp(-dt / RAIL_ACC_LAG))
+				var steady := (t.last_accel - _rail_acc).length() <= maxf(5.0, t.last_accel.length() * RAIL_ACC_TOL)
+				_rail_acc_held = _rail_acc_held + dt if steady and t.last_accel.length() > 1.0 else 0.0
 			tvel = _rail_vel
+			if leads_accel():
+				tacc = _rail_acc
 	else:
 		var p := engaged_target as Projectile
 		tpos = p.global_position
@@ -346,6 +362,11 @@ func _compute_solution(dt: float) -> void:
 		in_arc = rad_to_deg(ref.angle_to(aim_dir)) <= float(hp.get("arc", 180.0))
 	has_solution = in_arc and in_range
 	confidence = _estimate_confidence(m.distance_to(tpos))
+
+
+## A charged gun leading its target's steady burn (RAIL_ACC_STEADY).
+func leads_accel() -> bool:
+	return def.charge_time > 0.0 and _rail_track != null and _rail_acc_held >= RAIL_ACC_STEADY
 
 
 ## Hit odds: target size against the miss expected from dispersion at this range plus how

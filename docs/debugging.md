@@ -6,7 +6,7 @@ Pass after `--` (parsed in `scripts/main.gd`):
 | Flag | Effect |
 |---|---|
 | `--autostart` | Skip the menu and launch the test config (default loadout and abilities in a duel against an Ace of random personality) |
-| `--modules=a,b` | Fit these modules by id, any group (e.g. `vector,ar_whipple`; `docs/modules.md`). `--engine=ID` still fits an engine |
+| `--modules=a,b` | Fit these modules by id, any group (e.g. `vector,dc_patch`; `docs/modules.md`). `--engine=ID` still fits an engine |
 | `--autopilot` | The player ship is flown by the AI (no input needed) |
 | `--seed=N` | Fixed battle seed; with `--fixed-fps 30` a windowed run plays exactly the same battle as a headless one (screenshot a moment found headless) |
 | `--flee` | With `--autopilot`: the player ship burns straight away from its target at full thrust (missile pursuit test; pair with `--pd=cells` and no PD weapons) |
@@ -35,6 +35,7 @@ Pass after `--` (parsed in `scripts/main.gd`):
 | `--kill-at=SEC` | Destroy the player's target after SEC seconds (wreck / break-apart screenshots) |
 | `--show-help` | Open the F1 controls drawer at battle start (UI screenshots) |
 | `--pause-at=SEC` | Pause the battle after SEC seconds (UI screenshots of the pause panel) |
+| `--cam-distance=M` | Start the battle camera M metres out (250-2500; zoom checks, e.g. the dust at max zoom out) |
 | `--loadout=dorsal:autocannon,cells:guided_missile` | Override hardpoint weapons for `--autostart` |
 | `--pd=dorsal,ventral` | Switch PD mode on for these hardpoints (with `--autostart`) |
 | `--sun-ahead` | Aim the sun just up-right of the starting camera view (lens flare checks) |

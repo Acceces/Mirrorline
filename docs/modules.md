@@ -80,10 +80,19 @@ module group or a module only goes in if:
   plume colours and the cold-gas jets. Balance not measured.
 
 ## Armour (2026-12-15, user)
+**Armour types removed 2026-12-19** (user: "remove armor types for now", after asking whether to
+keep them: with every ship carrying the same three weapons a type is a fixed trade, not a read of
+the opponent; they may return when the campaign brings weapon variety). Armour is now the
+**thickness setting only** (below): the menu's ARMOUR row under the engine, no armour slot
+(`ModuleDef.SLOTS`), no `Ship.armour` / `armour_factor` / `ablated`, every hit at full damage.
+Removed with them: the `ar_*` fields on `ModuleDef`, `THICKNESS_EFFECT`, `scaled_armour`,
+`multipliers_at`, the personalities' armour weights. The history below is how they worked (commit
+2b0dbf6 has Standard / Whipple Shield / Ablative in code; Reinforced was never committed).
+
 User: "add armour ... for ablative make the later hits able to make the ship take more damage
 than normal". The Harrow has one slot each of **engine** and **armour** (then per hull; now `ModuleDef.SLOTS`),
-defaults Torch and Standard armour. Armour values are the "Armour" export group on `ModuleDef`;
-Standard is the behaviour from before.
+defaults Torch and Reinforced armour (Standard until 2026-12-19). Armour values are the "Armour"
+export group on `ModuleDef`.
 
 **Fire control was built the same day and removed the same day** (user: too abstract, the player
 can't judge whether the pick helps; see the rule above). It had Standard, Aggressive (was
@@ -96,9 +105,9 @@ Missile Swarm ability) and PD Priority (removed first). Weapons fire by the fixe
   railgun = charged kinetic, missiles by warhead.
 | Module (id) | Effect |
 |---|---|
-| Standard (`ar_standard`, Plating until 2026-12-15) | every hit x1 |
-| Whipple Shield (`ar_whipple`) | autocannon x0.4, railgun x1.35, missiles x1 |
-| Ablative (`ar_ablative`) | each hit x a factor rising from 0.3 to **1.6** as raw damage taken reaches max Integrity (`Ship.ablated`, saved in rewind snapshots as a ship variable): it shrugs off the opening and then breaks faster than Standard (total raw damage to kill ≈ the same) |
+| ~~Reinforced~~ (`ar_reinforced`; was Standard `ar_standard` (Plating until 2026-12-15) with no effect of its own, reworked 2026-12-19, user: "increase integrity even more with even bigger drawbacks") | every hit x1; `hull_multipliers` Integrity x1.35, main drive / RCS / turn accel x0.8, top turn rate x0.88 (Harrow 160 -> 216 Integrity at Normal) |
+| ~~Whipple Shield~~ (`ar_whipple`) | missiles x0.5, railgun x1.3, autocannon x1 (2026-12-19, user: spaced plates break up warheads; it was autocannon x0.4, railgun x1.35, mostly a trap since the railgun out-damages the autocannon) |
+| ~~Ablative~~ (`ar_ablative`) | each hit x a factor rising from 0.3 to **1.6** as raw damage taken reaches max Integrity (`Ship.ablated`, saved in rewind snapshots as a ship variable): it shrugs off the opening and then breaks faster than Standard (total raw damage to kill ≈ the same) |
 | ~~Thin~~ (`ar_thin`, Thin Hull until 2026-12-15; **removed 2026-12-18**, replaced by armour thickness below) | `ModuleDef.hull_multipliers` (applied after every module's overrides): Integrity x0.7, turn rate x1.25, turn accel x1.3, main drive and RCS x1.15 |
 | ~~Thick~~ (`ar_thick`, 2026-12-15, user: the mirror of Thin; **removed 2026-12-18**) | Integrity x1.3, turn rate x0.75, turn accel x0.7, main drive and RCS x0.85 |
 - **Armour thickness** (2026-12-18, user: replaces the Thin and Thick modules; "allow extreme builds",
@@ -117,20 +126,21 @@ Missile Swarm ability) and PD Priority (removed first). Weapons fire by the fixe
   multiplied every hit's damage instead (x1.6 to x0.6), changed at the user's request ("avoid damage
   reduction percentages, just scale the amount of integrity instead").
 
-  The type's effect scales each of its multipliers' distance from 1 (`ModuleDef.scaled_armour`,
-  never below x0.05), strength and weakness alike (Whipple Shield Very thick: autocannon x0.4 ->
-  x0.04, railgun x1.35 -> x1.63); an ablative layer also lasts that much longer (its ramp x the
-  effect). Menu: a THICKNESS row
-  under the armour picker, a 5-step slider drawn in the console style (hairline, ticks, square
+  (Until types were removed, 2026-12-19:) the type's effect scaled each of its multipliers' distance from 1 (`ModuleDef.scaled_armour`,
+  never below x0.05), strength and weakness alike (Whipple Shield Very thick: missiles x0.5 ->
+  x0.1, railgun x1.3 -> x1.54); an ablative layer also lasts that much longer (its ramp x the
+  effect); Reinforced's stat multipliers scale the same way (`ModuleDef.multipliers_at`; Very
+  thick: Integrity x1.63 on top of the thickness's x1.6, thrust x0.64 on top of x0.7). Menu: an ARMOUR row
+  under the engine (a THICKNESS row under the armour picker until 2026-12-19), a 5-step slider drawn in the console style (hairline, ticks, square
   marker; click or drag snaps), the step's name beside it; the profile panel follows it ("from
-  Thick armour" in the stat tooltips) and its tooltip lists the effective damage for the chosen
-  type at that step. AI: each personality has `armour_thickness_weights` (Bulwark leans thick,
+  Thick armour" in the stat tooltips) and its tooltip lists the step's Integrity and agility changes (and the
+  chosen type's effective damage, until types were removed). AI: each personality has `armour_thickness_weights` (Bulwark leans thick,
   Dancer thin, the others around Normal); Elite and Ace (safe kits) never take -2 / +2. Debug:
   `--armour-thickness=N`.
 - **Readable from the other side:** the opponent card lists a fixed opponent's modules
-  ("Modules: ..."). Armour shows only through damage so far.
-- **AI:** the Wildcard rolled its armour. Not built yet: the AI reacting to the player's armour
-  (preferring guns or railgun against Whipple / Ablative).
+  ("Modules: ...").
+- **AI:** picks a thickness by personality (above); it picked a type by `module_weights` until
+  2026-12-19.
 - Debug: `--modules=a,b` fits modules by id (any group).
 - Checked: compiles; replay + rewind tests MATCH on seeds 3 and 7 with each armour (tested
   alongside the fire control modules, and again after their removal). Balance not measured.

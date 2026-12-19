@@ -160,7 +160,8 @@ func _build_ship_panel() -> ConsolePanel:
 		var ids: Array = fitted_mods.get(group, ModuleDef.DEFAULTS.get(group, []))
 		for i in int(ModuleDef.SLOTS[group]):
 			vb.add_child(_module_row(group, i, String(ids[i]) if i < ids.size() else ""))
-		if group == "armour":
+		if group == "engine":
+			# Armour: the thickness setting only since armour types were removed (2026-12-19).
 			_armour_step = clampi(int(config.get("armour_thickness", 0)), -2, 2)
 			vb.add_child(_thickness_row())
 	_update_profile()
@@ -230,14 +231,15 @@ func _module_row(group: String, slot: int, module_id: String) -> ConsoleCard:
 	return card
 
 
-## Armour thickness (2026-12-18): a 5-step slider under the armour picker, drawn in the console
+## Armour thickness (2026-12-18): a 5-step slider (under the armour picker until armour types were
+## removed, 2026-12-19; now the ARMOUR row under the engine), drawn in the console
 ## style (hairline track, tick per step, a square marker); click or drag snaps to a step.
 func _thickness_row() -> ConsoleCard:
 	var card := ConsoleCard.new(UiStyle.GOOD)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	card.add_child(row)
-	var key := UiStyle.caps_label("thickness", 11, UiStyle.TEXT_STRONG, false)
+	var key := UiStyle.caps_label("armour", 11, UiStyle.TEXT_STRONG, false)
 	key.custom_minimum_size = Vector2(124, 0)
 	key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(key)
@@ -283,32 +285,6 @@ func _on_thickness_input(ev: InputEvent) -> void:
 		_armour_step = i - 2
 		_update_profile()
 		_refresh_all()
-
-
-## The armour type's effect at thickness `step` (ModuleDef.scaled_armour), as tooltip lines:
-## [pros, cons]. (Thickness's own toughness is Integrity, shown in the profile.)
-static func _armour_lines(m: ModuleDef, step: int) -> Array:
-	var plating := 1.0
-	var pros: Array = []
-	var cons: Array = []
-	if m != null and m.ar_ablate_start > 0.0:
-		var first := ModuleDef.scaled_armour(m.ar_ablate_start, step) * plating
-		var worn := ModuleDef.scaled_armour(m.ar_ablate_end, step) * plating
-		(pros if first < 1.0 else cons).append("First hits do %d%% damage" % roundi(first * 100.0))
-		(pros if worn < 1.0 else cons).append("Worn through, hits do %d%% damage" % roundi(worn * 100.0))
-		return [pros, cons]
-	var by := {"Autocannon": m.ar_kinetic if m else 1.0, "Railgun": m.ar_railgun if m else 1.0, "Missile": m.ar_missile if m else 1.0}
-	var vals := {}
-	for k: String in by:
-		vals[k] = roundi(ModuleDef.scaled_armour(float(by[k]), step) * plating * 100.0)
-	if vals["Autocannon"] == vals["Railgun"] and vals["Railgun"] == vals["Missile"]:
-		if vals["Railgun"] != 100:
-			(pros if vals["Railgun"] < 100 else cons).append("All hits do %d%% damage" % vals["Railgun"])
-		return [pros, cons]
-	for k: String in vals:
-		if vals[k] != 100:
-			(pros if vals[k] < 100 else cons).append("%s hits do %d%% damage" % [k, vals[k]])
-	return [pros, cons]
 
 
 func _current_modules() -> Dictionary:
@@ -361,10 +337,7 @@ func _update_profile() -> void:
 	if _thick_ctrl:
 		_thick_label.text = tname
 		_thick_ctrl.queue_redraw()
-		var arm: ModuleDef = null
-		for opt: OptionButton in _module_opts.get("armour", []):
-			arm = GameDB.get_module(String(_module_ids["armour"][opt.selected]))
-		var lines := _armour_lines(arm, _armour_step)
+		var lines := [[], []]
 		var integ := int(round((float(tm["max_integrity"]) - 1.0) * 100.0))
 		if integ > 0:
 			(lines[0] as Array).insert(0, "%d%% more Integrity" % integ)
@@ -378,7 +351,7 @@ func _update_profile() -> void:
 		elif a < 0:
 			(lines[1] as Array).append("%d%% less thrust and turn acceleration" % -a)
 			(lines[1] as Array).append("Turns %d%% slower" % -tr)
-		Tooltips.attach(_thick_ctrl, Tooltips.compose("How thick the armour is.", lines[0], ["Sets how strongly the armour type works"], lines[1]))
+		Tooltips.attach(_thick_ctrl, Tooltips.compose("How thick the armour is.", lines[0], [], lines[1]))
 	var drive := "%s m/s²" % UiStyle.fmt_int(h.main_accel)
 	for group: String in _module_opts:
 		for opt: OptionButton in _module_opts[group]:

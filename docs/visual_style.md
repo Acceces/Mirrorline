@@ -242,7 +242,9 @@ invisible when looked at from the back"): along the axis the cone is all edge-on
   filaments are three octaves of noise stretched along the length, rushing down the plume (14-37 /s,
   was 7-13) with a slight sideways swirl and a fast flicker; the noise hash no longer uses `sin()`
   (its large scrolling inputs lost GPU precision and the streaks turned into blocky steps) and
-  `TIME` is wrapped at 500 s. Energy 4.5 (was 3), the haze cone 2 -> 6 m (was 7.5, tighter),
+  `TIME` is wrapped at 500 s (since 2026-12-19 the effects clock `fx_time`, a global shader
+  uniform summing `Fx.frame_dt` (`Fx.advance_time`), so plumes and tumbling shards freeze while the
+  battle is paused; user: plumes kept moving in the pause). Energy 4.5 (was 3), the haze cone 2 -> 6 m (was 7.5, tighter),
   `Ship.PLUME_LENGTH` 85 m (was 70), the mesh 48 x 24 (was 24 x 8), the core layer whiter (55% to
   white) and denser (x1.8).
 - **Inner hot core**: a second cone per nozzle (radius 1.1 -> 3.2 m x drive scale, 45% of the plume's

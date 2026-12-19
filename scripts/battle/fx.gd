@@ -46,6 +46,16 @@ static var observer_velocity := Vector3.ZERO
 ## moving by delta drifted against the km/s ships and snapped back ("particle effects jitter",
 ## fixed 2026-12-08). 0 while paused, so effects freeze with the battle.
 static var frame_dt := 0.0
+## Effects clock for shaders (global shader uniform `fx_time`, project.godot [shader_globals]):
+## sums frame_dt, so plume turbulence and tumbling shards stop while the battle is paused
+## (2026-12-19, user: plumes kept moving; shaders used TIME). Wraps at 500 s like the plume's scroll.
+static var time := 0.0
+
+
+static func advance_time() -> void:
+	if frame_dt > 0.0:
+		time = fposmod(time + frame_dt, 500.0)
+		RenderingServer.global_shader_parameter_set("fx_time", time)
 
 
 static var _dot: Texture2D

@@ -71,6 +71,17 @@ const WEAVE_MIN_RANGE := 15000.0
 ## Kick breaks the lock of missiles within Ability.BOOST_LOCK_BREAK_RANGE: kicked when one is this
 ## many seconds out (the AI only sees it once per reaction_time, so a little early).
 const KICK_MISSILE_TTI := 0.3
+## Outmatched (2026-12-19, user: "if the ai sees that the player has a lot more integrity than them
+## it would play more passively and try to use its maneuverability to wear the player down"): from
+## the target's Integrity over its own (_outmatched, 0 at OUTMATCH_RATIO.x, 1 at .y; Veteran and
+## up, adaptive_range) it fights where the target hurts it least (HOLD fear + OUTMATCH_FEAR), stops
+## pressing on the target's reload and closing to trade when losing, keeps its odds gates when
+## losing, jinks harder and more often, and a range-loyal personality may stand off up to
+## OUTMATCH_LOYAL_STRETCH past the top of its band.
+const OUTMATCH_RATIO := Vector2(1.3, 2.5)
+const OUTMATCH_FEAR := 2.5
+const OUTMATCH_JINK := 0.6
+const OUTMATCH_LOYAL_STRETCH := 0.4
 
 var battle: Battle
 var ship: Ship
@@ -129,10 +140,16 @@ var _flared: Dictionary = {}
 ## Seconds the spinal gun has held the target in its arc (settled aim before a charge).
 var _arc_time := 0.0
 const ARC_SETTLE := 0.3
+## Sideways drift (m/s, relative to the shooter) above which a railgun dodge goes against it.
+const DODGE_DRIFT_CANCEL := 300.0
 var _dodge_cooldown := 0.0
 var _dodged: Dictionary = {}
 var _aim_timer := 0.0
 var _target_burn_time := 0.0
+## The railgun odds gate before the settled-aim hold (ARC_SETTLE), for _gun_window: the window has
+## to see the real gate, or a nose off the target never comes back (2026-12-19, fight logs: the
+## hold set the gate to 2.0, the window stayed shut and the AI flew two fights without a shot).
+var _rail_gate := 2.0
 ## Each AI has its own RNG, seeded from the battle seed: its decisions are reproducible in a
 ## replay, and they don't share a sequence with the rest of the simulation (docs/replay.md).
 var rng := RandomNumberGenerator.new()
@@ -214,7 +231,7 @@ func tick(dt: float) -> void:
 	# kiter shot it to pieces).
 	# A range-loyal personality outside its band gets back urgently too (2026-12-18, fight logs: a
 	# Marksman spent half of two fights beyond 22 km, where its railgun never fires).
-	var outside := pilot.range_loyalty >= LOYAL and (dist > pilot.range_max or dist < pilot.range_min * 0.8)
+	var outside := pilot.range_loyalty >= LOYAL and (dist > pilot.range_max * (1.0 + OUTMATCH_LOYAL_STRETCH * _outmatched(t)) or dist < pilot.range_min * 0.8)
 	var urgent := pilot.adaptive_range and (intent == "CLOSE" or intent == "OPEN" or absf(dist - goal) > URGENT_GAP or outside)
 	var max_close := pilot.max_closing * (1.8 if urgent else 1.0)
 	var desired_closing := clampf((dist - goal) * RANGE_GAIN, -max_close, max_close)
@@ -280,9 +297,10 @@ func tick(dt: float) -> void:
 		# since 2026-12-17: a ship burning straight in was an easy railgun target.
 		_jink_timer -= dt
 		if _jink_timer <= 0.0:
-			_jink_timer = rng.randf_range(pilot.jink_interval.x, pilot.jink_interval.y)
+			var omj := _outmatched(t)
+			_jink_timer = rng.randf_range(pilot.jink_interval.x, pilot.jink_interval.y) * (1.0 - 0.4 * omj)
 			var j := _rand_unit()
-			_jink = (j - dir * j.dot(dir)).normalized() * pilot.jink_strength
+			_jink = (j - dir * j.dot(dir)).normalized() * minf(pilot.jink_strength * (1.0 + OUTMATCH_JINK * omj), 1.0)
 			_jink_left = rng.randf_range(0.6, 1.2)
 		if _jink_left > 0.0:
 			_jink_left -= dt
@@ -362,7 +380,7 @@ func tick(dt: float) -> void:
 	var side_accel := t.last_accel - dir * t.last_accel.dot(dir)
 	if pilot.railgun_min_odds <= 0.0:
 		ship.ai_railgun_min_odds = 0.0  # fires at any odds, like a player holding LMB (test kiter)
-	elif _side_drift(t, side_accel.length(), dist) > t.radius() * 0.6:
+	elif _side_drift(t, side_accel.length(), dist) > t.radius() * 0.6 and not _spinal_leads_accel(t):
 		# Hold a charge only if the target's sideways acceleration would carry it off the aim point
 		# during the slug's flight (2026-12-17; was any sideways acceleration over 12 m/s², from when
 		# a slug took ~1 s: at 45 km/s it takes 0.3-0.7 s and a jink barely moves the target).
@@ -376,7 +394,8 @@ func tick(dt: float) -> void:
 		ship.ai_railgun_min_odds = pilot.railgun_min_odds * (0.9 if _target_burn_time > 1.5 else 1.0) * (0.85 if k == 0 else 1.0)
 	# Losing the trade: take worse shots rather than none (2026-12-17; a kiter at the edge of its
 	# range used to be left unanswered while the railgun waited for good odds).
-	if _losing() and pilot.railgun_min_odds > 0.0:
+	# Not when outmatched: it can't win a trade of poor shots; it waits for good ones.
+	if _losing() and pilot.railgun_min_odds > 0.0 and _outmatched(t) <= 0.0:
 		ship.ai_railgun_min_odds = minf(ship.ai_railgun_min_odds, pilot.railgun_min_odds * 0.75)
 		ship.ai_min_odds = pilot.min_odds * 0.5
 	# Settled aim (2026-12-18, fight logs: charges started the instant the nose swept across the
@@ -387,6 +406,7 @@ func tick(dt: float) -> void:
 		if m.mount_type() == "spinal" and m.engaged_target == t and m.in_arc:
 			on_arc = true
 	_arc_time = _arc_time + dt if on_arc else 0.0
+	_rail_gate = ship.ai_railgun_min_odds
 	if _arc_time < ARC_SETTLE:
 		ship.ai_railgun_min_odds = 2.0
 	_aim_timer -= dt
@@ -416,8 +436,17 @@ func _gun_window(t: Ship) -> bool:
 			continue
 		if m.charging:
 			return true
-		var gate := ship.ai_railgun_min_odds if m.def.charge_time > 0.0 else pilot.railgun_min_odds
+		var gate := _rail_gate if m.def.charge_time > 0.0 else pilot.railgun_min_odds
 		if m.cooldown <= 0.3 and m.in_range and m.confidence >= gate:
+			return true
+	return false
+
+
+## Its spinal gun leads the target's steady burn (WeaponMount.leads_accel): a held sideways burn
+## is no reason to hold the charge (2026-12-19).
+func _spinal_leads_accel(t: Ship) -> bool:
+	for m in ship.mounts:
+		if m.mount_type() == "spinal" and m.engaged_target == t and m.leads_accel():
 			return true
 	return false
 
@@ -447,18 +476,22 @@ func _choose_intent(t: Ship) -> void:
 	var dist := t.global_position.distance_to(ship.global_position)
 	_intent_left -= pilot.reaction_time
 	var adaptive := pilot.adaptive_range
+	var om := _outmatched(t)
+	# Outmatched: pressure only once the target is really hurt (below this ship's own Integrity),
+	# not on its reload.
+	var weak := _target_weak(t) and (om <= 0.0 or t.integrity < ship.integrity)
 	match intent:
 		"BREAK":
 			if _intent_left <= 0.0 or _target_weak(t):
 				intent = "HOLD"
 		"PRESS":
-			if _intent_left <= 0.0 or not _target_weak(t):
+			if _intent_left <= 0.0 or not weak:
 				intent = "HOLD"
 		"CLOSE", "OPEN":
 			if _intent_left <= 0.0 or absf(dist - _goal_range) < 1500.0:
 				intent = "HOLD"
 		_:
-			if _target_weak(t) and rng.randf() < pilot.aggression:
+			if weak and rng.randf() < pilot.aggression:
 				intent = "PRESS"
 				_intent_left = rng.randf_range(PRESS_TIME.x, PRESS_TIME.y)
 			elif int_r < break_at and rng.randf() < pilot.caution:
@@ -473,12 +506,18 @@ func _choose_intent(t: Ship) -> void:
 				var best := _best_range(t, 1.0)
 				var mid := (pilot.range_min + pilot.range_max) * 0.5
 				if pilot.range_loyalty >= LOYAL:
-					if dist > pilot.range_max:
+					# Outmatched: the stretched band top counts (it stands off instead of closing in).
+					if dist > pilot.range_max * (1.0 + OUTMATCH_LOYAL_STRETCH * om):
 						intent = "CLOSE"
 						_goal_range = mid
 					elif dist < pilot.range_min:
 						intent = "OPEN"
 						_goal_range = mid
+				elif om > 0.0:
+					# Outmatched: not closing in to trade; to where the target hurts it least.
+					best = _best_range(t, 1.0 + OUTMATCH_FEAR * om)
+					intent = "OPEN" if best > dist else "CLOSE"
+					_goal_range = best
 				elif best > dist + 3000.0:
 					intent = "OPEN"
 					_goal_range = best
@@ -492,7 +531,7 @@ func _choose_intent(t: Ship) -> void:
 		return
 	match intent:
 		"HOLD":
-			_goal_range = _best_range(t, 0.5 + pilot.caution)
+			_goal_range = _best_range(t, 0.5 + pilot.caution + OUTMATCH_FEAR * om)
 		"PRESS":
 			_goal_range = minf(pilot.range_min * 0.7, _best_range(t, 0.2))
 		"BREAK":
@@ -503,7 +542,8 @@ func _choose_intent(t: Ship) -> void:
 	if pilot.range_loyalty >= LOYAL and _goal_range > 0.0:
 		# A break-off only to the top of the band (2026-12-18, fight logs: a hurt Marksman broke off
 		# to 36 km, beyond its own railgun, and spent 16 s there).
-		_goal_range = clampf(_goal_range, pilot.range_min * 0.8, pilot.range_max * (1.15 if intent == "BREAK" else 1.0))
+		var top := pilot.range_max * maxf(1.15 if intent == "BREAK" else 1.0, 1.0 + OUTMATCH_LOYAL_STRETCH * om)
+		_goal_range = clampf(_goal_range, pilot.range_min * 0.8, top)
 
 
 ## Damage ledger (2026-12-17): Integrity drops of this ship and its target, kept for LEDGER_WINDOW s.
@@ -577,6 +617,15 @@ func _best_range(t: Ship, fear: float) -> float:
 			best_score = score
 			best = d
 	return best
+
+
+## How outmatched this ship is on Integrity (0..1): the target's Integrity over its own, mapped
+## from OUTMATCH_RATIO. 0 for pilots that don't read the fight (no adaptive_range).
+func _outmatched(t: Ship) -> float:
+	if not pilot.adaptive_range or t == null or not is_instance_valid(t):
+		return 0.0
+	var r := t.integrity / maxf(ship.integrity, 1.0)
+	return clampf((r - OUTMATCH_RATIO.x) / (OUTMATCH_RATIO.y - OUTMATCH_RATIO.x), 0.0, 1.0)
 
 
 ## The target is open to pressure: badly damaged or its main gun just fired (until 2026-12-09:
@@ -721,6 +770,14 @@ func _start_rail_dodge() -> void:
 	if (kk == null or kk.charges < 1.0) and _plating_spare():
 		_request("reactive_plating")
 	var style := _engine_dodge()
+	# Sideways drift across the line of fire (relative to the shooter, 2026-12-19, fight logs: a
+	# Dancer's dodges all went the way it was already sliding, built up 2.5-3 km/s sideways and
+	# carried it from 20 km out to 34 km): above DODGE_DRIFT_CANCEL the dodge goes against it.
+	var side := Vector3.ZERO
+	if ship.target != null and is_instance_valid(ship.target) and ship.target.alive:
+		var rv := ship.velocity - ship.target.velocity
+		side = rv - los * rv.dot(los)
+	var cancel := -side.normalized() if side.length() > DODGE_DRIFT_CANCEL else Vector3.ZERO
 	# Its own charge under way: no swing onto the dodge line, which takes the target out of the
 	# gun's arc and loses the charge (2026-12-18, fight logs: Vector ships fired 4 of 16 charges).
 	# It dodges on the RCS thrusters instead (with Thruster Overburn / Kick).
@@ -729,11 +786,17 @@ func _start_rail_dodge() -> void:
 	if style == "turn_burn":
 		_dodge_turn = true
 		_dodge_dir = nose_perp.normalized() if nose_perp.length() > 0.2 else FireControl.perpendicular(los).rotated(los, rng.randf() * TAU)
+		if cancel != Vector3.ZERO:
+			_dodge_dir = cancel
 		# Time to swing onto the line too.
 		_dodge_left += 0.4
 		return
 	if style == "rcs":
-		_dodge_dir = FireControl.perpendicular(los).rotated(los, rng.randf() * TAU)
+		_dodge_dir = cancel if cancel != Vector3.ZERO else FireControl.perpendicular(los).rotated(los, rng.randf() * TAU)
+		return
+	if cancel != Vector3.ZERO and nose_perp.normalized().dot(cancel) < 0.3:
+		# Burning along the nose would add to the drift: the random-side dodge against it instead.
+		_dodge_dir = cancel
 		return
 	# Nose well off the line of fire: the main drive along the nose is mostly sideways.
 	if nose_perp.length() > 0.5:

@@ -12,6 +12,8 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
 
+// Effects clock (Fx.time): stops while paused, unlike TIME.
+global uniform float fx_time;
 uniform bool use_instance_data = false;
 uniform float shutter = 0.012;      // seconds of motion blur
 uniform float core_px = 2.0;        // core width in pixels (x the size factor)
@@ -55,7 +57,7 @@ void vertex() {
 	vec2 along = len > 0.01 ? normalize(d) : vec2(0.0, 1.0);
 	float w = min(core_px * size, max_px) * clamp(far_full / max(c0.w, 1.0), far_min, 1.0);
 	// Shard: a sliver at a random angle that turns over time; motion takes over when it is fast.
-	float ang = sd * 6.2832 + TIME * (1.5 + fract(sd * 13.7) * 4.0);
+	float ang = sd * 6.2832 + fx_time * (1.5 + fract(sd * 13.7) * 4.0);
 	vec2 sh_axis = vec2(cos(ang), sin(ang));
 	vec2 ax = along;
 	float L = len + w;

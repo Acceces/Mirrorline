@@ -22,7 +22,7 @@ extends Node
 ##   --post=N             start with post-processing preset N (0 Baseline, 1 Jupiter; F2 cycles)
 ##   --cells=a,b          fit these cell abilities (e.g. swarm,swarm; docs/abilities.md)
 ##   --engine=ID          fit this engine module (torch / vector / coldgas; docs/modules.md)
-##   --modules=a,b        fit these modules (any group, e.g. vector,ar_whipple; docs/modules.md)
+##   --modules=a,b        fit these modules (any group, e.g. vector,dc_patch; docs/modules.md)
 ##   --seed=N             fixed battle seed (with --fixed-fps: the same battle every run)
 ##   --flee               with --autopilot: the player burns away from its target (missile pursuit test)
 ##   --log                print a ship-state line every 2 s
@@ -33,6 +33,7 @@ extends Node
 ##   --exit-on-end        quit when the battle ends
 ##   --show-help          open the controls drawer at battle start (UI checks)
 ##   --pause-at=SEC       pause the battle after SEC seconds (UI checks)
+##   --cam-distance=M     start the battle camera this far out (zoom checks)
 ##   --sun-ahead          put the sun near the starting view direction (lens flare checks)
 ##   --loadout=hp:w,...   override hardpoint weapons for --autostart (e.g. dorsal:autocannon)
 ##   --pd=hp,...          switch point-defense mode on for these hardpoints (e.g. dorsal)
@@ -177,6 +178,8 @@ func start_battle(cfg: Dictionary) -> void:
 		get_tree().create_timer(float(_args["kill-at"])).timeout.connect(func() -> void:
 			if is_instance_valid(b) and b.player.target and b.player.target.alive:
 				b.player.target.take_damage(1e9, b.player.target.global_position))
+	if _args.has("cam-distance"):
+		b.camera.distance = clampf(float(_args["cam-distance"]), b.camera.min_distance, b.camera.max_distance)
 	if _args.has("pause-at"):
 		get_tree().create_timer(float(_args["pause-at"])).timeout.connect(func() -> void:
 			if is_instance_valid(b):

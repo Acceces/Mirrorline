@@ -37,10 +37,10 @@ seeded from the battle seed, so a replay meets the same opponent. The kit prints
 | Personality | Range | Style | Kit leans to (weights in the .tres) |
 |---|---|---|---|
 | Brawler | 2.5-6 km, loyal | aggression 0.9, caution 0.2, closes at 800 m/s, burns early | Vector or Pulse engine, Thick armour, Emergency Patch, Missile Swarm, Overburn; turrets mostly off PD |
-| Marksman | 15-22 km (22-32 until 2026-12-17), loyal | aggression 0.4, caution 0.7, railgun at 90% odds like every personality since 2026-12-17 (was any odds above 3%) | Torch, light armour (Thin / Standard / Whipple), Repair Crews, Interceptors, Kick; turrets on PD |
-| Dancer | 6-14 km | jinks hard and often (strength 1.0 every 0.8-1.8 s) | Cold-gas or Vector, Thin armour, Large rack, Kick |
-| **Jouster** (2026-12-17, user: "like my play style") | passes, out to 25 km | **jousts** instead of holding a band (`PilotProfile.joust`, `AIController._joust`): burns at the target until closing at `joust_speed` (3.5 km/s), leaning `JOUST_LEAN` (0.15) to a fresh side each run in so it goes by (~3 km closest) instead of through, coasts nose-on through the pass with guns firing, keeps going out to `joust_out` (25 km), then burns back; aggression 0.85, caution 0.3 | Torch or Pulse, Standard / Whipple / Thin armour, Repair Crews, Interceptors and Missile Swarm, Kick or Overburn; turrets mostly on PD |
-| Bulwark | 8-15 km | aggression 0.5, caution 0.3 (breaks off late), steady | Thick armour, Repair Crews, Interceptors; turrets on PD |
+| Marksman | 15-22 km (22-32 until 2026-12-17), loyal | aggression 0.4, caution 0.7, railgun at 90% odds like every personality since 2026-12-17 (was any odds above 3%) | Torch, Repair Crews, Interceptors, Kick; turrets on PD |
+| Dancer | 6-14 km | jinks hard and often (strength 1.0 every 0.8-1.8 s) | Cold-gas or Vector, thin armour, Large rack, Kick |
+| **Jouster** (2026-12-17, user: "like my play style") | passes, out to 25 km | **jousts** instead of holding a band (`PilotProfile.joust`, `AIController._joust`): burns at the target until closing at `joust_speed` (3.5 km/s), leaning `JOUST_LEAN` (0.15) to a fresh side each run in so it goes by (~3 km closest) instead of through, coasts nose-on through the pass with guns firing, keeps going out to `joust_out` (25 km), then burns back; aggression 0.85, caution 0.3 | Torch or Pulse, Repair Crews, Interceptors and Missile Swarm, Kick or Overburn; turrets mostly on PD |
+| Bulwark | 8-15 km | aggression 0.5, caution 0.3 (breaks off late), steady | thick armour, Repair Crews, Interceptors; turrets on PD |
 
 **Range loyalty** (`PilotProfile.range_loyalty`, score lost per km from the band's middle in
 `_best_range`; 0.15 before): at `LOYAL` (0.5) or more (Brawler, Marksman 0.8) the personality
@@ -272,11 +272,22 @@ The fight logs stay on for spotting regressions.
   the gate) or charging, it keeps the nose on the target, flying on thrusters, and only burns if the
   burn points at the target; burns, weaves and cranks happen while it reloads. Measured: the
   railgun was out of its 4° arc ~70% of a fight before, ~6-10% after. **This was the biggest win.**
+  The window checks the odds gate as it stands *before* the settled-aim hold (`_rail_gate`;
+  2026-12-19, the user's fight logs: the hold set the gate to 2.0 whenever the nose was off the
+  target, so the window stayed shut, the nose never came back, and two fights went by without an
+  AI railgun shot).
 - Burns roughly at the target keep the nose on the gun's lead (`burn_at_target`), and RCS jinks
   continue during burns.
 - **Railgun hold rule**: no new charge only while the target's sideways acceleration would carry it
   off the aim point during the slug's flight (`_side_drift` > 0.6 x its radius); was any sideways
-  acceleration over 12 m/s², from when a slug took ~1 s (45 km/s now: 0.3-0.7 s).
+  acceleration over 12 m/s², from when a slug took ~1 s (45 km/s now: 0.3-0.7 s). A burn the
+  spinal gun already leads (steady for 1 s, `WeaponMount.leads_accel`, `weapons.md`) doesn't hold
+  the charge (2026-12-19: a player holding a sideways burn was never shot at).
+- **Dodges against the drift** (2026-12-19, fight logs: a Dancer's six railgun dodges all went the
+  way it was already sliding, ~500 m/s each, built up 2.5-3 km/s sideways and carried it from 20 km
+  out to 34 km): when its sideways velocity across the line of fire (relative to the shooter) is over
+  `DODGE_DRIFT_CANCEL` (300 m/s), a railgun dodge goes against it (turn-burn, RCS and nose-burn
+  styles; a nose burn that would add to it is replaced).
 - **Kick against missiles** (`_kick_missiles`, every frame): Kick when a
   missile homing on it is 0.3 s out inside the 3 km lock-break range, once per missile with
   `dodge_chance`, keeping a Kick charge for railgun dodges unless the missile is heavy (40+ damage) or
@@ -309,6 +320,27 @@ The fight logs stay on for spotting regressions.
   5 of 6 against the old AI) the Rival won **2 / 12 before, 5 / 12 after**; vs the average pilot
   11 / 12 before, 11 / 12 after. The range picking, ledger and weaving alone did not move the
   12-seed numbers (2 / 12); the gun window did.
+
+## Outmatched on Integrity (2026-12-19, user)
+User: "if the ai sees that the player has a lot more integrity than them it would play more
+passively and try to use its maneuverability to wear the player down over time instead of trying
+to trade shots". Veteran and up (`adaptive_range`). `_outmatched(t)` is the target's current
+Integrity over its own, mapped 0 at 1.3x to 1 at 2.5x (`OUTMATCH_RATIO`); it is recomputed all
+the time, so the posture eases off as the gap closes. Scaled by it:
+- **Range:** HOLD fights where the target hurts it least: the range score's fear rises by up to
+  `OUTMATCH_FEAR` (2.5) on top of 0.5 + caution (`_best_range`). With its own odds gates on its
+  side and the target's odds falling with range against a more agile ship, that is usually longer
+  range against a slow, heavy target.
+- **No trading:** no PRESS on the target's railgun reload, only once the target's Integrity is
+  below its own; a lost trade moves it to that low-fear range instead of closing in; and it keeps
+  its railgun odds gate (no x0.75 "take worse shots" when losing).
+- **Range-loyal personalities** (Brawler, Marksman) may stand off up to 40% past the top of their
+  band (`OUTMATCH_LOYAL_STRETCH`), without the urgent return or the losing-trade close-in.
+- **Harder to hit:** jinks up to 60% stronger (capped at full) and 40% more often
+  (`OUTMATCH_JINK`).
+- Logged as the fight log's fifth AI column. Checked: compiles, replay and rewind tests match; an
+  Ace Brawler against a Very thick Reinforced autopilot (417 Integrity; armour types removed since) held at 7-8 km (band
+  2.4-5.8 km) instead of closing; an Ace Marksman won a 2-minute fight against it.
 
 ## Tactics (`PilotProfile.tactics`, 2026-12-07)
 (2026-12-09: the railgun dodge and cranking now depend on the ship's **engine module**

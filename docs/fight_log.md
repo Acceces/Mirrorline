@@ -30,7 +30,7 @@ changes simulation state or draws random numbers (replay and rewind tests MATCH 
   (positions include the floating-origin shift, so paths are continuous; `fx..fz` = nose
   direction; `rail_charge` 0-1 while charging, else -1). `extra` for the player:
   `[thrust_x, thrust_y, thrust_z, lmb_held, tracking]`; for an AI:
-  `[intent, goal_range, dodging, rail_dodge_armed]`.
+  `[intent, goal_range, dodging, rail_dodge_armed, outmatched]` (`outmatched` 0..1 since 2026-12-19, `ai.md`).
 - `events`: `fire` (railgun shots and missiles: shooter, weapon, projectile `uid`, range, hit
   odds; autocannon rounds are left out), `hit` (shooter, ship hit, weapon, `uid`, damage, range;
   autocannon hits included), `gear` (ship, gear id), `pd_kill` (team, weapon).

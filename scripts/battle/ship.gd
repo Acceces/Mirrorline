@@ -114,12 +114,9 @@ const XRAY_COLOR := Color(1.0, 0.42, 0.32)
 const XRAY_STRENGTH := 0.55
 
 
-## Modules fitted (docs/modules.md); `engine` is the engine module (drives look, sound and AI dodge),
-## `armour` how hits are taken.
+## Modules fitted (docs/modules.md); `engine` is the engine module (drives look, sound and AI dodge).
+## (Armour types and Ablative's `ablated` were removed 2026-12-19; armour is `armour_step` only.)
 var engine: ModuleDef
-var armour: ModuleDef
-## Ablative armour: raw damage taken so far (sets how hard the next hit lands).
-var ablated := 0.0
 ## Damage control and charge rack modules (docs/modules.md; the rack is applied by Ability.list_for).
 var damage_control: ModuleDef
 var charge_rack: ModuleDef
@@ -163,13 +160,11 @@ func setup(p_battle: Battle, p_hull: HullDef, loadout: Dictionary, pd_modes: Dic
 		match md.group:
 			"engine":
 				engine = md
-			"armour":
-				armour = md
 			"damage_control":
 				damage_control = md
 			"charge_rack":
 				charge_rack = md
-	# Multipliers after every override; they stack (engine x armour x damage control).
+	# Multipliers after every override; they stack (engine x damage control).
 	for md in mods:
 		for k: Variant in md.hull_multipliers:
 			hull.set(String(k), float(hull.get(String(k))) * float(md.hull_multipliers[k]))
@@ -455,12 +450,11 @@ func burn_dv(dt: float) -> float:
 # ------------------------------------------------------------------ damage
 # (No APS since 2026-12-09: missile defence is the PD autocannons plus interceptors and flares.)
 
-## Applies a hit (after armour) and returns the damage actually dealt. `src` = the weapon that hit.
-func take_damage(amount: float, at: Vector3, src: WeaponDef = null) -> float:
+## Applies a hit and returns the damage actually dealt. `_src` = the weapon that hit (it set the
+## armour type's multiplier until types were removed, 2026-12-19).
+func take_damage(amount: float, at: Vector3, _src: WeaponDef = null) -> float:
 	if not alive or amount <= 0.0:
 		return 0.0
-	var raw := amount
-	amount *= armour_factor(src)
 	# Reactive Plating: armed, it takes REACTIVE_CUT off every hit until it has absorbed
 	# REACTIVE_ABSORB (2026-12-18; until then only the next hit of 30+ damage), then it is spent.
 	if plating_left > 0.0 and plating_absorb_left > 0.0:
@@ -470,8 +464,6 @@ func take_damage(amount: float, at: Vector3, src: WeaponDef = null) -> float:
 		if plating_absorb_left <= 0.001:
 			plating_left = 0.0
 		battle.on_plating(self, at, cut)
-	if armour and armour.ar_ablate_start > 0.0:
-		ablated += raw
 	integrity -= amount
 	since_hit = 0.0
 	repairing = false
@@ -489,31 +481,6 @@ func take_damage(amount: float, at: Vector3, src: WeaponDef = null) -> float:
 		integrity = 0.0
 		_die()
 	return amount
-
-
-## Armour (docs/modules.md): the multiplier on the next hit from `src`. Autocannon rounds are
-## uncharged kinetic weapons, railgun slugs charged ones; missiles by warhead.
-## Damage multiplier of this ship's armour for a hit by `src`: the type's multipliers scaled by
-## the thickness (ModuleDef.scaled_armour; the thickness's own toughness is Integrity, 2026-12-18).
-func armour_factor(src: WeaponDef) -> float:
-	var i := ModuleDef.thickness_index(armour_step)
-	if armour == null:
-		return 1.0
-	var k := 1.0
-	if src:
-		if src.kind == WeaponDef.Kind.MISSILE:
-			k = armour.ar_missile
-		elif src.charge_time > 0.0:
-			k = armour.ar_railgun
-		else:
-			k = armour.ar_kinetic
-	k = ModuleDef.scaled_armour(k, armour_step)
-	if armour.ar_ablate_start > 0.0:
-		# A thicker ablative layer also lasts longer.
-		var ramp := armour.ar_ablate_ramp * float(ModuleDef.THICKNESS_EFFECT[i])
-		var worn := clampf(ablated / maxf(ramp * hull.max_integrity, 1.0), 0.0, 1.0)
-		k *= lerpf(ModuleDef.scaled_armour(armour.ar_ablate_start, armour_step), ModuleDef.scaled_armour(armour.ar_ablate_end, armour_step), worn)
-	return k
 
 
 func _die() -> void:

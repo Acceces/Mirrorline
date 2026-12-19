@@ -55,6 +55,12 @@ background stars sweep quickly when the camera pans.
   **Hidden in the replay free camera** (same day, user): seen from outside, the dust box showed as
   a cube; the dust's job is the sense of speed from the ship's own camera. (A soft spherical fade
   was tried first and replaced at the user's request.)
+  **Zoomed out** (2026-12-19, user: "at high zoom out, the speed dust cut off is visible": past
+  ~1 km the 320 m box no longer filled the view and its edge showed): each mote fades over the
+  outer 40% of the box's radius (`EDGE_FADE`), and an outer layer (`DustField.far`, a box 8x as
+  big, the same mote count, motes 3x as wide, streak cap x8) fades in between 900 and 1800 m of
+  camera distance (`FAR_IN`) while the inner layer drops to 60% opacity. The default 650 m view is
+  unchanged. Check with `--cam-distance=2500`.
 
 ## Camera modes: LOCK and FREE (C toggles, 2026-12-06)
 Replaced the earlier hold-C free look. `BattleCamera.free_mode`, switched by `PlayerController`.
