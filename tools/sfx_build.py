@@ -367,6 +367,43 @@ def orion_pulse():
 	return fade(saturate(mix(norm(shot[: int(1.2 * SR)]), thump(48, 24, 0.9, 0.22, 1.6), crunch(0.12, 0.02, 1800, 0.5)), 1.8), 0.0005, 0.5)
 
 
+def flyby_loop():
+	"""Close pass, sensor drone (2026-12-20, user): no air to carry a whoosh, so the ship's sensors
+	turn the enemy's pass into a low drone (BattleAudio raises its pitch while closing and drops
+	it after). Detuned low sines with a slow beat and a rumble of filtered noise; 3 s seamless."""
+	dur = 3.3
+	body = mix(tone(48, dur, 0.9, attack=0.0, vib=0.004, vib_hz=0.7), tone(72.4, dur, 0.55, attack=0.0, vib=0.006, vib_hz=1.1),
+		tone(96.8, dur, 0.35, attack=0.0, vib=0.005, vib_hz=1.6), tone(145, dur, 0.15, attack=0.0, vib=0.008, vib_hz=2.3))
+	rumble = gain(lowpass(lowpass(noise(dur), 320), 320), -2)
+	# Mid body (2026-12-20, user: "cannot hear them ingame"): almost all of it sat under 300 Hz,
+	# which small speakers and headphones barely play. A beating 190-390 Hz layer and a band of
+	# 300-1200 Hz noise give it a presence the bus filters keep.
+	mids = mix(tone(193, dur, 0.6, attack=0.0, vib=0.01, vib_hz=0.9), tone(289, dur, 0.45, attack=0.0, vib=0.012, vib_hz=1.3),
+		tone(388, dur, 0.3, attack=0.0, vib=0.015, vib_hz=1.9))
+	band = lowpass(lowpass(highpass(noise(dur), 300), 800), 800)
+	# Softer (same day, user): gentle saturation, the noise band well down, all low-passed at 1.8 kHz,
+	# so the mid body stays audible without an edge.
+	return loop(lowpass(lowpass(saturate(mix(norm(body), norm(rumble), gain(norm(mids), -4), gain(norm(band), -14)), 1.15), 1800), 1800), 0.3)
+
+
+def flyby_pass():
+	"""The moment of closest approach on a near pass: a swell into a deep, falling whump (the
+	sensor peak, with the hull feeling it), ~1.6 s."""
+	n = int(1.7 * SR)
+	sw = lowpass(lowpass(noise(1.7), 500), 500)
+	swell = [x * (min(1.0, (i / SR) / 0.25) ** 2 if i / SR < 0.25 else math.exp(-(i / SR - 0.25) / 0.35)) for i, x in enumerate(sw)]
+	whump = delay(tone(78, 1.4, 1.3, decay=0.45, attack=0.05, f_end=34), 0.2)
+	# Mid body (same reason as the drone): a 300-1500 Hz rush peaking with the swell, and a falling
+	# 420 -> 150 Hz tone under the whump.
+	rn = lowpass(lowpass(highpass(noise(1.7), 300), 900), 900)
+	rush = [x * (min(1.0, (i / SR) / 0.22) ** 2 if i / SR < 0.22 else math.exp(-(i / SR - 0.22) / 0.25)) for i, x in enumerate(rn)]
+	fall = delay(tone(420, 1.2, 0.8, decay=0.35, attack=0.06, f_end=150), 0.18)
+	# Softer (same day, user): a rounded attack on the whump and the falling tone, the rush quieter
+	# and darker, light saturation and a 1.6 kHz low-pass over it all.
+	return fade(lowpass(lowpass(saturate(mix(norm(swell), whump, gain(norm(rush), -9), gain(fall, -5)), 1.1), 1600), 1600)[:n], 0.03, 0.5)
+
+
+
 def build():
 	os.makedirs(OUT, exist_ok=True)
 	hull = "lowpass=f=6000"
@@ -470,6 +507,11 @@ def build():
 	save("charge_tick", fade(tone(2200, 0.04, 0.6, decay=0.008), 0.0005, 0.01), peak_db=-8.0)
 	save("ui_click", fade(mix(tone(1600, 0.03, 0.5, decay=0.006), lowpass(noise(0.01, decay=0.002), 5000)), 0.0005, 0.005), peak_db=-6.0)
 	# (Victory / defeat stings removed 2026-12-08, user.)
+	# Close passes and near misses (2026-12-20, user), heard as sensor feedback (no air in space).
+	# Built last so the shared noise RNG leaves every earlier sound unchanged.
+	save("flyby_loop", flyby_loop(), peak_db=-3.0)
+	save("flyby_pass", flyby_pass())
+	# (near_miss / near_miss_rail, a crack and zip, removed the same day, user: near misses play these two.)
 
 
 if __name__ == "__main__":

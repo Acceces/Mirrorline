@@ -41,6 +41,29 @@ const RAIL_TOPOFF := 0.8
 const STRESS_SHARE := 0.25
 const STRESS_WINDOW := 2.0
 const STRESS_COOLDOWN := 0.15
+## Close passes (2026-12-20, user; docs/audio.md): sensor feedback, no air in space. While an enemy
+## is within FLYBY_RANGE m at over FLYBY_SPEED m/s relative, a low drone (flyby_loop) swells with
+## proximity, pitched up while closing and down after; at closest approach inside FLYBY_PASS_RANGE
+## a whump (flyby_pass). Louder and wider since the same day (user: "cannot hear them ingame"): on
+## the Explosion bus (7 kHz, light treatment; was External, 1.2 kHz and -4 dB), FLYBY_DB 0 (was -4),
+## a gentler distance curve, 10 / 6 km (were 6 / 4 km). Then softer (user): -2 dB, slower fades,
+## gentler recipes (docs/audio.md).
+const FLYBY_RANGE := 10000.0
+const FLYBY_SPEED := 700.0
+const FLYBY_PASS_RANGE := 6000.0
+const FLYBY_DB := -2.0
+## Each fly-by sounds a little different (2026-12-20, user): rolled when the drone starts (Sfx's own
+## RNG, presentation only): pitch x1 +- FLYBY_VARY_PITCH, level +- FLYBY_VARY_DB, how far the pitch
+## bends between closing and opening (FLYBY_BEND), and the whump's own pitch +- FLYBY_VARY_PASS.
+const FLYBY_VARY_PITCH := 0.15
+const FLYBY_VARY_DB := 2.0
+const FLYBY_BEND := Vector2(0.18, 0.45)
+const FLYBY_VARY_PASS := 0.1
+var _fb_pitch := 1.0
+var _fb_db := 0.0
+var _fb_bend := 0.3
+## (Near misses, an enemy slug or missile passing close, played these sounds too for part of
+## 2026-12-20; removed the same day, user: fly-bys only.)
 
 
 ## The engine module's drive pitch (docs/modules.md): Torch 1.0, Vector higher, Cold-gas lower.
@@ -154,6 +177,7 @@ func _process(delta: float) -> void:
             if sens and on and not _prev.get(key, false):
                 Sfx.play("rail_warning", "Ui", -8.0, 1.0, 0.0)
             _prev[key] = on
+    _flyby(v, sens and alive)
     # Abilities ready again, charges back.
     for i in v.abilities.size():
         var a := v.abilities[i]
@@ -176,6 +200,41 @@ func _process(delta: float) -> void:
                 Sfx.play("charge_tick", "Ui", -10.0, 1.0, 0.0)
         _prev[rk] = ready
         _prev[ck] = ch
+
+
+## Close pass (FLYBY_*): the drone follows the nearest enemy's distance and closing speed; the
+## whump plays as closing turns to opening inside FLYBY_PASS_RANGE.
+func _flyby(v: Ship, on: bool) -> void:
+    var e: Ship = null
+    var d := INF
+    if on:
+        for s in battle.enemies_of(v):
+            if is_instance_valid(s) and s.alive:
+                var dd := s.global_position.distance_to(v.global_position)
+                if dd < d:
+                    d = dd
+                    e = s
+    var closing := 0.0
+    var speed := 0.0
+    if e != null:
+        var rel := e.global_position - v.global_position
+        var rv := e.velocity - v.velocity
+        speed = rv.length()
+        closing = -rel.dot(rv) / maxf(d, 1.0)
+    var active := e != null and d < FLYBY_RANGE and speed > FLYBY_SPEED
+    var k := clampf(1.0 - d / FLYBY_RANGE, 0.0, 1.0) if active else 0.0
+    var fast := clampf(speed / 4000.0, 0.0, 1.0)
+    if active and not bool(_prev.get("flyby_on", false)):
+        _fb_pitch = Sfx.vary(FLYBY_VARY_PITCH)
+        _fb_db = Sfx.vary_db(FLYBY_VARY_DB)
+        _fb_bend = lerpf(FLYBY_BEND.x, FLYBY_BEND.y, 0.5 + 0.5 * Sfx.vary_db(1.0))
+    _prev["flyby_on"] = active
+    var pitch := clampf((0.85 + 0.25 * fast) * _fb_pitch * (1.0 + _fb_bend * closing / maxf(speed, 1.0)), 0.5, 1.6)
+    Sfx.loop("flyby", "flyby_loop", active, "Explosion", FLYBY_DB + _fb_db + linear_to_db(0.3 + 0.7 * k) + 3.0 * fast, pitch, 0.8, 1.0)
+    var was_closing := float(_prev.get("flyby_closing", 0.0))
+    if active and was_closing > 0.0 and closing <= 0.0 and d < FLYBY_PASS_RANGE:
+        Sfx.play("flyby_pass", "Explosion", _fb_db + linear_to_db(clampf(1.2 - d / FLYBY_PASS_RANGE, 0.4, 1.0)), clampf(0.9 + 0.2 * fast, 0.9, 1.1) * _fb_pitch, FLYBY_VARY_PASS)
+    _prev["flyby_closing"] = closing if active else 0.0
 
 
 # ------------------------------------------------------------------ events from the simulation

@@ -21,7 +21,7 @@ const GAME_BUSES := ["Ship", "External", "Explosion", "Ambience"]
 ## Names that loop. Looping is set in each file's .import (edit/loop_mode=2, forward): setting it
 ## at runtime did nothing on the QOA-compressed import, so loops played once and stopped
 ## (the autocannon "cut out" after ~2 s, fixed 2026-12-08). New loop sounds need it too.
-const LOOPS := ["railgun_charge", "autocannon_loop", "drive_loop", "rcs_loop"]
+const LOOPS := ["railgun_charge", "autocannon_loop", "drive_loop", "rcs_loop", "flyby_loop"]
 ## Bus treatment (2026-12-08, user: "muffle, reverb, and bass boost the sounds"): EQ6 band gains
 ## (32 / 100 / 320 / 1000 / 3200 / 10000 Hz), low-pass cutoff, reverb [room, damping, wet].
 ## Crackle fix (2026-12-08): the 32 Hz band was +7 dB (inaudible sub energy that drove the
@@ -172,6 +172,11 @@ func pick(names: Array) -> String:
 ## Random offset within +-`range_db` (Sfx's own RNG).
 func vary_db(range_db: float) -> float:
     return _rng.randf_range(-range_db, range_db)
+
+
+## A random factor within 1 +- `amount` (Sfx's own RNG), e.g. a per-use pitch.
+func vary(amount: float) -> float:
+    return 1.0 + _rng.randf_range(-amount, amount)
 
 
 func play(name: String, bus := "Ship", db := 0.0, pitch := 1.0, pitch_var := 0.04, dedicated := false) -> AudioStreamPlayer:
