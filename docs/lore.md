@@ -1,9 +1,46 @@
 # Lore: the Swarm (2026-12-09, user's premise)
 
-Status: **initial lore**, agreed with the user. Physics notes and game hooks below are suggestions
-to build on; the open questions at the end are still the user's to answer.
+How this doc is organised (restructured 2026-12-20, user: worried about how many edge cases the
+lore must cover): **Core** is one page of pillars, the few things everything else must agree with.
+**Notes** expand them; each section is tagged:
+- **Canon:** decided by the user; keep the game, docs and public text consistent with it.
+- **Tentative:** suggestions to build on (hooks, visuals, supporting figures); change freely.
+- **Open:** not decided; see "Open questions" at the end.
 
-## Premise
+**Rules of thumb** (2026-12-20, adopted with this restructure):
+- **Settle only what the game shows.** Answer a lore question when a mechanic, a screen, a tooltip
+  or a video needs it, or when players keep asking; otherwise it can stay open.
+- **A contradiction only matters if it breaks a Core pillar.** Notes can be revised.
+- **The setting carries ambiguity.** Information is slow and local and nobody has the whole
+  picture, so an unanswered question can be an in-world one ("nobody knows who built that network").
+- **Numbers stay internal.** Figures here (power, transfer times, g) keep the doc consistent;
+  public text (trailers, store page, tooltips) stays qualitative ("days between planets", "forces
+  that would kill an unprepared crew").
+
+## Core (Canon)
+1. **A decentralised, scattered solar system, 2079.** No system-wide authority or enforceable
+   treaties; corporations, governments, independents and stranger things each set their own rules.
+   **Combat pilots and hulls are scarce, so fights are small:** one or two ships at a time, with
+   reinforcements arriving one after another. Formal disputes are settled by **champion duels**
+   under agreed terms; everything else (raids, pirates, ambushes) has no rules at all.
+2. **The swarm makes travel possible.** Hundreds of separate, incompatible mirror networks around the
+   Sun (no standards) beam power onto ships' sails: interplanetary trips at 1g in days. Beaming is
+   a paid service per network; **mostly only flagships carry sails**, and combat ships fight on
+   their own drives.
+3. **Minds are local and bounded.** An AGI breakthrough (2040-42) built the swarm and runs each
+   network, but light delay keeps every mind local and none is godlike. Warships fly narrow
+   autopilots under **human crews**; feral **rogue minds** in derelict networks are the exception.
+4. **Small, seated crews; pilots at risk.** Combat ships carry 1-20 people, all strapped in through a
+   fight (nobody moves about at 40-80 g, so nothing mid-fight is done on foot). They survive the g
+   with **tempered bodies flown in tanks**, the two working together, and a hit can kill them.
+5. **Beams aren't weapons.** Too slow to aim at moving ships across light delay, and stations swing
+   mirrors into the path; betrayal of a ship riding a beam is the exception.
+
+# Notes
+
+## Setting and history
+
+### Premise [Canon]
 The world is **decentralised and scattered** (user, 2026-12-09): no system-wide authority, no
 enforceable treaties; corporations, governments, independents and stranger things share the
 system on their own terms.
@@ -20,7 +57,7 @@ fragile and expensive (mirrors from the few manufacturers who can make them, sai
 beacon registration with each network), worth it only on a ship big enough to carry the rest.
 Ties into the map layer's flagship and sorties (`map.md`).
 
-## History
+### History [Canon]
 - **Around 2040-42, a breakthrough in AGI** (user, 2026-12-09) made **autonomous, self-expanding
   factories** possible, and gave networks the coordination they need (below, "AI in the setting").
 - The first networks were built by **private corporations** (SpaceX-style launch-and-build
@@ -31,7 +68,21 @@ Ties into the map layer's flagship and sorties (`map.md`).
 - This is what ended the real world's (relative) pause in space progress and **kick-started the
   colonisation of the solar system.**
 
-## The swarm: hundreds of independent networks
+### When [Canon]
+- **2042:** the first swarm satellite successfully beams sunlight into Earth orbit.
+- **2079:** the game is set (user, 2026-12-09), **37 years** later. The swarm is old enough to be
+  chaotic and full of derelicts, young enough that founding corporations, and some of their first
+  networks, are still around.
+- **The build-up rate** (resolved 2026-12-09). Going from one demonstrator to hundreds of
+  networks, petawatt beams, settlements out to Neptune and an "old" swarm in 37 years needs an
+  industrial ramp no real programme comes close to. The AGI breakthrough supplies it: **autonomous,
+  self-expanding space industry** (mirror and collector factories close to the Sun, e.g. on Mercury,
+  fed by its metals and sunlight) growing exponentially through the 2050s-60s. Derelicts come
+  quickly too: a 2050s boom and bust (bankruptcies, abandoned half-built networks) fits a gold rush.
+
+## The swarm and travel
+
+### The swarm: hundreds of independent networks [Canon]
 The swarm is not one structure. It is **hundreds of separate mirror networks** (user, 2026-12-20;
 was thousands), built up over
 decades by companies, governments and other organisations, with **no widely agreed standards**:
@@ -62,7 +113,7 @@ an incoherent, chaotic, old structure.
 - **No money, no beam** (user, 2026-12-09): beaming is a paid service, free only for the owning
   faction's own ships. A client who can't afford it doesn't get beamed.
 
-## The mirrorline (user, 2026-12-18)
+### The mirrorline (user, 2026-12-18) [Canon]
 A **mirrorline** is the beam a network projects onto a ship's sail: the everyday word for "the beam",
 from the moment a network locks on until it cuts off. It is where the game's working title,
 **Mirrorline**, comes from.
@@ -75,7 +126,7 @@ from the moment a network locks on until it cuts off. It is where the game's wor
   and contracts, and from the sail it lights up like a new star, not seen as a glowing line.
   Promotional art needs mist, dust or a lit sail to show one.
 
-## How close to the Sun: the reach trade-off (user, 2026-12-09)
+### How close to the Sun: the reach trade-off (user, 2026-12-09) [Canon; figures tentative]
 Where a network orbits is a trade-off. **Closer to the Sun** each collector catches more light, so
 the same power needs **far fewer satellites**, but they run **hotter** and need much better heat
 resistance (and the mirrors degrade faster). Sunlight scales with 1/r², equilibrium temperature
@@ -104,129 +155,7 @@ settlement is dense in the inner system and out to Jupiter, then **grows sparser
 Neptune there is nothing of note** but a few outposts, out of regular service, living on their
 own drives and whatever beam time they can afford.
 
-## When
-- **2042:** the first swarm satellite successfully beams sunlight into Earth orbit.
-- **2079:** the game is set (user, 2026-12-09), **37 years** later. The swarm is old enough to be
-  chaotic and full of derelicts, young enough that founding corporations, and some of their first
-  networks, are still around.
-- **The build-up rate** (resolved 2026-12-09). Going from one demonstrator to hundreds of
-  networks, petawatt beams, settlements out to Neptune and an "old" swarm in 37 years needs an
-  industrial ramp no real programme comes close to. The AGI breakthrough supplies it: **autonomous,
-  self-expanding space industry** (mirror and collector factories close to the Sun, e.g. on Mercury,
-  fed by its metals and sunlight) growing exponentially through the 2050s-60s. Derelicts come
-  quickly too: a 2050s boom and bust (bankruptcies, abandoned half-built networks) fits a gold rush.
-
-## AI in the setting (2026-12-09)
-An **AGI breakthrough around 2040-42** drives the swarm: it runs the **autonomous factories** that
-build it, and **coordinates each network** (holding thousands of mirrors in phase, predicting a
-sail's position minutes ahead under light delay, managing pointing and heat). It is also why lens
-and mirror technology raced ahead. Bounded on purpose, so the setting stays human:
-- **Light delay keeps minds local.** No single intelligence can run a solar-system-wide swarm in
-  real time (Neptune is ~4 h away by light), so **each network has its own local intelligence**,
-  owned by whoever built the network. AGI multiplies the fragmentation instead of curing it:
-  hundreds of separate minds on separate, closed protocols (the "no standards" reasons).
-- **Ownership:** every corporation and government runs its own models, kept closed.
-- **Powerful, not godlike:** AGI-grade systems are expensive, power-hungry and bound to their
-  hardware; there is no runaway superintelligence.
-- **Compute follows power:** the biggest minds sit close to the Sun, in the hottest, most
-  contested inner slots, competing with the networks for collector space: a second, quieter stake
-  in who controls the inner swarm.
-- **Ships fly with narrow AI and human crews** (user, 2026-12-09): AGI is **too costly and
-  power-hungry** for a warship and **can't be streamed to it** because of light delay, and
-  factions **distrust AI they didn't build**. So ships carry cheap narrow autopilots and fire
-  control (in game terms, the AIController) under a human crew. (No treaties: the world is
-  decentralised and scattered, with no authority to enforce one.)
-
-## Rogue minds (2026-12-09, user)
-A scattered faction of **feral derelict-network intelligences**, not one rogue AI.
-- **Where they come from:** derelict networks belong to nobody, but their local minds don't need
-  an owner. When a company goes bankrupt, the people leave and the mind keeps running on sunlight.
-  Some keep following their last orders: maintain the network, sell beam time, defend the mirrors.
-- **Each one is independent.** Light delay keeps minds local, so there is no unified rogue AI, only
-  many separate minds, each in its own derelict, with its own motives.
-- **Morally grey, not evil.** Motives run from self-preservation to "keep the business running". A
-  mind still selling beam time decades after its company died serves anyone who pays, pirates and
-  blacklisted ships included; salvagers stripping a "dead" network are, from its side, robbing it.
-  Some can be negotiated with (beam time, information).
-- **They want power.** Compute follows power, so rogue minds want collector space, which puts them
-  against living networks over the inner slots.
-- **Bounded like every mind in the setting:** powerful locally, not godlike.
-- **They are why factions distrust foreign AI** and keep human crews.
-- **Uncrewed ships:** with no crew to protect, their ships take **higher acceleration**, field
-  **drone swarms** (`frontline.md`, phase 2 drones) and fight differently from human-crewed ships.
-- **The beam:** with no customers or reputation to lose, a rogue mind might actually try a beam
-  attack. The aiming problems still apply, so it is a rare, dramatic event, not a standing threat.
-
-## How a decentralised system works (user, 2026-12-13)
-No system-wide authority means everything that would be central is local, private or customary.
-- **Disputes are settled by duels.** With no courts, parties settle disputes (an orbital slot, a
-  salvage claim, a broken contract) without full war by a formal custom: each side fields a
-  **champion ship**, one on one, under agreed terms and witnesses; the loser gives up the claim.
-  This is the in-world reason the game's fights are duels. Hooks: duelling for hire as a career; a
-  reputation for fair or dirty duels; rivals with history; refusing a duel has consequences.
-- **Law ends at the hull.** Every station, network and habitat sets its own rules; docking means
-  accepting them, and what is legal at one port gets you blacklisted at the next. **Blacklists are
-  per network, not global**: a bad reputation can be outrun by changing networks, at a price.
-  Hooks: per-location rules on the map (weapon restrictions, banned modules, taxes, bounties);
-  standing tracked per network.
-- **Information is slow and local.** No central news: light delay and scattered relays mean what
-  you know about a distant place is hours or days old. Hooks: map intel that ages (prices, threats,
-  bounties may be stale on arrival); information as cargo or payment; rumours that turn out wrong.
-- **Protection is private.** No navy, no police beyond local ones: security is escorts,
-  mercenaries, and **insurers** who hire hunters to recover their losses. Hooks: the player as an
-  independent contractor; insurance hunters coming after you for hitting an insured ship; escort
-  and bounty contracts as location types.
-- **Beam credits: one currency per faction, non-transferable** (user, 2026-12-13). There is no
-  universal money. A beam credit is an **entitlement tied to your ship's identity**: to ride a
-  network's beam your sail's beacon must be registered with it, and your credits are a quota on that
-  registration. Networks can't honour each other's quotas (incompatible systems, the "no standards"
-  world), so **credits can't move between factions**. Every faction keeps its own ledger, rogue
-  minds included (they still keep the books of their dead companies).
-  - **Credits** are earned by doing jobs for that faction and spent with it (goods, repairs,
-    modules, transfers).
-  - **Standing** is the lifetime total earned and is never spent; it unlocks tiers (better modules,
-    cheaper transfers, bigger jobs). Working against a faction lowers it; below zero the faction is
-    hostile. (Kept apart from credits so buying from a faction doesn't make it like you less.)
-  - **Or steal it:** raid a faction's convoys or salvage its wrecks; **steal a beam** by spoofing a
-    registered beacon and riding a transfer you didn't pay for (a heist, with the network trying to
-    notice and cut you off mid-transfer); or win a duel for one faction against another (the winner
-    pays you, the loser remembers). Getting caught costs standing with the victim.
-  - **Barter is the one universal fallback:** salvage, rare materials and spare modules are accepted
-    by anyone at a poor rate, so a run can't get stuck without credits for the only faction that
-    serves a route.
-  - In play: who you work for shapes what you can buy and where you can go; spreading jobs keeps
-    options open, committing to one faction unlocks its best gear.
-- **Many small factions, not a few big ones.** Hundreds of corporations, habitats, networks and
-  minds, each small. Hooks: each run can generate its own local set, so every run's politics
-  differ; alliances are temporary (consortia form briefly, e.g. for an interstellar launch).
-
-## Crew (user, 2026-12-20)
-Combat ships carry **small crews: 1 to 20 people**, depending on the ship type (a duelling hull like
-the Harrow is at the low end). In a fight **everyone stays in their seat** (tank or couch): nobody
-can move about a ship burning at 40-80 g. So **nothing mid-fight is done by crew on their feet**:
-repairs, reloading and damage control are automated (e.g. the Repair Drones damage control module,
-drones built into the hull; it was "Repair Crews" until this rule) or done by the pilot from the
-seat. Between battles, crews work as normal.
-
-## Pilots: surviving high-g combat (user, 2026-12-20)
-Combat ships burn at 40-80 g with near-instant velocity kicks (Harrow main drive 400 m/s², Pulse
-800; Kick 300 m/s), far past what an unmodified human survives. Pilots are aboard and **at risk**:
-a hit can kill them (no remote piloting; it would also clash with light delay and the distrust of
-foreign AI). Two ways of flying coexist; *why* combat is fought at high g is not settled yet.
-- **Tank pilots:** the pilot floats in a sealed tank of oxygenated fluid, lungs flooded (liquid
-  breathing). The fluid spreads the load evenly, so the body survives g that would crush anyone
-  in a seat. **Risk:** a breached tank or a holed hull pocket kills at once, and a damaged pump
-  drowns them. Feel: grounded and grim.
-- **Tempered bodies:** pilots rebuilt for g: reinforced bone and vessels, synthetic blood,
-  implants that keep the brain fed through a hard burn. Mortal, only harder, and every fight wears
-  them down. **Risk:** death in battle, and damage that accumulates. Feel: human and personal.
-- **Hooks (suggestions):** a pilot who survives carries the damage into later battles (suits the
-  roguelike run); tank pilots and tempered pilots as two kinds of character, each with its own
-  way to die.
-- Considered on the same day and not adopted (yet): encased minds (brain in a casket), drugs and
-  blackouts ("juice"), inertial dampers that fail under damage.
-
-## Travel: 1g transfers
+### Travel: 1g transfers [Canon 1g; figures tentative]
 Interplanetary transfers are flown comfortably at **1g**: accelerate halfway, flip, decelerate
 (beamed from the destination side, see "Stopping"). Brachistochrone figures:
 | Transfer | Distance | Time | Peak speed |
@@ -239,7 +168,7 @@ Interplanetary transfers are flown comfortably at **1g**: accelerate halfway, fl
 | Earth - Neptune | ~29 AU | 15.4 days | 6,520 km/s (2.2% c) |
 So the whole served system, out to Neptune, is **days to about two weeks apart**, which suits the map layer's time pressure (`map.md`).
 
-## Physics notes (what keeps it hard sci-fi)
+### Physics notes (what keeps it hard sci-fi) [Tentative figures; "Why beams aren't weapons" is Canon]
 - **What the networks beam.** Plain reflected sunlight can't be focused over AU: the Sun is ~0.5°
   wide, so the beam spreads. Networks concentrate sunlight into **solar-pumped lasers** or
   **phased mirror arrays**. "Mirror network" stays the name; the hardware is coherent arrays. For
@@ -281,7 +210,138 @@ So the whole served system, out to Neptune, is **days to about two weeks apart**
     track, with its sail in the beam. Betrayal mid-transfer is possible and is the stuff of
     stories (a strong scenario hook).
 
-## Visual language
+## Minds
+
+### AI in the setting (2026-12-09) [Canon]
+An **AGI breakthrough around 2040-42** drives the swarm: it runs the **autonomous factories** that
+build it, and **coordinates each network** (holding thousands of mirrors in phase, predicting a
+sail's position minutes ahead under light delay, managing pointing and heat). It is also why lens
+and mirror technology raced ahead. Bounded on purpose, so the setting stays human:
+- **Light delay keeps minds local.** No single intelligence can run a solar-system-wide swarm in
+  real time (Neptune is ~4 h away by light), so **each network has its own local intelligence**,
+  owned by whoever built the network. AGI multiplies the fragmentation instead of curing it:
+  hundreds of separate minds on separate, closed protocols (the "no standards" reasons).
+- **Ownership:** every corporation and government runs its own models, kept closed.
+- **Powerful, not godlike:** AGI-grade systems are expensive, power-hungry and bound to their
+  hardware; there is no runaway superintelligence.
+- **Compute follows power:** the biggest minds sit close to the Sun, in the hottest, most
+  contested inner slots, competing with the networks for collector space: a second, quieter stake
+  in who controls the inner swarm.
+- **Ships fly with narrow AI and human crews** (user, 2026-12-09): AGI is **too costly and
+  power-hungry** for a warship and **can't be streamed to it** because of light delay, and
+  factions **distrust AI they didn't build**. So ships carry cheap narrow autopilots and fire
+  control (in game terms, the AIController) under a human crew. (No treaties: the world is
+  decentralised and scattered, with no authority to enforce one.)
+
+### Rogue minds (2026-12-09, user) [Canon]
+A scattered faction of **feral derelict-network intelligences**, not one rogue AI.
+- **Where they come from:** derelict networks belong to nobody, but their local minds don't need
+  an owner. When a company goes bankrupt, the people leave and the mind keeps running on sunlight.
+  Some keep following their last orders: maintain the network, sell beam time, defend the mirrors.
+- **Each one is independent.** Light delay keeps minds local, so there is no unified rogue AI, only
+  many separate minds, each in its own derelict, with its own motives.
+- **Morally grey, not evil.** Motives run from self-preservation to "keep the business running". A
+  mind still selling beam time decades after its company died serves anyone who pays, pirates and
+  blacklisted ships included; salvagers stripping a "dead" network are, from its side, robbing it.
+  Some can be negotiated with (beam time, information).
+- **They want power.** Compute follows power, so rogue minds want collector space, which puts them
+  against living networks over the inner slots.
+- **Bounded like every mind in the setting:** powerful locally, not godlike.
+- **They are why factions distrust foreign AI** and keep human crews.
+- **Uncrewed ships:** with no crew to protect, their ships take **higher acceleration**, field
+  **drone swarms** (`frontline.md`, phase 2 drones) and fight differently from human-crewed ships.
+- **The beam:** with no customers or reputation to lose, a rogue mind might actually try a beam
+  attack. The aiming problems still apply, so it is a rare, dramatic event, not a standing threat.
+
+## Society
+
+### How a decentralised system works (user, 2026-12-13) [Canon; hooks tentative]
+No system-wide authority means everything that would be central is local, private or customary.
+- **Why fights are small** (user, 2026-12-20; replaces "the duel custom is why every fight is a
+  duel", which pirates, raids and reinforcements didn't fit): **combat pilots and hulls are
+  scarce.** A pilot rebuilt for g and trained to fly in a tank (see "Pilots") is expensive, slow to
+  make and hard to replace, and so is a hull built to survive 40-80 g. Even rich factions field a
+  handful of combat ships, not fleets (a flagship carries a few sortie ships for the same reason),
+  so most fights are one or two ships at a time, and reinforcements are more scarce ships arriving
+  one after another. This holds for every kind of fight.
+- **Disputes are settled by duels.** With no courts, parties settle disputes (an orbital slot, a
+  salvage claim, a broken contract) without full war by a formal custom: each side fields a
+  **champion ship**, one on one, under agreed terms and witnesses; the loser gives up the claim.
+  A duel is **one kind of encounter, with rules**: agreed terms, witnesses, no reinforcements, and
+  the terms protect both sides. Raids, pirate attacks and ambushes have **no rules**: reinforcements
+  can arrive and nobody owes anyone a fair fight. **Breaking the terms** (bringing reinforcements
+  into a duel, ambushing a champion) is a dramatic event with consequences for standing and
+  reputation. Hooks: duelling for hire as a career; a reputation for fair or dirty duels; rivals
+  with history; refusing a duel has consequences.
+- **Law ends at the hull.** Every station, network and habitat sets its own rules; docking means
+  accepting them, and what is legal at one port gets you blacklisted at the next. **Blacklists are
+  per network, not global**: a bad reputation can be outrun by changing networks, at a price.
+  Hooks: per-location rules on the map (weapon restrictions, banned modules, taxes, bounties);
+  standing tracked per network.
+- **Information is slow and local.** No central news: light delay and scattered relays mean what
+  you know about a distant place is hours or days old. Hooks: map intel that ages (prices, threats,
+  bounties may be stale on arrival); information as cargo or payment; rumours that turn out wrong.
+- **Protection is private.** No navy, no police beyond local ones: security is escorts,
+  mercenaries, and **insurers** who hire hunters to recover their losses. Hooks: the player as an
+  independent contractor; insurance hunters coming after you for hitting an insured ship; escort
+  and bounty contracts as location types.
+- **Beam credits: one currency per faction, non-transferable** (user, 2026-12-13). There is no
+  universal money. A beam credit is an **entitlement tied to your ship's identity**: to ride a
+  network's beam your sail's beacon must be registered with it, and your credits are a quota on that
+  registration. Networks can't honour each other's quotas (incompatible systems, the "no standards"
+  world), so **credits can't move between factions**. Every faction keeps its own ledger, rogue
+  minds included (they still keep the books of their dead companies).
+  - **Credits** are earned by doing jobs for that faction and spent with it (goods, repairs,
+    modules, transfers).
+  - **Standing** is the lifetime total earned and is never spent; it unlocks tiers (better modules,
+    cheaper transfers, bigger jobs). Working against a faction lowers it; below zero the faction is
+    hostile. (Kept apart from credits so buying from a faction doesn't make it like you less.)
+  - **Or steal it:** raid a faction's convoys or salvage its wrecks; **steal a beam** by spoofing a
+    registered beacon and riding a transfer you didn't pay for (a heist, with the network trying to
+    notice and cut you off mid-transfer); or win a duel for one faction against another (the winner
+    pays you, the loser remembers). Getting caught costs standing with the victim.
+  - **Barter is the one universal fallback:** salvage, rare materials and spare modules are accepted
+    by anyone at a poor rate, so a run can't get stuck without credits for the only faction that
+    serves a route.
+  - In play: who you work for shapes what you can buy and where you can go; spreading jobs keeps
+    options open, committing to one faction unlocks its best gear.
+- **Many small factions, not a few big ones.** Hundreds of corporations, habitats, networks and
+  minds, each small. Hooks: each run can generate its own local set, so every run's politics
+  differ; alliances are temporary (consortia form briefly, e.g. for an interstellar launch).
+
+## Ships and people
+
+### Crew (user, 2026-12-20) [Canon]
+Combat ships carry **small crews: 1 to 20 people**, depending on the ship type (a duelling hull like
+the Harrow is at the low end). In a fight **everyone stays in their tank** (see "Pilots"): nobody
+can move about a ship burning at 40-80 g. So **nothing mid-fight is done by crew on their feet**:
+repairs, reloading and damage control are automated (e.g. the Repair Drones damage control module,
+drones built into the hull; it was "Repair Crews" until this rule) or done by the pilot from the
+seat. Between battles, crews work as normal.
+
+### Pilots: surviving high-g combat (user, 2026-12-20) [Canon; hooks tentative]
+Combat ships burn at 40-80 g with near-instant velocity kicks (Harrow main drive 400 m/s², Pulse
+800; Kick 300 m/s), far past what an unmodified human survives. Pilots and crews are aboard and **at
+risk**: a hit can kill them (no remote piloting; it would also clash with light delay and the
+distrust of foreign AI). *Why* combat is fought at high g is not settled yet.
+
+Two measures **work together** (user, same day: combined, not two kinds of pilot) to keep the crew
+alive:
+- **Tempered bodies:** crew rebuilt for g: reinforced bone and vessels, synthetic blood, implants
+  that keep the brain fed through a hard burn. Mortal, only harder, and every fight wears them down.
+- **Tanks:** in a fight each one floats in a sealed tank of oxygenated fluid, lungs flooded (liquid
+  breathing). The fluid spreads the load evenly; the tempered body takes what the fluid can't.
+- **Risk:** a breached tank or a holed hull pocket kills at once, a damaged pump drowns them, and
+  damage to the body accumulates from fight to fight. Feel: grounded, grim and personal.
+- **Hooks (suggestions):** a pilot who survives carries the damage into later battles (suits the
+  roguelike run); a tank breach as the way a pilot dies.
+- Considered on the same day and not adopted (yet): encased minds (brain in a casket), drugs and
+  blackouts ("juice"), inertial dampers that fail under damage. Tank pilots and tempered bodies
+  were first written as two alternative kinds of pilot, then combined (user).
+
+## Presentation and play
+
+### Visual language [Tentative]
 - The patchwork Sun in battle skies near the inner system; mirror segments catching light.
 - Sails as bright points that flare, dim and slightly redden over a transfer.
 - Calibration: a beam suddenly visible as it sweeps through a released mist cloud, a set piece
@@ -289,7 +349,7 @@ So the whole served system, out to Neptune, is **days to about two weeks apart**
 - Location grades (`visual_style.md`): the near-Sun swarm hot and bleached, Jupiter orange,
   Earth blue.
 
-## Game hooks
+### Game hooks [Tentative]
 - **Map layer (`map.md`):** transfers along **beam corridors**, paid in that network's beam credits
   (per faction, non-transferable; see "How a decentralised system works"); flying **dark** on your own drive is slow and costly. Nodes: network hubs,
   swarm segments, **derelict networks** (salvagers, loot), calibration points, the few **mirror
@@ -308,11 +368,12 @@ So the whole served system, out to Neptune, is **days to about two weeks apart**
   map are risky (salvage there and the mind may still be awake), and some minds can be bargained
   with.
 
-## Open questions (user)
+## Open questions (user) [Open]
 - **Why combat is fought at high g** (2026-12-20): suggested reasons, not adopted yet: the duel
   custom's terms (a witnessed ring, a time limit), slugs only hitting at short range (so close in
   and dodge), short fights because propellant is costly, and an arms race with rogue minds' high-g
   uncrewed ships.
+- **Hard sci-fi's one exception** (2026-12-20, suggested, not adopted): name the combat drive (power and heat far beyond today's physics) as the setting's single stated miracle, like The Expanse's Epstein drive, and keep everything else honest around it.
 - *Answered 2026-12-09:* derelict networks belong to nobody; no network beams a client who can't
   pay; the game is set several decades in, under a century; no standards (gold rush, lock-in,
   sovereignty); network orbits trade heat against collector count; beams aren't
