@@ -901,7 +901,7 @@ func _draw_half(c: Control, ctr: Vector2, s: Ship, side: float) -> void:
 	# Integrity going up flashes green (2026-12-16, user).
 	var f_int := _flash_change("%s|int" % s.get_instance_id(), int(ceilf(s.integrity)))
 	if f_int > 0.0:
-		# A heal (repair crews, emergency patch) flashes green; a hit the accent colour.
+		# A heal (repair drones, emergency patch) flashes green; a hit the accent colour.
 		var healed := bool((_change_seen["%s|int" % s.get_instance_id()] as Dictionary).get("up", false))
 		var fl_col := UiStyle.GOOD if healed else UiStyle.ACCENT
 		var fl_txt := UiStyle.GOOD.lerp(Color.WHITE, 0.3) if healed else UiStyle.ACCENT_TEXT.lerp(Color.WHITE, 0.3)

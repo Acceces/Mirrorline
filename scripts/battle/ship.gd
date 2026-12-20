@@ -120,7 +120,7 @@ var engine: ModuleDef
 ## Damage control and charge rack modules (docs/modules.md; the rack is applied by Ability.list_for).
 var damage_control: ModuleDef
 var charge_rack: ModuleDef
-## Seconds since the last hit (repair crews wait for a quiet spell); battle time of the emergency
+## Seconds since the last hit (repair drones wait for a quiet spell); battle time of the emergency
 ## patch (-1 = not used yet) and whether repairs are running now (HUD event lines).
 var since_hit := 999.0
 var patch_time := -1.0
@@ -239,7 +239,7 @@ func tick_weapons(dt: float) -> void:
 	_update_visuals(dt)
 
 
-## Repair crews (damage control): after a quiet spell, Integrity climbs back up to the cap.
+## Repair drones (damage control; Repair Crews until 2026-12-20): after a quiet spell, Integrity climbs back up to the cap.
 func _update_damage_control(dt: float) -> void:
 	since_hit += dt
 	repairing = false

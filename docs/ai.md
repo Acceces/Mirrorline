@@ -37,10 +37,10 @@ seeded from the battle seed, so a replay meets the same opponent. The kit prints
 | Personality | Range | Style | Kit leans to (weights in the .tres) |
 |---|---|---|---|
 | Brawler | 2.5-6 km, loyal | aggression 0.9, caution 0.2, closes at 800 m/s, burns early | Vector or Pulse engine, Thick armour, Emergency Patch, Missile Swarm, Overburn; turrets mostly off PD |
-| Marksman | 15-22 km (22-32 until 2026-12-17), loyal | aggression 0.4, caution 0.7, railgun at 90% odds like every personality since 2026-12-17 (was any odds above 3%) | Torch, Repair Crews, Interceptors, Kick; turrets on PD |
+| Marksman | 15-22 km (22-32 until 2026-12-17), loyal | aggression 0.4, caution 0.7, railgun at 90% odds like every personality since 2026-12-17 (was any odds above 3%) | Torch, Repair Drones, Interceptors, Kick; turrets on PD |
 | Dancer | 6-14 km | jinks hard and often (strength 1.0 every 0.8-1.8 s) | Cold-gas or Vector, thin armour, Large rack, Kick |
-| **Jouster** (2026-12-17, user: "like my play style") | passes, out to 25 km | **jousts** instead of holding a band (`PilotProfile.joust`, `AIController._joust`): burns at the target until closing at `joust_speed` (3.5 km/s), leaning `JOUST_LEAN` (0.15) to a fresh side each run in so it goes by (~3 km closest) instead of through, coasts nose-on through the pass with guns firing, keeps going out to `joust_out` (25 km), then burns back; aggression 0.85, caution 0.3 | Torch or Pulse, Repair Crews, Interceptors and Missile Swarm, Kick or Overburn; turrets mostly on PD |
-| Bulwark | 8-15 km | aggression 0.5, caution 0.3 (breaks off late), steady | thick armour, Repair Crews, Interceptors; turrets on PD |
+| **Jouster** (2026-12-17, user: "like my play style") | passes, out to 25 km | **jousts** instead of holding a band (`PilotProfile.joust`, `AIController._joust`): burns at the target until closing at `joust_speed` (3.5 km/s), leaning `JOUST_LEAN` (0.15) to a fresh side each run in so it goes by (~3 km closest) instead of through, coasts nose-on through the pass with guns firing, keeps going out to `joust_out` (25 km), then burns back; aggression 0.85, caution 0.3 | Torch or Pulse, Repair Drones, Interceptors and Missile Swarm, Kick or Overburn; turrets mostly on PD |
+| Bulwark | 8-15 km | aggression 0.5, caution 0.3 (breaks off late), steady | thick armour, Repair Drones, Interceptors; turrets on PD |
 
 **Range loyalty** (`PilotProfile.range_loyalty`, score lost per km from the band's middle in
 `_best_range`; 0.15 before): at `LOYAL` (0.5) or more (Brawler, Marksman 0.8) the personality

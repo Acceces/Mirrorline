@@ -192,6 +192,32 @@ No system-wide authority means everything that would be central is local, privat
   minds, each small. Hooks: each run can generate its own local set, so every run's politics
   differ; alliances are temporary (consortia form briefly, e.g. for an interstellar launch).
 
+## Crew (user, 2026-12-20)
+Combat ships carry **small crews: 1 to 20 people**, depending on the ship type (a duelling hull like
+the Harrow is at the low end). In a fight **everyone stays in their seat** (tank or couch): nobody
+can move about a ship burning at 40-80 g. So **nothing mid-fight is done by crew on their feet**:
+repairs, reloading and damage control are automated (e.g. the Repair Drones damage control module,
+drones built into the hull; it was "Repair Crews" until this rule) or done by the pilot from the
+seat. Between battles, crews work as normal.
+
+## Pilots: surviving high-g combat (user, 2026-12-20)
+Combat ships burn at 40-80 g with near-instant velocity kicks (Harrow main drive 400 m/s², Pulse
+800; Kick 300 m/s), far past what an unmodified human survives. Pilots are aboard and **at risk**:
+a hit can kill them (no remote piloting; it would also clash with light delay and the distrust of
+foreign AI). Two ways of flying coexist; *why* combat is fought at high g is not settled yet.
+- **Tank pilots:** the pilot floats in a sealed tank of oxygenated fluid, lungs flooded (liquid
+  breathing). The fluid spreads the load evenly, so the body survives g that would crush anyone
+  in a seat. **Risk:** a breached tank or a holed hull pocket kills at once, and a damaged pump
+  drowns them. Feel: grounded and grim.
+- **Tempered bodies:** pilots rebuilt for g: reinforced bone and vessels, synthetic blood,
+  implants that keep the brain fed through a hard burn. Mortal, only harder, and every fight wears
+  them down. **Risk:** death in battle, and damage that accumulates. Feel: human and personal.
+- **Hooks (suggestions):** a pilot who survives carries the damage into later battles (suits the
+  roguelike run); tank pilots and tempered pilots as two kinds of character, each with its own
+  way to die.
+- Considered on the same day and not adopted (yet): encased minds (brain in a casket), drugs and
+  blackouts ("juice"), inertial dampers that fail under damage.
+
 ## Travel: 1g transfers
 Interplanetary transfers are flown comfortably at **1g**: accelerate halfway, flip, decelerate
 (beamed from the destination side, see "Stopping"). Brachistochrone figures:
@@ -274,7 +300,10 @@ So the whole served system, out to Neptune, is **days to about two weeks apart**
   with.
 
 ## Open questions (user)
-- None open right now.
+- **Why combat is fought at high g** (2026-12-20): suggested reasons, not adopted yet: the duel
+  custom's terms (a witnessed ring, a time limit), slugs only hitting at short range (so close in
+  and dodge), short fights because propellant is costly, and an arms race with rogue minds' high-g
+  uncrewed ships.
 - *Answered 2026-12-09:* derelict networks belong to nobody; no network beams a client who can't
   pay; the game is set several decades in, under a century; no standards (gold rush, lock-in,
   sovereignty); network orbits trade heat against collector count; beams aren't

@@ -48,7 +48,7 @@ text only for what needs a decision.
   On both halves, the Integrity number, the APS pips and each ability chip also flash the accent
   colour once when their value changes: a hit, a charge spent or back, an ability used, ready
   again or a charge spent / regained (`_flash_change`; the first sighting doesn't flash).
-  Integrity going **up** (repair crews, emergency patch) flashes **green** instead (2026-12-16,
+  Integrity going **up** (repair drones, emergency patch) flashes **green** instead (2026-12-16,
   user); while repairs run it flashes with each point regained.
 - **Centre:** range and closing speed above the ring, warnings stacking over them (a new
   warning flashes the accent colour once: accent text on an accent band, fading to its own

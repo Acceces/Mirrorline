@@ -152,7 +152,7 @@ how many charges there are and how fast they refill.
   control" group):
 | Module (id) | Effect |
 |---|---|
-| Repair Crews (`dc_repair`, **default** since 2026-12-15, user; Standard `dc_standard` removed the same day) | after 6 s without a hit (`Ship.since_hit`), Integrity climbs 3 / s up to 70% of max (no Integrity cost since 2026-12-15, user; was x0.85) |
+| Repair Drones (`dc_repair`; Repair Crews until 2026-12-20, renamed because crews can't leave their seats in combat, see `lore.md` "Crew"; **default** since 2026-12-15, user; Standard `dc_standard` removed the same day) | after 6 s without a hit (`Ship.since_hit`), Integrity climbs 3 / s up to 70% of max (no Integrity cost since 2026-12-15, user; was x0.85) |
 | Emergency Patch (`dc_patch`) | the first time a hit leaves the ship alive below 30% of max, +40 at once (`Ship.patch_time`, once per battle; no Integrity cost since 2026-12-15, user; was x0.9) |
   HUD: a `Repairing` event line while repairs run and `Emergency patch` for 2 s after it fires,
   on both halves (green on yours, amber on the target's); the Integrity number flashes as usual.
@@ -165,13 +165,13 @@ how many charges there are and how fast they refill.
 | Quick (`rk_quick`) | -1 charge (never below 1), recharge time x0.6 |
   The HUD's charge pips and seconds follow it (`Ability.max_charges`, `recharge_time`).
 - **AI:** fits them like any module (the Wildcard rolled both); its cautious pilots already break
-  off when damaged, which is when repair crews work. Not built: the AI choosing to break off *in
+  off when damaged, which is when repair drones work. Not built: the AI choosing to break off *in
   order to* repair.
 - Checked: compiles; a patch and repairs seen in the Integrity log; replay + rewind MATCH on
-  seeds 3 and 7 with Repair Crews + Large and Emergency Patch + Quick, and with the Wildcard.
+  seeds 3 and 7 with Repair Crews (now Repair Drones) + Large and Emergency Patch + Quick, and with the Wildcard.
   Balance not measured.
 - **Removed modules in saved settings:** an id that no longer exists falls back to its group's
-  default (`Ship.module_list`, the menu picker), so an old `dc_standard` save gets Repair Crews.
+  default (`Ship.module_list`, the menu picker), so an old `dc_standard` save gets Repair Drones.
 
 ## Data model (as designed)
 - `ModuleDef` resource (`data/modules/*.tres`, picked up by `GameDB` like weapons): `id`,
