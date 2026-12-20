@@ -27,9 +27,9 @@ lore must cover): **Core** is one page of pillars, the few things everything els
    Sun (no standards) beam power onto ships' sails: interplanetary trips at 1g in days. Beaming is
    a paid service per network; **mostly only flagships carry sails**, and combat ships fight on
    their own drives.
-3. **Minds are local and bounded.** An AGI breakthrough (2040-42) built the swarm and runs each
-   network, but light delay keeps every mind local and none is godlike. Warships fly narrow
-   autopilots under **human crews**; feral **rogue minds** in derelict networks are the exception.
+3. **Minds are local and bounded.** **The Cascade**, a jump in AI around 2040-42, made the swarm
+   possible; each network is run by its own mind, light delay keeps every mind local, and none is
+   godlike. Warships fly narrow autopilots under **human crews**; feral **rogue minds** in derelict networks are the exception.
 4. **Small, seated crews; pilots at risk.** Combat ships carry 1-20 people, all strapped in through a
    fight (nobody moves about at 40-80 g, so nothing mid-fight is done on foot). They survive the g
    with **tempered bodies flown in tanks**, the two working together, and a hit can kill them.
@@ -58,8 +58,10 @@ beacon registration with each network), worth it only on a ship big enough to ca
 Ties into the map layer's flagship and sorties (`map.md`).
 
 ### History [Canon]
-- **Around 2040-42, a breakthrough in AGI** (user, 2026-12-09) made **autonomous, self-expanding
-  factories** possible, and gave networks the coordination they need (below, "AI in the setting").
+- **Around 2040-42, the Cascade** (user, 2026-12-09; called an AGI breakthrough, then briefly "the
+  Leap", until 2026-12-20),
+  a jump in AI technology, made **autonomous, self-expanding factories** possible and gave networks
+  the coordination they need (below, "The Cascade and the minds").
 - The first networks were built by **private corporations** (SpaceX-style launch-and-build
   companies). They showed what a network gives: **fast, affordable space travel and affordable
   clean energy**.
@@ -75,10 +77,19 @@ Ties into the map layer's flagship and sorties (`map.md`).
   networks, are still around.
 - **The build-up rate** (resolved 2026-12-09). Going from one demonstrator to hundreds of
   networks, petawatt beams, settlements out to Neptune and an "old" swarm in 37 years needs an
-  industrial ramp no real programme comes close to. The AGI breakthrough supplies it: **autonomous,
+  industrial ramp no real programme comes close to. The Cascade supplies it: **autonomous,
   self-expanding space industry** (mirror and collector factories close to the Sun, e.g. on Mercury,
   fed by its metals and sunlight) growing exponentially through the 2050s-60s. Derelicts come
   quickly too: a 2050s boom and bust (bankruptcies, abandoned half-built networks) fits a gold rush.
+- **Overproduction and debris** (user, 2026-12-20; why it is called the Cascade). Self-expanding
+  factories outran demand: they kept building mirrors, collectors and parts nobody had ordered,
+  and much of it was rejected, broken or simply left in orbit. **Trash and debris piled up around
+  the factories and in the swarm's orbits**, and collisions between them made more debris (the
+  name also echoes a collision cascade). The 2079 swarm still lives with it.
+  - Suggestions (Tentative): debris fields as battle environments (cover, hazards, clutter for
+    sensors and the camera); orbital clean-up as a business (and a reason some salvagers are
+    welcome); networks shading or scraping each other's slots with drifting junk as a source of
+    disputes; the densest debris near the old factory belts close to the Sun.
 
 ## The swarm and travel
 
@@ -212,22 +223,25 @@ So the whole served system, out to Neptune, is **days to about two weeks apart**
 
 ## Minds
 
-### AI in the setting (2026-12-09) [Canon]
-An **AGI breakthrough around 2040-42** drives the swarm: it runs the **autonomous factories** that
+### The Cascade and the minds (2026-12-09; "AI in the setting" until 2026-12-20) [Canon]
+**The Cascade** (user, 2026-12-20: the in-world name, for the overproduction and debris it set off,
+see "When"; the doc said "AGI" until then, abstracted to keep the term's baggage out,
+superintelligence and the rest, then briefly "the Leap") is a jump in AI technology around 2040-42.
+What it made is described, not how general or how smart it is. It drives the swarm: it runs the **autonomous factories** that
 build it, and **coordinates each network** (holding thousands of mirrors in phase, predicting a
 sail's position minutes ahead under light delay, managing pointing and heat). It is also why lens
 and mirror technology raced ahead. Bounded on purpose, so the setting stays human:
 - **Light delay keeps minds local.** No single intelligence can run a solar-system-wide swarm in
   real time (Neptune is ~4 h away by light), so **each network has its own local intelligence**,
-  owned by whoever built the network. AGI multiplies the fragmentation instead of curing it:
+  owned by whoever built the network. The Cascade multiplied the fragmentation instead of curing it:
   hundreds of separate minds on separate, closed protocols (the "no standards" reasons).
 - **Ownership:** every corporation and government runs its own models, kept closed.
-- **Powerful, not godlike:** AGI-grade systems are expensive, power-hungry and bound to their
+- **Powerful, not godlike:** network minds are expensive, power-hungry and bound to their
   hardware; there is no runaway superintelligence.
 - **Compute follows power:** the biggest minds sit close to the Sun, in the hottest, most
   contested inner slots, competing with the networks for collector space: a second, quieter stake
   in who controls the inner swarm.
-- **Ships fly with narrow AI and human crews** (user, 2026-12-09): AGI is **too costly and
+- **Ships fly with narrow AI and human crews** (user, 2026-12-09): a network mind is **too costly and
   power-hungry** for a warship and **can't be streamed to it** because of light delay, and
   factions **distrust AI they didn't build**. So ships carry cheap narrow autopilots and fire
   control (in game terms, the AIController) under a human crew. (No treaties: the world is
@@ -355,7 +369,8 @@ alive:
   swarm segments, **derelict networks** (salvagers, loot), calibration points, the few **mirror
   manufacturers**.
 - **Why warships have drives:** sails are on flagships, for cruising between regions; combat ships
-  have only drives (`modules.md`: torch, vector, cold-gas, Orion) and fight on them; ties into
+  don't burn in combat mode to travel (it wears them down, see "Combat mode wears the ship
+  down") and have only drives (`modules.md`: torch, vector, cold-gas, Orion) and fight on them; ties into
   propellant limits planned for the campaign.
 - **Sails in combat:** combat ships have none; a flagship stows its sail when fighting (huge,
   fragile, visible). A flagship caught **mid-transfer with its sail out** is an ambush scenario.
@@ -368,12 +383,34 @@ alive:
   map are risky (salvage there and the mind may still be awake), and some minds can be bargained
   with.
 
+### Combat mode wears the ship down (user, 2026-12-20) [Canon]
+**Why combat drives aren't used for travel.** Combat stresses wear a ship down heavily: the core
+run hard, the engine at full burn, the g forces and incoming impacts. Flying a combat burn all
+the way to a fight would put that strain on the ship and its crew for nothing, and they would
+arrive **already worn down** before the first shot. So combat ships save combat mode for the
+fight and travel with their flagship.
+- Suggestions (Tentative): overhauls between fights as the way the wear is paid off; a sortie
+  that has to burn hard to reach a fight arrives with wear on the ship and crew (a map-layer
+  trade-off: arrive fast or arrive fresh); wear adds to the pilots' accumulated damage ("Pilots").
+
+### Cores: the sealed power (user, 2026-12-20) [Canon: the mystery; details Tentative]
+Combat ships draw their enormous drive power from a **core**, and **what is inside a core is a
+mystery** (user): the game names cores only by how they behave (Standard, Capacitor, Split, Surge,
+Volatile; `modules.md` "Core"). Suggested in-world reason (Tentative), like mirrors and their few
+manufacturers: a handful of makers build cores and sell them **sealed**; opening one destroys it,
+and the makers don't say what's inside. Everyone knows they came out of the Cascade, that they
+work, and what each type does. Hooks: rumours and theories, factions trying to crack one, rogue
+minds that might know.
+
 ## Open questions (user) [Open]
 - **Why combat is fought at high g** (2026-12-20): suggested reasons, not adopted yet: the duel
   custom's terms (a witnessed ring, a time limit), slugs only hitting at short range (so close in
   and dodge), short fights because propellant is costly, and an arms race with rogue minds' high-g
   uncrewed ships.
-- **Hard sci-fi's one exception** (2026-12-20, suggested, not adopted): name the combat drive (power and heat far beyond today's physics) as the setting's single stated miracle, like The Expanse's Epstein drive, and keep everything else honest around it.
+- **Hard sci-fi's one exception** (2026-12-20, suggested, not adopted; the sealed core may now fill
+  this role without naming a power source): name the combat drive (power and heat far beyond today's physics) as the setting's single stated miracle, like The Expanse's Epstein drive, and keep everything else honest around it.
+- *Answered 2026-12-20:* combat drives aren't used for travel because combat mode wears the ship
+  and crew down, so they would arrive at the fight already worn ("Combat mode wears the ship down").
 - *Answered 2026-12-09:* derelict networks belong to nobody; no network beams a client who can't
   pay; the game is set several decades in, under a century; no standards (gold rush, lock-in,
   sovereignty); network orbits trade heat against collector count; beams aren't
@@ -381,7 +418,7 @@ alive:
   networks serve ships out to Neptune (advanced lens and mirror technology); the outer system is
   a gradient (cheaper, lower-quality networks nearer, advanced expensive ones farther), settlement
   thins beyond Jupiter; beyond Neptune, only a few outposts; first beam 2042, game set 2079;
-  the build-up was made possible by an AGI breakthrough around 2040-42 (autonomous factories,
-  network coordination), bounded by light delay, ownership and cost; ships fly with narrow AI and human crews (AGI too
+  the build-up was made possible by the Cascade (an AI breakthrough) around 2040-42 (autonomous factories,
+  network coordination), bounded by light delay, ownership and cost; ships fly with narrow AI and human crews (a network mind too
   costly, can't be streamed past light delay, distrust of foreign AI); rogue minds are feral
   derelict-network intelligences, scattered and independent.
