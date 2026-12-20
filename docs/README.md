@@ -28,5 +28,6 @@
 | [skirmish.md](skirmish.md) | Temporary test-bench menu |
 | [data.md](data.md) | Resource formats and how to add weapons/hulls/enemies |
 | [debugging.md](debugging.md) | CLI flags, headless tests, screenshots |
+| [marketing.md](marketing.md) | Promotion: tone, recording and rendering clips, vertical Shorts (`tools/make_short.py`) |
 | [map.md](map.md) | Locked direction for the map layer (not built) |
 | [roadmap.md](roadmap.md) | What's next, open questions, known issues |
