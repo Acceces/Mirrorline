@@ -338,19 +338,17 @@ func _update_profile() -> void:
 		_thick_label.text = tname
 		_thick_ctrl.queue_redraw()
 		var lines := [[], []]
-		var integ := int(round((float(tm["max_integrity"]) - 1.0) * 100.0))
-		if integ > 0:
-			(lines[0] as Array).insert(0, "%d%% more Integrity" % integ)
-		elif integ < 0:
-			(lines[1] as Array).insert(0, "%d%% less Integrity" % -integ)
-		var a := int(round((float(tm["main_accel"]) - 1.0) * 100.0))
-		var tr := int(round((float(tm["max_turn_rate"]) - 1.0) * 100.0))
-		if a > 0:
-			(lines[0] as Array).append("%d%% more thrust and turn acceleration" % a)
-			(lines[0] as Array).append("Turns %d%% faster" % tr)
-		elif a < 0:
-			(lines[1] as Array).append("%d%% less thrust and turn acceleration" % -a)
-			(lines[1] as Array).append("Turns %d%% slower" % -tr)
+		# Multipliers, not percentages (2026-12-20, user).
+		var integ := float(tm["max_integrity"])
+		if integ != 1.0:
+			var iside: Array = lines[0] if integ > 1.0 else lines[1]
+			iside.insert(0, "%s Integrity" % UiStyle.fmt_x(integ))
+		var a := float(tm["main_accel"])
+		var tr := float(tm["max_turn_rate"])
+		if a != 1.0:
+			var side: Array = lines[0] if a > 1.0 else lines[1]
+			side.append("%s thrust and turn acceleration" % UiStyle.fmt_x(a))
+			side.append("%s turn rate" % UiStyle.fmt_x(tr))
 		Tooltips.attach(_thick_ctrl, Tooltips.compose("How thick the armour is.", lines[0], [], lines[1]))
 	var drive := "%s m/s²" % UiStyle.fmt_int(h.main_accel)
 	for group: String in _module_opts:
@@ -751,7 +749,20 @@ func _refresh_all() -> void:
 			var d: Dictionary = Ability.DEFS[aid]
 			# Only a real cooldown is worth a line (charge abilities list their recharge instead).
 			var cd_notes: Array = ["Cooldown %s s" % InfoText._num(float(d["cooldown"]))] if not d.has("charges") and float(d["cooldown"]) >= 2.0 else []
-			Tooltips.attach(opt, Tooltips.compose(String(d["desc"]), d["pros"], cd_notes, d["cons"]))
+			var pros: Array = Array(d["pros"]).duplicate()
+			var cons: Array = Array(d["cons"]).duplicate()
+			if d.has("charges"):
+				# Charges and recharge with the fitted charge rack (2026-12-20: the fixed texts were
+				# wrong with Large or Quick), the same sums as Ability.max_charges / recharge_time.
+				var rack := GameDB.get_module(String((_current_modules().get("charge_rack", [""]) as Array)[0]))
+				var n := maxi(int(d["charges"]) + (rack.rk_charges if rack else 0), 1)
+				var rt := float(d["recharge"]) * (rack.rk_recharge if rack else 1.0)
+				pros.push_front("%d charge%s" % [n, "" if n == 1 else "s"])
+				cons.push_front("One charge back every %s s" % InfoText._num(snappedf(rt, 0.1)))
+			if aid == "swarm":
+				var sw := GameDB.get_weapon("swarm_missile")
+				cd_notes.push_front("%d missiles, damage %s each" % [Ability.SWARM_COUNT, InfoText._num(sw.damage if sw else 0.0)])
+			Tooltips.attach(opt, Tooltips.compose(String(d["desc"]), pros, cd_notes, cons))
 	_hardpoint_section.set_count("FILLED %d / %d" % [filled, _weapon_opts.size()])
 	for pair: Array in [[_skill_cards, _skill], [_pers_cards, _personality]]:
 		var cards: Dictionary = pair[0]

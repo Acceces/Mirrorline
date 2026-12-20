@@ -35,8 +35,8 @@ const DEFS := {
 		"charges": 5,
 		"recharge": 9.0,
 		"desc": "Launches an interceptor at an incoming missile. Hold the key to keep launching.",
-		"pros": ["5 charges", "Always kills the missile it reaches"],
-		"cons": ["One charge back every 9 s"],
+		"pros": ["Always kills the missile it reaches"],
+		"cons": [],
 	},
 	"swarm": {
 		"category": "cells",
@@ -59,8 +59,8 @@ const DEFS := {
 		"charges": 3,
 		"recharge": 20.0,
 		"desc": "Fires a spread of decoy flares.",
-		"pros": ["3 charges", "Most missiles homing on you chase a flare and miss"],
-		"cons": ["One charge back every 20 s"],
+		"pros": ["Most missiles homing on you chase a flare and miss"],
+		"cons": [],
 	},
 	# Boosters (2026-12-15, user): instant pushes on the ship itself (no deployables: the fight is
 	# too fast and wide for anything left behind). docs/abilities.md.
@@ -75,8 +75,8 @@ const DEFS := {
 		"charges": 2,
 		"recharge": 20.0,
 		"desc": "Instant 300 m/s push toward the held movement keys, forward with none held.",
-		"pros": ["2 charges", "Effective against railgun shots", "Breaks the lock of missiles close in"],
-		"cons": ["One charge back every 20 s"],
+		"pros": ["Effective against railgun shots", "Breaks the lock of missiles close in"],
+		"cons": [],
 	},
 	# Renamed from "Overburn" 2026-12-17 (user); the id stays "overburn".
 	"overburn": {
@@ -86,7 +86,7 @@ const DEFS := {
 		"abbr": "EOB",
 		"duration": 3.0,
 		"cooldown": 20.0,
-		"desc": "Main drive at four times thrust for 3 s, then cold for 3 s.",
+		"desc": "Main drive at 4x thrust for 3 s, then cold for 3 s.",
 		"pros": [],
 		"cons": ["No main drive for 3 s after"],
 	},
@@ -102,9 +102,9 @@ const DEFS := {
 		"cooldown": 1.5,
 		"charges": 4,
 		"recharge": 8.0,
-		"desc": "RCS thrusters at six times thrust for 1.5 s, toward the held movement keys. The ship turns twice as fast meanwhile.",
-		"pros": ["4 charges"],
-		"cons": ["One charge back every 8 s"],
+		"desc": "RCS thrusters at 6x thrust for 1.5 s, toward the held movement keys, with 2x turn rate meanwhile.",
+		"pros": [],
+		"cons": [],
 	},
 	# Reactive Plating (2026-12-17, user): armed for a few seconds, it takes REACTIVE_CUT off every
 	# hit until it has absorbed REACTIVE_ABSORB damage, then it is spent. Since 2026-12-18 (user,
@@ -120,13 +120,15 @@ const DEFS := {
 		"cooldown": CHARGE_GAP,  # 3 s until 2026-12-18: a spent plate can be followed at once
 		"charges": 2,
 		"recharge": 25.0,
-		"desc": "Arms explosive plates that take 70% off every hit for 3 s, up to 60 damage absorbed.",
-		"pros": ["2 charges"],
-		"cons": ["One charge back every 25 s"],
+		"desc": "Arms explosive plates that cut every hit to 0.3x damage for 3 s, up to 60 damage absorbed.",
+		"pros": [],
+		"cons": [],
 	},
 }
 ## Boosters: Kick's push (m/s; Retro, removed 2026-12-17, cancelled up to 400); Overburn's main-drive
 ## multiplier and the seconds the drive stays cold after it.
+## Charge gear's "N charges" / "One charge back every X s" lines are written by the menu from the
+## fitted charge rack (SkirmishMenu, 2026-12-20: they were fixed texts, wrong with Large or Quick).
 const KICK_DV := 300.0
 ## Thruster Overburn: RCS thruster thrust multiplier while it runs.
 ## x6 and 4 charges at one per 8 s since 2026-12-17 (user; was x5, 2 per 20 s like Kick, which made
@@ -229,12 +231,13 @@ func start() -> void:
 		charges -= 1.0
 
 
-func tick(dt: float) -> void:
+## `rate`: the ship's recharge rate (its core, Ship.recharge_mult): cooldowns and charges only.
+func tick(dt: float, rate := 1.0) -> void:
 	active_left = maxf(active_left - dt, 0.0)
 	announce_left = maxf(announce_left - dt, 0.0)
-	cooldown_left = maxf(cooldown_left - dt, 0.0)
+	cooldown_left = maxf(cooldown_left - dt * rate, 0.0)
 	if charges >= 0.0 and charges < float(max_charges()):
-		charges = minf(charges + dt / recharge_time(), float(max_charges()))
+		charges = minf(charges + dt * rate / recharge_time(), float(max_charges()))
 
 
 ## Ability ids of one category, in DEFS order.

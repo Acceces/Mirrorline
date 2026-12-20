@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ModuleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/module_def.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+id = "core_capacitor"
+display_name = "Capacitor"
+short_name = "CAPACITOR"
+group = "core"
+description = "A more powerful core that enables heavy manoeuvres for brief periods of time."
+pros = PackedStringArray("1.3x thrust, RCS and recharge while charged")
+cons = PackedStringArray("0.7x once drained", "Burning drains it fastest")
+core_kind = "capacitor"
+core_boost = 1.3
+core_low = 0.7
+core_drain_burn = 0.04
+core_drain_idle = 0.006

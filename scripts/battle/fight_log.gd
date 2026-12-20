@@ -177,7 +177,7 @@ static func load_replay(path: String) -> ReplayData:
 
 func _module_ids(s: Ship) -> Array:
 	var out: Array = []
-	for m: Variant in [s.engine, s.damage_control, s.charge_rack]:
+	for m: Variant in [s.engine, s.core, s.damage_control, s.charge_rack]:
 		if m != null:
 			out.append((m as ModuleDef).id)
 	return out

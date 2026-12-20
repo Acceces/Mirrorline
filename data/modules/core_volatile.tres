@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ModuleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/module_def.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+id = "core_volatile"
+display_name = "Volatile"
+short_name = "VOLATILE"
+group = "core"
+description = "More power than it can safely hold."
+pros = PackedStringArray("1.25x thrust, RCS and turning")
+cons = PackedStringArray("Below 50% Integrity, each hit cuts the drive and RCS for 0.8 s")
+core_kind = "volatile"
+core_scram_below = 0.5
+core_scram_time = 0.8
+hull_multipliers = {"main_accel": 1.25, "rcs_accel": 1.25, "max_turn_rate": 1.25, "turn_accel": 1.25}

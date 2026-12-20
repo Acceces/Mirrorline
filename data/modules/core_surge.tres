@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ModuleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/module_def.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+id = "core_surge"
+display_name = "Surge"
+short_name = "SURGE"
+group = "core"
+description = "Builds power while drive is off and releases it in a burn."
+pros = PackedStringArray("Up to 5x main drive after 4 s of coasting")
+cons = PackedStringArray("0.7x main drive without a surge", "A surge burns off in 1.5 s")
+core_kind = "surge"
+core_build_time = 4.0
+core_spend_time = 1.5
+core_surge_max = 6.143
+hull_multipliers = {"main_accel": 0.7}

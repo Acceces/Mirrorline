@@ -32,6 +32,13 @@ exactly one per slot, so the Wildcard's ability roll always gives all three. The
 (jammer hum, overclock whine, coolant vent, overheat alarm) went too. The rows and the Jammer
 section below are kept as history.
 
+**Gear tooltips** (consistency pass, 2026-12-20, user): a charge gear's "N charges" and "One charge
+back every X s" lines are written by the skirmish menu from the fitted charge rack (the same sums as
+`Ability.max_charges` / `recharge_time`); they were fixed texts in `Ability.DEFS`, wrong whenever a
+Large or Quick rack was fitted. Missile Swarm's tooltip gains "14 missiles, damage 12 each" (from
+`SWARM_COUNT` and the swarm missile's damage). Engine and Thruster Overburn describe their boosts as
+multipliers ("4x thrust", "6x thrust", "2x turn rate"); gear with a real cooldown already lists it.
+
 ## Slot categories (2026-12-09, user)
 Ability slots come in **categories**, like module groups (`modules.md`). The hull says how many
 slots of each it has (`HullDef.ability_slots`, defaults in `HullDef.default_abilities`); each

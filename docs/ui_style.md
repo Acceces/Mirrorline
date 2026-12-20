@@ -92,6 +92,9 @@ Tooltips only appear while the mouse is free (menus, pause), not while it steers
 
 **Writing style (2026-12-15, user; from the user's hand rewrite of every tooltip, commit 318bad9).**
 Applies to names, descriptions, pros / notes / cons and any tooltip text:
+- **Multipliers, not percentages** (2026-12-20, user: easier to read): a change is `1.3x thrust`,
+  `0.7x main drive`, `Up to 2x main drive`, `1.4x recharge time` (`UiStyle.fmt_x` drops trailing
+  zeros). Shares of something keep percentages (`Below 50% Integrity`, `up to 70%`).
 - **No play advice.** Say what a thing is or does, never how to play it ("Dodges by burning",
   "turn the nose and burn", "for a dodge build" were all cut).
 - **Plain, neutral descriptions.** No flavour or real-world tech ("One big fusion torch" ->

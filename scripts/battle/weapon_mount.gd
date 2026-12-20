@@ -139,7 +139,8 @@ func can_fire() -> bool:
 
 ## Phase 1 (every frame, before Ship._resolve_fire): timers, target, solution, hit odds.
 func update_solution(dt: float) -> void:
-	cooldown -= dt
+	# Reloads run at the ship's recharge rate (its core: Ship.recharge_mult, docs/modules.md).
+	cooldown -= dt * ship.recharge_mult()
 	_pick_target()
 	_pd_settle -= dt
 	if engaged_target is Projectile:
@@ -391,7 +392,7 @@ func _estimate_confidence(dist: float) -> float:
 func _tick_charge(dt: float, wants: bool) -> void:
 	if wants and can_fire():
 		charging = true
-		charge += dt
+		charge += dt * ship.recharge_mult()
 		if charge >= def.charge_time:
 			charge = 0.0
 			charging = false

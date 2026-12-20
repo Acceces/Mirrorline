@@ -103,6 +103,14 @@ static func fmt_mult(value: float) -> String:
 	return "%.1fx" % value
 
 
+## A multiplier for UI text, up to two decimals with trailing zeros dropped: 2x, 1.3x, 1.25x.
+## Texts state changes as multipliers, not percentages (2026-12-20, user: easier to read).
+static func fmt_x(value: float) -> String:
+	var s := "%.2f" % value
+	s = s.rstrip("0").rstrip(".")
+	return s + "x"
+
+
 ## Muted health colour: GOOD at full, through WARNING, to HOSTILE.
 static func health_color(ratio: float) -> Color:
 	if ratio > 0.5:

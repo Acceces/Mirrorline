@@ -6,7 +6,7 @@
 script = ExtResource("1_wd")
 id = "interceptor_missile"
 display_name = "Interceptor Missiles"
-description = "Agile missiles that hunt other missiles"
+description = "Agile missiles that hunt other missiles."
 kind = 3
 damage = 6.0
 fire_interval = 0.5

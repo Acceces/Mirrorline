@@ -10,8 +10,11 @@ extends Resource
 ## countermeasures differ per hull): group -> slot count, in menu order, and the defaults fitted.
 ## Armour types (Standard / Reinforced, Whipple Shield, Ablative) were removed 2026-12-19 (user: "remove
 ## armor types for now"); armour is the thickness setting only (THICKNESS_*).
-const SLOTS := {"engine": 1, "damage_control": 1, "charge_rack": 1}
-const DEFAULTS := {"engine": ["torch"], "damage_control": ["dc_repair"], "charge_rack": ["rk_standard"]}
+## Core (2026-12-20, user): the ship's power source, a mystery in the lore (sealed cores), named by
+## behaviour; each changes a rule of the whole ship (docs/modules.md "Core"). First in the menu
+## (user, same day).
+const SLOTS := {"core": 1, "engine": 1, "damage_control": 1, "charge_rack": 1}
+const DEFAULTS := {"engine": ["torch"], "core": ["core_standard"], "damage_control": ["dc_repair"], "charge_rack": ["rk_standard"]}
 
 @export var id: String = ""
 @export var display_name: String = ""
@@ -52,6 +55,31 @@ const DEFAULTS := {"engine": ["torch"], "damage_control": ["dc_repair"], "charge
 ## lives), it gets `dc_patch_amount` back at once. 0 = none.
 @export var dc_patch_amount := 0.0
 @export var dc_patch_below := 0.3
+
+@export_group("Core")
+## Core behaviour (docs/modules.md "Core"): "" = Standard (no rule change), "capacitor" (was "reserve"), "split",
+## "surge", "volatile". Ship._update_core runs it; static stat changes are hull_multipliers.
+@export var core_kind := ""
+## Capacitor (Reserve until 2026-12-20): thrust, RCS and recharge x core_boost while charge
+## lasts, x core_low once drained;
+## charge (1 at the start) drains core_drain_burn per second of full main-drive burn plus
+## core_drain_idle per second always. Volatile: a hit leaving Integrity under core_scram_below x
+## max cuts the drive and RCS thrusters for core_scram_time s.
+@export var core_boost := 1.0
+@export var core_low := 1.0
+@export var core_drain_burn := 0.0
+@export var core_drain_idle := 0.0
+## Split: weapon reloads / charging and gear recharge x core_burn_rate while the main drive burns,
+## x core_coast_rate while it doesn't.
+@export var core_burn_rate := 1.0
+@export var core_coast_rate := 1.0
+## Surge: charge builds to 1 over core_build_time s of coasting and is spent over core_spend_time s
+## of burning; main-drive thrust x (1 + core_surge_max x charge).
+@export var core_build_time := 4.0
+@export var core_spend_time := 1.5
+@export var core_surge_max := 0.0
+@export var core_scram_below := 0.0
+@export var core_scram_time := 0.0
 
 @export_group("Charge rack")
 ## Charge rack (2026-12-15, user): every charge ability (interceptors, flares) gets this many extra

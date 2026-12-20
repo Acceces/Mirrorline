@@ -120,6 +120,11 @@ var engine: ModuleDef
 ## Damage control and charge rack modules (docs/modules.md; the rack is applied by Ability.list_for).
 var damage_control: ModuleDef
 var charge_rack: ModuleDef
+## Core (docs/modules.md "Core", 2026-12-20): the fitted core; `core_charge` is Capacitor's banks (Reserve until 2026-12-20) or
+## Surge's build-up (0..1); `core_scram_left` the s Volatile's drive and RCS stay cut after a hit.
+var core: ModuleDef
+var core_charge := 0.0
+var core_scram_left := 0.0
 ## Seconds since the last hit (repair drones wait for a quiet spell); battle time of the emergency
 ## patch (-1 = not used yet) and whether repairs are running now (HUD event lines).
 var since_hit := 999.0
@@ -162,6 +167,8 @@ func setup(p_battle: Battle, p_hull: HullDef, loadout: Dictionary, pd_modes: Dic
 				engine = md
 			"damage_control":
 				damage_control = md
+			"core":
+				core = md
 			"charge_rack":
 				charge_rack = md
 	# Multipliers after every override; they stack (engine x damage control).
@@ -175,6 +182,8 @@ func setup(p_battle: Battle, p_hull: HullDef, loadout: Dictionary, pd_modes: Dic
 	team = p_team
 	display_name = p_name
 	integrity = hull.max_integrity
+	# Capacitor starts the fight with full banks; Surge starts empty (docs/modules.md "Core").
+	core_charge = 1.0 if core != null and core.core_kind == "capacitor" else 0.0
 	for hp: Dictionary in hull.hardpoints:
 		var wid: String = String(loadout.get(hp["id"], ""))
 		if wid.is_empty():
@@ -218,6 +227,7 @@ func tick(dt: float) -> void:
 		global_position += velocity * dt
 		_tick_crippled(dt)
 		return
+	_update_core(dt)
 	_update_abilities(dt)
 	_update_damage_control(dt)
 	_update_rotation(dt)
@@ -252,8 +262,9 @@ func _update_damage_control(dt: float) -> void:
 
 
 func _update_abilities(dt: float) -> void:
+	var rate := recharge_mult()
 	for a in abilities:
-		a.tick(dt)
+		a.tick(dt, rate)
 	if _flare_spray_left > 0.0:
 		_flare_spray_left -= dt
 		_flare_spray_t -= dt
@@ -397,7 +408,7 @@ func _update_translation(dt: float) -> void:
 	var kick := Vector3.ZERO
 	drive_throttle = 0.0
 	# Propellant is unlimited in battle (permanent since 2026-12-07, docs/ships.md).
-	accel = thrust_input.limit_length(1.0) * hull.rcs_accel * (Ability.THRUSTER_OVERBURN_MULT if thruster_overburn_left > 0.0 else 1.0)
+	accel = thrust_input.limit_length(1.0) * hull.rcs_accel * (Ability.THRUSTER_OVERBURN_MULT if thruster_overburn_left > 0.0 else 1.0) * core_rcs_mult()
 	var mult := drive_mult()
 	if main_drive and mult <= 0.0:
 		pass  # Overburn's cold drive: no thrust.
@@ -407,6 +418,9 @@ func _update_translation(dt: float) -> void:
 		if _pulse_cd <= 0.0:
 			kick = forward() * hull.main_accel * mult * engine.pulse_interval * throttle_cap
 			_pulse_cd = engine.pulse_interval
+			# Surge core: the whole surge goes into this pulse (2026-12-20, user).
+			if core != null and core.core_kind == "surge":
+				core_charge = 0.0
 			pulse_glow = 1.0
 			battle.on_drive_pulse(self, throttle_cap)
 	elif main_drive:
@@ -420,6 +434,62 @@ func _update_translation(dt: float) -> void:
 	global_position += velocity * dt
 
 
+# ------------------------------------------------------------------ core
+
+## Core rules (docs/modules.md "Core"): Capacitor drains, Surge builds while coasting and burns off
+## while burning, Volatile's scram counts down. Static stat changes are the core's hull_multipliers.
+func _update_core(dt: float) -> void:
+	core_scram_left = maxf(core_scram_left - dt, 0.0)
+	if core == null:
+		return
+	var burning := main_drive and alive
+	match core.core_kind:
+		"capacitor":
+			core_charge = maxf(core_charge - dt * (core.core_drain_idle + (core.core_drain_burn * throttle_cap if burning else 0.0)), 0.0)
+		"surge":
+			# With a Pulse engine the next pulse spends the whole surge at once (2026-12-20, user;
+			# _update_translation), so holding the drive between pulses doesn't drain it.
+			if burning and pulsed():
+				pass
+			elif burning:
+				core_charge = maxf(core_charge - dt / maxf(core.core_spend_time, 0.05), 0.0)
+			else:
+				core_charge = minf(core_charge + dt / maxf(core.core_build_time, 0.05), 1.0)
+
+
+## Capacitor's multiplier (core_boost while charged, core_low once drained), else 1.
+func _capacitor_mult() -> float:
+	if core == null or core.core_kind != "capacitor":
+		return 1.0
+	return core.core_boost if core_charge > 0.0 else core.core_low
+
+
+## Main-drive thrust multiplier from the core: Capacitor, Surge's built-up charge, Volatile's scram.
+func core_drive_mult() -> float:
+	if core_scram_left > 0.0:
+		return 0.0
+	var m := _capacitor_mult()
+	if core != null and core.core_kind == "surge":
+		m *= 1.0 + core.core_surge_max * core_charge
+	return m
+
+
+## RCS thruster multiplier from the core: Capacitor, and 0 during Volatile's scram.
+func core_rcs_mult() -> float:
+	if core_scram_left > 0.0:
+		return 0.0
+	return _capacitor_mult()
+
+
+## Recharge rate of weapons (reloads, railgun charging) and gear (cooldowns, charges): Capacitor, and
+## Split (slow while the main drive burns, fast while it doesn't).
+func recharge_mult() -> float:
+	var m := _capacitor_mult()
+	if core != null and core.core_kind == "split":
+		m *= core.core_burn_rate if main_drive else core.core_coast_rate
+	return m
+
+
 ## Turn rate and turn acceleration multiplier: Thruster Overburn drives the turn harder too
 ## (2026-12-17, user).
 func turn_mult() -> float:
@@ -430,7 +500,7 @@ func turn_mult() -> float:
 func drive_mult() -> float:
 	if drive_cold_left > 0.0:
 		return 0.0
-	return Ability.OVERBURN_MULT if overburn_left > 0.0 else 1.0
+	return (Ability.OVERBURN_MULT if overburn_left > 0.0 else 1.0) * core_drive_mult()
 
 
 ## The engine fires pulses (Orion) instead of burning.
@@ -466,6 +536,9 @@ func take_damage(amount: float, at: Vector3, _src: WeaponDef = null) -> float:
 		battle.on_plating(self, at, cut)
 	integrity -= amount
 	since_hit = 0.0
+	# Volatile core: a hit that leaves Integrity low cuts the drive and RCS for a moment.
+	if core != null and core.core_kind == "volatile" and integrity > 0.0 and integrity < hull.max_integrity * core.core_scram_below:
+		core_scram_left = core.core_scram_time
 	repairing = false
 	# Emergency patch (damage control): the first drop below the threshold, if the ship survives it.
 	if damage_control and damage_control.dc_patch_amount > 0.0 and patch_time < 0.0 and integrity > 0.0 \

@@ -145,6 +145,48 @@ Missile Swarm ability) and PD Priority (removed first). Weapons fire by the fixe
 - Checked: compiles; replay + rewind tests MATCH on seeds 3 and 7 with each armour (tested
   alongside the fire control modules, and again after their removal). Balance not measured.
 
+**Engine tooltips state their multipliers** (2026-12-20, user: the only modules whose tooltips gave
+no numbers): Torch "1.35x main drive", "1.08x RCS" / "0.7x turn rate and turn acceleration" (its old
+"Weak sideways thrusters" was wrong: RCS is x1.08); Vector "1.5x turn rate, 1.8x turn acceleration",
+"1.08x RCS" / "0.8x main drive"; Cold-gas "3.4x RCS" / "0.7x main drive", "0.8x turn rate, 0.85x
+turn acceleration"; Pulse keeps "Instant 800 m/s dash forward" and adds "0.6x turn rate and turn
+acceleration", "0.8x RCS".
+
+## Core (2026-12-20, user)
+User: a module that "significantly alters how a ship works", like Deep Rock Galactic's overclocks
+(changing a weapon's function at the fundamental level); options get **generic names by behaviour**
+and the power source stays **a mystery** in the lore (`lore.md` "Cores"). One slot (`ModuleDef.SLOTS`
+"core", first in the menu since the same day, user), default Standard. Engine is how power becomes motion; Core is the power and
+changes a rule of the whole ship (not one weapon: module rules). Fields: the "Core" export group on
+`ModuleDef` (`core_kind` and its parameters); the rules run in `Ship._update_core`, applied through
+`Ship.drive_mult` (main drive, so exact burns stay right), `core_rcs_mult` (RCS thrusters),
+`recharge_mult` (weapon reloads and railgun charging in `WeaponMount`, gear cooldowns and charges
+in `Ability.tick`); static stat changes are `hull_multipliers` (shown in the profile). State
+(`core_charge`, `core_scram_left`) is ship script state, so replays and rewinds keep it.
+
+| Core (id) | Rule |
+|---|---|
+| Standard (`core_standard`) | none |
+| Capacitor (`core_capacitor`, `core_kind` "capacitor"; Reserve, `core_reserve`, until the same day, user) | starts the fight charged (`core_charge` 1): main drive, RCS and recharge x1.3 while any charge is left, x0.7 once drained (x0.85 at first); drains 0.006 / s always and 0.04 / s more at full main-drive burn (about 25 s of burning) |
+| Split (`core_split`) | weapons and gear recharge x0.7 while the main drive burns (x0.6 at first), x1.3 while it doesn't |
+| Surge (`core_surge`) | main drive x0.7 (`hull_multipliers`; x0.85 at first); coasting builds a charge to 1 over 4 s, burning spends it over 1.5 s; main drive x(1 + 6.143 x charge) (up to x5 overall, user, same day; was x1.857 for x2, x1.43 for x1.7). With Pulse (2026-12-20, user): the first pulse spends the whole surge at once (up to a 5x dash), and holding the drive between pulses doesn't drain it |
+| Volatile (`core_volatile`) | main drive, RCS, turn rate and turn accel x1.25 (`hull_multipliers`); a hit that leaves Integrity under 50% (35% at first) cuts the main drive and RCS thrusters for 0.8 s (scram; each such hit restarts it) |
+
+- **Texts and numbers edited by the user** the same day in a shared sheet (Reserve renamed Capacitor, its id `core_capacitor` too,
+  new descriptions, Capacitor drained x0.7, Split x0.7 while burning, Surge base x0.7, Volatile
+  scrams below 50%); the rules above follow the texts.
+
+- **Visible in play** (`hud.md`): event lines on both halves: `Capacitor` with pips (then
+  `Capacitor drained`), `Surge` with pips while built up (no percentages in the battle HUD), `Recharge fast` / `Recharge slow` for
+  Split, `Core scram` with pips.
+- **AI** (`ai.md`): each personality weights the cores (Brawler Volatile, Marksman Split, Dancer
+  and Jouster Surge, Bulwark Capacitor, all with some Standard); the AI doesn't yet play to its core
+  (e.g. coasting to build a surge), it just flies with it.
+- Not built: a bigger death blast for Volatile (proposed with it).
+- Checked: compiles; replay + rewind tests MATCH on seed 3 with each core; a debug print showed each
+  rule running (Reserve, now Capacitor, draining, Surge building and spending, Split switching, Volatile's boost).
+  Balance not measured.
+
 ## Damage control and Charge rack (2026-12-15, user)
 Both pass the visibility rule: the Integrity number climbs or jumps back; the charge pips show
 how many charges there are and how fast they refill.
