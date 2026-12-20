@@ -8,10 +8,17 @@ The world is **decentralised and scattered** (user, 2026-12-09): no system-wide 
 enforceable treaties; corporations, governments, independents and stranger things share the
 system on their own terms.
 
-A **Dyson swarm around Sol makes fast space travel possible through beamed propulsion.** Most
-ships carry a **mirror sail** for interplanetary travel: networks of collectors around the Sun
-beam power at the sail and push the ship across the solar system at a comfortable 1g. Warships
-still carry their own drives for fighting (`modules.md`); the sail is how you get anywhere.
+A **Dyson swarm around Sol makes fast space travel possible through beamed propulsion.** Ships
+that travel between regions carry a **mirror sail**: networks of collectors around the Sun beam
+power at the sail and push the ship across the solar system at a comfortable 1g.
+
+**Mostly only flagships carry sails** (user, 2026-12-20; was "most ships"). Combat ships (sortie
+craft like the Harrow) carry none: they travel between regions with their flagship and fight on
+their own drives (`modules.md`). The sail is how a group gets anywhere; the drive is how its
+fighters survive when it arrives. Why (suggested): a sail that can take a ship to 1g is huge,
+fragile and expensive (mirrors from the few manufacturers who can make them, sail radiators,
+beacon registration with each network), worth it only on a ship big enough to carry the rest.
+Ties into the map layer's flagship and sorties (`map.md`).
 
 ## History
 - **Around 2040-42, a breakthrough in AGI** (user, 2026-12-09) made **autonomous, self-expanding
@@ -24,8 +31,9 @@ still carry their own drives for fighting (`modules.md`); the sail is how you ge
 - This is what ended the real world's (relative) pause in space progress and **kick-started the
   colonisation of the solar system.**
 
-## The swarm: thousands of independent networks
-The swarm is not one structure. It is **thousands of separate mirror networks**, built up over
+## The swarm: hundreds of independent networks
+The swarm is not one structure. It is **hundreds of separate mirror networks** (user, 2026-12-20;
+was thousands), built up over
 decades by companies, governments and other organisations, with **no widely agreed standards**:
 an incoherent, chaotic, old structure.
 - **Disputes over orbital positions** between networks (slots, shading, beam corridors).
@@ -101,7 +109,7 @@ own drives and whatever beam time they can afford.
 - **2079:** the game is set (user, 2026-12-09), **37 years** later. The swarm is old enough to be
   chaotic and full of derelicts, young enough that founding corporations, and some of their first
   networks, are still around.
-- **The build-up rate** (resolved 2026-12-09). Going from one demonstrator to thousands of
+- **The build-up rate** (resolved 2026-12-09). Going from one demonstrator to hundreds of
   networks, petawatt beams, settlements out to Neptune and an "old" swarm in 37 years needs an
   industrial ramp no real programme comes close to. The AGI breakthrough supplies it: **autonomous,
   self-expanding space industry** (mirror and collector factories close to the Sun, e.g. on Mercury,
@@ -116,7 +124,7 @@ and mirror technology raced ahead. Bounded on purpose, so the setting stays huma
 - **Light delay keeps minds local.** No single intelligence can run a solar-system-wide swarm in
   real time (Neptune is ~4 h away by light), so **each network has its own local intelligence**,
   owned by whoever built the network. AGI multiplies the fragmentation instead of curing it:
-  thousands of separate minds on separate, closed protocols (the "no standards" reasons).
+  hundreds of separate minds on separate, closed protocols (the "no standards" reasons).
 - **Ownership:** every corporation and government runs its own models, kept closed.
 - **Powerful, not godlike:** AGI-grade systems are expensive, power-hungry and bound to their
   hardware; there is no runaway superintelligence.
@@ -286,10 +294,11 @@ So the whole served system, out to Neptune, is **days to about two weeks apart**
   (per faction, non-transferable; see "How a decentralised system works"); flying **dark** on your own drive is slow and costly. Nodes: network hubs,
   swarm segments, **derelict networks** (salvagers, loot), calibration points, the few **mirror
   manufacturers**.
-- **Why warships have drives:** sails for cruising, drives (`modules.md`: torch, vector, cold-gas,
-  Orion) for fighting; ties into propellant limits planned for the campaign.
-- **Sails in combat:** stowed when fighting (huge, fragile, visible). A ship caught **mid-transfer
-  with its sail out** is an ambush scenario.
+- **Why warships have drives:** sails are on flagships, for cruising between regions; combat ships
+  have only drives (`modules.md`: torch, vector, cold-gas, Orion) and fight on them; ties into
+  propellant limits planned for the campaign.
+- **Sails in combat:** combat ships have none; a flagship stows its sail when fighting (huge,
+  fragile, visible). A flagship caught **mid-transfer with its sail out** is an ambush scenario.
 - **Battle environments:** fights inside the swarm near the Sun, around network hubs, among
   derelict mirror fields.
 - **Factions:** many small ones, generated per run (see "How a decentralised system works"):

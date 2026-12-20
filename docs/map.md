@@ -109,7 +109,8 @@ place reads at a glance: Jupiter orange, Earth blue, near the Sun hot and bleach
 keeps the Baseline grade (`visual_style.md`, "Post-processing presets").
 
 Setting for the map (`lore.md`): travel runs on beamed transfers from the Swarm's networks (a
-service, paid per transfer; 1g, the system days apart), with beam corridors, network hubs,
+service, paid per transfer; 1g, the system days apart; the flagship carries the sail, its sortie
+ships have none and travel with it, 2026-12-20, user), with beam corridors, network hubs,
 derelict networks and mirror manufacturers as candidate locations and factions.
 
 Economy (`lore.md`, 2026-12-13): **beam credits per faction, non-transferable** (earned by jobs
