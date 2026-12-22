@@ -103,6 +103,16 @@ static func fmt_mult(value: float) -> String:
 	return "%.1fx" % value
 
 
+## An acceleration (m/s²) in g for UI text (2026-12-20, user: g, not m/s²): whole g from 10 up,
+## one decimal below (55 g, 5.5 g, 0.4 g).
+const G := 9.81
+static func fmt_g(accel: float) -> String:
+	var g := accel / G
+	if g >= 10.0:
+		return "%d" % roundi(g)
+	return ("%.1f" % g).rstrip("0").rstrip(".")
+
+
 ## A multiplier for UI text, up to two decimals with trailing zeros dropped: 2x, 1.3x, 1.25x.
 ## Texts state changes as multipliers, not percentages (2026-12-20, user: easier to read).
 static func fmt_x(value: float) -> String:

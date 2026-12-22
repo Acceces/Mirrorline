@@ -92,6 +92,15 @@ Tooltips only appear while the mouse is free (menus, pause), not while it steers
 
 **Writing style (2026-12-15, user; from the user's hand rewrite of every tooltip, commit 318bad9).**
 Applies to names, descriptions, pros / notes / cons and any tooltip text:
+- **Accelerations in g** (2026-12-20, user: "m/s vs g", chose g): the loadout profile shows main
+  drive and RCS as `55 G` / `5.5 G` (capital G on screen, 2026-12-22, user) (`UiStyle.fmt_g`, 9.81 m/s² per g; whole g from 10 up), module
+  changes in its tooltips too (`+19 G from Torch`); the Pulse drive as its average, `82 G pulsed`,
+  with `800 m/s dash every 1 s` as a tooltip note (2026-12-22, user; it read `800 m/s dash / 1 s`). Speeds and speed changes stay in m/s (Kick 300
+  m/s, Pulse dash), turning in degrees; data and docs keep m/s² internally.
+- **Literal, not figurative** (2026-12-22, user: "after a quiet spell" was "way too confusing for a
+  tooltip"): say exactly what happens, with the number where there is one; no idioms or vague
+  phrases ("a quiet spell", "outside intense combat", "ripples out"). The pros and cons carry the
+  numbers; the description names the thing plainly.
 - **Multipliers, not percentages** (2026-12-20, user: easier to read): a change is `1.3x thrust`,
   `0.7x main drive`, `Up to 2x main drive`, `1.4x recharge time` (`UiStyle.fmt_x` drops trailing
   zeros). Shares of something keep percentages (`Below 50% Integrity`, `up to 70%`).

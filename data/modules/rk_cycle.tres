@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ModuleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/module_def.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+id = "rk_cycle"
+display_name = "Cycle"
+short_name = "CYCLE"
+group = "charge_rack"
+description = "Refills all charges together."
+pros = PackedStringArray("Every charge back 10 s after the last use")
+cons = PackedStringArray("No recharge while gear is in use")
+rk_mode = "cycle"
+rk_cycle_time = 10.0

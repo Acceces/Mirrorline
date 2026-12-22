@@ -51,8 +51,10 @@ var _profile_vals: Dictionary = {}
 ## Profile caption -> [description, notes] of its tooltip; _update_profile adds the module causes.
 var _profile_tips: Dictionary = {}
 ## Profile caption -> [HullDef field, unit] (the unit is shown on each module's change).
-const PROFILE_STATS := {"Integrity": ["max_integrity", " Integrity"], "Main drive": ["main_accel", " m/s²"],
-	"RCS": ["rcs_accel", " m/s²"], "Turn accel": ["turn_accel", "°/s²"], "Turn rate": ["max_turn_rate", "°/s"]}
+## Accelerations show in G (2026-12-20, user: g over m/s²; capital G on screen, 2026-12-22, user;
+## `UiStyle.fmt_g`), turning in degrees.
+const PROFILE_STATS := {"Integrity": ["max_integrity", " Integrity"], "Main drive": ["main_accel", " G"],
+	"RCS": ["rcs_accel", " G"], "Turn accel": ["turn_accel", "°/s²"], "Turn rate": ["max_turn_rate", "°/s"]}
 ## Ability slots (docs/abilities.md), in key order: the picker, its option ids, its category.
 var _ability_opts: Array[OptionButton] = []
 var _ability_ids: Array = []
@@ -350,14 +352,24 @@ func _update_profile() -> void:
 			side.append("%s thrust and turn acceleration" % UiStyle.fmt_x(a))
 			side.append("%s turn rate" % UiStyle.fmt_x(tr))
 		Tooltips.attach(_thick_ctrl, Tooltips.compose("How thick the armour is.", lines[0], [], lines[1]))
-	var drive := "%s m/s²" % UiStyle.fmt_int(h.main_accel)
+	var drive := "%s G" % UiStyle.fmt_g(h.main_accel)
+	var drive_notes: Array = []
 	for group: String in _module_opts:
 		for opt: OptionButton in _module_opts[group]:
 			var em := GameDB.get_module(String(_module_ids[group][opt.selected]))
+			# Engine rules (2026-12-22): Torch's spool range, Cold-gas's RCS-only drive.
+			if em != null and em.spool_time > 0.0:
+				drive = "%s-%s G" % [UiStyle.fmt_g(h.main_accel * em.spool_min), UiStyle.fmt_g(h.main_accel * em.spool_max)]
+				drive_notes.append("Builds over %s s of burning" % InfoText._num(em.spool_time))
+			if em != null and em.rcs_only:
+				drive = "RCS only"
+				drive_notes.append("Forward thrust %s G, the same as RCS" % UiStyle.fmt_g(h.main_accel))
 			if em != null and em.pulse_interval > 0.0:
-				# Pulse drive (Orion): a dash of main_accel x interval every interval.
-				drive = "%s m/s dash / %s s" % [UiStyle.fmt_int(h.main_accel * em.pulse_interval), InfoText._num(em.pulse_interval)]
-	var vals := {"Integrity": UiStyle.fmt_int(h.max_integrity), "Main drive": drive, "RCS": "%s m/s²" % UiStyle.fmt_int(h.rcs_accel),
+				# Pulse drive (Orion): a dash of main_accel x interval every interval. In g like every
+				# drive (its average, 2026-12-22, user: it read "800 m/s dash / 1 s"); the dash is a note.
+				drive = "%s G pulsed" % UiStyle.fmt_g(h.main_accel)
+				drive_notes.append("%s m/s dash every %s s" % [UiStyle.fmt_int(h.main_accel * em.pulse_interval), InfoText._num(em.pulse_interval)])
+	var vals := {"Integrity": UiStyle.fmt_int(h.max_integrity), "Main drive": drive, "RCS": "%s G" % UiStyle.fmt_g(h.rcs_accel),
 		"Turn accel": "%s°/s²" % UiStyle.fmt_int(h.turn_accel), "Turn rate": "%s°/s" % UiStyle.fmt_int(h.max_turn_rate)}
 	for cap: String in vals:
 		if _profile_vals.has(cap):
@@ -368,9 +380,10 @@ func _update_profile() -> void:
 			var up: Array = []
 			var down: Array = []
 			for c: Array in causes.get(st[0], []):
-				var line := "%s%s%s from %s" % ["+" if float(c[1]) > 0.0 else "-", UiStyle.fmt_int(absf(float(c[1]))), st[1], c[0]]
+				var amount := UiStyle.fmt_g(absf(float(c[1]))) if st[1] == " G" else UiStyle.fmt_int(absf(float(c[1])))
+				var line := "%s%s%s from %s" % ["+" if float(c[1]) > 0.0 else "-", amount, st[1], c[0]]
 				(up if float(c[1]) > 0.0 else down).append(line)
-			var notes: Array = (["Unmodified"] if up.is_empty() and down.is_empty() else []) + Array(_profile_tips[cap][1])
+			var notes: Array = (["Unmodified"] if up.is_empty() and down.is_empty() else []) + Array(_profile_tips[cap][1]) + (drive_notes if cap == "Main drive" else [])
 			Tooltips.attach(_profile_vals[cap], Tooltips.compose(_profile_tips[cap][0], up, notes, down))
 
 
@@ -755,10 +768,18 @@ func _refresh_all() -> void:
 				# Charges and recharge with the fitted charge rack (2026-12-20: the fixed texts were
 				# wrong with Large or Quick), the same sums as Ability.max_charges / recharge_time.
 				var rack := GameDB.get_module(String((_current_modules().get("charge_rack", [""]) as Array)[0]))
-				var n := maxi(int(d["charges"]) + (rack.rk_charges if rack else 0), 1)
-				var rt := float(d["recharge"]) * (rack.rk_recharge if rack else 1.0)
-				pros.push_front("%d charge%s" % [n, "" if n == 1 else "s"])
-				cons.push_front("One charge back every %s s" % InfoText._num(snappedf(rt, 0.1)))
+				var mode := rack.rk_mode if rack else ""
+				if mode == "shared":
+					# Shared rack (2026-12-22): the pool, not the gear's own charges.
+					pros.push_front("Uses the rack's %d shared charges" % rack.rk_pool)
+				else:
+					var n := maxi(int(d["charges"]) + (rack.rk_charges if rack else 0), 1)
+					pros.push_front("%d charge%s" % [n, "" if n == 1 else "s"])
+					if mode == "cycle":
+						cons.push_front("All back %s s after the last use" % InfoText._num(rack.rk_cycle_time))
+					else:
+						var rt := float(d["recharge"]) * (rack.rk_recharge if rack else 1.0)
+						cons.push_front("One charge back every %s s" % InfoText._num(snappedf(rt, 0.1)))
 			if aid == "swarm":
 				var sw := GameDB.get_weapon("swarm_missile")
 				cd_notes.push_front("%d missiles, damage %s each" % [Ability.SWARM_COUNT, InfoText._num(sw.damage if sw else 0.0)])

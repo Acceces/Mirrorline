@@ -45,7 +45,7 @@ const DEFS := {
 		"abbr": "SWM",
 		"duration": 0.8,
 		"cooldown": 35.0,
-		"desc": "Ripples out a swarm of small missiles at the target.",
+		"desc": "Launches a swarm of small missiles at the target.",
 		"pros": ["Saturates interceptors and point defense"],
 		"cons": ["Small warheads"],
 	},
@@ -174,6 +174,10 @@ var charge_bonus := 0
 var recharge_scale := 1.0
 ## Activations so far (the own-ability blip plays once per new one; BattleAudio).
 var uses := 0
+## Charges managed by the ship's charge rack (Shared pool / Cycle refill, 2026-12-22): no trickle
+## recharge here. `refill_in`: s until a Cycle rack refills every charge (-1 = none; HUD).
+var external := false
+var refill_in := -1.0
 const ANNOUNCE_TIME := 2.0
 
 
@@ -236,7 +240,7 @@ func tick(dt: float, rate := 1.0) -> void:
 	active_left = maxf(active_left - dt, 0.0)
 	announce_left = maxf(announce_left - dt, 0.0)
 	cooldown_left = maxf(cooldown_left - dt * rate, 0.0)
-	if charges >= 0.0 and charges < float(max_charges()):
+	if charges >= 0.0 and not external and charges < float(max_charges()):
 		charges = minf(charges + dt * rate / recharge_time(), float(max_charges()))
 
 
@@ -265,6 +269,15 @@ static func list_for(hull: HullDef, config: Dictionary, rack: ModuleDef = null) 
 				if rack and a.charges >= 0.0:
 					a.charge_bonus = rack.rk_charges
 					a.recharge_scale = rack.rk_recharge
+					match rack.rk_mode:
+						"shared":
+							# One pool for all charge gear (the ship keeps it, Ship._update_rack):
+							# every gear shows the pool's size and its recharge.
+							a.external = true
+							a.charge_bonus = rack.rk_pool - int(a.def()["charges"])
+							a.recharge_scale = rack.rk_pool_recharge / maxf(float(a.def().get("recharge", 10.0)), 0.01)
+						"cycle":
+							a.external = true
 					a.charges = float(a.max_charges())
 				out.append(a)
 	return out

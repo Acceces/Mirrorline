@@ -1041,6 +1041,8 @@ func _ability_chip(c: Control, r: Rect2, a: Ability, key: String, mine: bool) ->
 		var whole := int(a.charges)
 		var full := whole >= a.max_charges()
 		var next := (1.0 - (a.charges - float(whole))) * a.recharge_time()
+		if a.refill_in >= 0.0:
+			next = a.refill_in  # Cycle rack: every charge back at once (2026-12-22)
 		state = "RDY" if full else "%.0fs" % ceilf(next)
 		col = (UiStyle.GOOD if whole > 0 else UiStyle.TEXT_MUTED) if mine else (UiStyle.WARNING if whole > 0 else UiStyle.GOOD)
 		ratio = 1.0 if full else a.charges - float(whole)

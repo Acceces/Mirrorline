@@ -8,6 +8,10 @@ Problem (user): the player had little agency and skill expression. The decisive 
 firing on hit odds, point defense, interceptors, never-missing missiles) happened without them.
 Answer: the ship handles routine fire; the player handles **timing and resources**.
 
+**Equipment philosophy** (2026-12-22, user; `vision.md` pillar 5, `modules.md` "Rules for a
+module"): every piece of gear, like every module, changes what the ship can do, never only a number;
+new gear must pass the same bar (and reward timing: no low-skill crutches).
+
 ## Decisions (user, 2026-12-07)
 | Topic | Decision |
 |---|---|
@@ -33,7 +37,8 @@ exactly one per slot, so the Wildcard's ability roll always gives all three. The
 section below are kept as history.
 
 **Gear tooltips** (consistency pass, 2026-12-20, user): a charge gear's "N charges" and "One charge
-back every X s" lines are written by the skirmish menu from the fitted charge rack (the same sums as
+back every X s" lines are written by the skirmish menu from the fitted charge rack (Shared: "Uses the
+rack's 8 shared charges"; Cycle: "All back 10 s after the last use", 2026-12-22) (the same sums as
 `Ability.max_charges` / `recharge_time`); they were fixed texts in `Ability.DEFS`, wrong whenever a
 Large or Quick rack was fitted. Missile Swarm's tooltip gains "14 missiles, damage 12 each" (from
 `SWARM_COUNT` and the swarm missile's damage). Engine and Thruster Overburn describe their boosts as

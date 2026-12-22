@@ -125,6 +125,12 @@ var charge_rack: ModuleDef
 var core: ModuleDef
 var core_charge := 0.0
 var core_scram_left := 0.0
+## Engine rules (docs/modules.md "Engines", 2026-12-22): Torch's spool (0..1).
+var engine_spool := 0.0
+## Charge rack rules (docs/modules.md "Charge rack", 2026-12-22): Shared's pool of charges, and the
+## s since the last charge gear use (Cycle refills every charge after rk_cycle_time of it).
+var rack_pool := 0.0
+var rack_idle := 0.0
 ## Seconds since the last hit (repair drones wait for a quiet spell); battle time of the emergency
 ## patch (-1 = not used yet) and whether repairs are running now (HUD event lines).
 var since_hit := 999.0
@@ -182,6 +188,7 @@ func setup(p_battle: Battle, p_hull: HullDef, loadout: Dictionary, pd_modes: Dic
 	team = p_team
 	display_name = p_name
 	integrity = hull.max_integrity
+	rack_pool = float(charge_rack.rk_pool) if charge_rack != null and charge_rack.rk_mode == "shared" else 0.0
 	# Capacitor starts the fight with full banks; Surge starts empty (docs/modules.md "Core").
 	core_charge = 1.0 if core != null and core.core_kind == "capacitor" else 0.0
 	for hp: Dictionary in hull.hardpoints:
@@ -228,6 +235,7 @@ func tick(dt: float) -> void:
 		_tick_crippled(dt)
 		return
 	_update_core(dt)
+	_update_engine(dt)
 	_update_abilities(dt)
 	_update_damage_control(dt)
 	_update_rotation(dt)
@@ -265,6 +273,7 @@ func _update_abilities(dt: float) -> void:
 	var rate := recharge_mult()
 	for a in abilities:
 		a.tick(dt, rate)
+	_update_rack(dt, rate)
 	if _flare_spray_left > 0.0:
 		_flare_spray_left -= dt
 		_flare_spray_t -= dt
@@ -303,6 +312,8 @@ func _update_abilities(dt: float) -> void:
 			if a.id == "overburn" and (overburn_left > 0.0 or drive_cold_left > 0.0):
 				continue
 			a.start()
+			if a.charges >= 0.0:
+				_rack_spent()
 			var used: Dictionary = battle._team_stats(team)["abilities"]
 			used[a.id] = int(used.get(a.id, 0)) + 1
 			if battle.fight_log:
@@ -412,6 +423,10 @@ func _update_translation(dt: float) -> void:
 	var mult := drive_mult()
 	if main_drive and mult <= 0.0:
 		pass  # Overburn's cold drive: no thrust.
+	elif main_drive and rcs_only():
+		# Cold-gas (2026-12-22): forward on the RCS thrusters (main_accel matches rcs_accel); no
+		# plume, so drive_throttle stays 0 (the RCS jets and hiss show it, _update_rcs).
+		accel += forward() * hull.main_accel * mult * throttle_cap
 	elif main_drive and pulsed():
 		# Pulse drive (Orion): a kick of main_accel x pulse_interval when the next charge is
 		# ready, scaled by throttle_cap (fine burns use a smaller charge). No steady burn.
@@ -426,12 +441,76 @@ func _update_translation(dt: float) -> void:
 	elif main_drive:
 		# throttle_cap < 1 only for fine burns (velocity matching's last frames).
 		accel += forward() * hull.main_accel * mult * throttle_cap
-		drive_throttle = throttle_cap
+		# Torch's spool shows in the plume and the burn sound: 60% at the start of a burn (2026-12-22).
+		drive_throttle = throttle_cap * (lerpf(0.6, 1.0, engine_spool) if engine != null and engine.spool_time > 0.0 else 1.0)
 	_pulse_cd = maxf(_pulse_cd - dt, 0.0)
 	# last_accel leaves the pulse out: it is an instant kick, not an acceleration to extrapolate.
 	last_accel = accel
 	velocity += accel * dt + kick
 	global_position += velocity * dt
+
+
+# ------------------------------------------------------------------ engine and rack rules
+
+## Engine rules (docs/modules.md "Engines", 2026-12-22): Torch's spool builds while the main drive
+## burns (not Pulse) and falls back off it.
+func _update_engine(dt: float) -> void:
+	if engine == null or engine.spool_time <= 0.0:
+		engine_spool = 0.0
+		return
+	if main_drive and alive and not pulsed():
+		engine_spool = minf(engine_spool + dt / engine.spool_time, 1.0)
+	else:
+		engine_spool = maxf(engine_spool - dt / maxf(engine.spool_decay, 0.01), 0.0)
+
+
+## The engine's own main-drive multiplier: Torch's spool (spool_min at the start of a burn, up to
+## spool_max), else 1.
+func engine_drive_mult() -> float:
+	if engine == null or engine.spool_time <= 0.0:
+		return 1.0
+	return lerpf(engine.spool_min, engine.spool_max, engine_spool)
+
+
+## Cold-gas: no main drive; the drive key pushes forward on the RCS thrusters.
+func rcs_only() -> bool:
+	return engine != null and engine.rcs_only
+
+
+## Charge rack rules (docs/modules.md "Charge rack", 2026-12-22): Shared refills its pool and keeps
+## every charge gear showing it; Cycle refills every charge at once after a quiet spell.
+func _update_rack(dt: float, rate: float) -> void:
+	if charge_rack == null:
+		return
+	match charge_rack.rk_mode:
+		"shared":
+			rack_pool = minf(rack_pool + dt * rate / maxf(charge_rack.rk_pool_recharge, 0.05), float(charge_rack.rk_pool))
+			for a in abilities:
+				if a.charges >= 0.0:
+					a.charges = rack_pool
+		"cycle":
+			rack_idle += dt * rate
+			var full := rack_idle >= charge_rack.rk_cycle_time
+			for a in abilities:
+				if a.charges < 0.0:
+					continue
+				if full:
+					a.charges = float(a.max_charges())
+				a.refill_in = -1.0 if a.charges >= float(a.max_charges()) else maxf(charge_rack.rk_cycle_time - rack_idle, 0.0) / maxf(rate, 0.01)
+
+
+## A charge was spent (after Ability.start): Shared takes it from the pool, Cycle restarts its timer.
+func _rack_spent() -> void:
+	if charge_rack == null:
+		return
+	match charge_rack.rk_mode:
+		"shared":
+			rack_pool = maxf(rack_pool - 1.0, 0.0)
+			for a in abilities:
+				if a.charges >= 0.0:
+					a.charges = rack_pool
+		"cycle":
+			rack_idle = 0.0
 
 
 # ------------------------------------------------------------------ core
@@ -500,7 +579,7 @@ func turn_mult() -> float:
 func drive_mult() -> float:
 	if drive_cold_left > 0.0:
 		return 0.0
-	return (Ability.OVERBURN_MULT if overburn_left > 0.0 else 1.0) * core_drive_mult()
+	return (Ability.OVERBURN_MULT if overburn_left > 0.0 else 1.0) * core_drive_mult() * engine_drive_mult()
 
 
 ## The engine fires pulses (Orion) instead of burning.
@@ -866,7 +945,10 @@ func _update_rcs(dt: float) -> void:
 	var strength := clampf(a / maxf(acc_max, 0.001), 0.0, 1.0)
 	var adir := _ang_accel_local / a if a > 0.0001 else Vector3.ZERO
 	# Translation (RCS keys): nozzles whose exhaust points away from the thrust fire too.
-	var tl := global_basis.inverse() * thrust_input if alive else Vector3.ZERO
+	var tin := thrust_input
+	if rcs_only() and main_drive:
+		tin = (tin + forward() * throttle_cap).limit_length(1.0)  # Cold-gas's forward push
+	var tl := global_basis.inverse() * tin if alive else Vector3.ZERO
 	var tstr := clampf(tl.length(), 0.0, 1.0)
 	var tdir := tl / tl.length() if tl.length() > 0.001 else Vector3.ZERO
 	var level := 0.0
@@ -981,6 +1063,12 @@ func _update_visuals(dt: float) -> void:
 	var pl := engine.plume_length if engine else 1.0
 	var tr := 1.9 * hull.drive_scale * pw * (0.6 + 0.4 * _plume_k) * flicker
 	var plen := PLUME_LENGTH * hull.drive_scale * pl * (0.35 + 0.65 * _plume_k) * flicker
+	if engine != null and engine.spool_time > 0.0:
+		# Torch (2026-12-22, user): the plume grows and shrinks with the thrust its spool gives,
+		# 0.5x long at the start of a burn to 1.5x at full spool (width with its square root).
+		var f := engine_drive_mult()
+		plen *= f
+		tr *= sqrt(f)
 	if overburn_left > 0.0:
 		# Overburn: a longer, wider plume.
 		plen *= 1.6

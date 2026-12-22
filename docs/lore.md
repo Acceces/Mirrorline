@@ -31,8 +31,8 @@ lore must cover): **Core** is one page of pillars, the few things everything els
    possible; each network is run by its own mind, light delay keeps every mind local, and none is
    godlike. Warships fly narrow autopilots under **human crews**; feral **rogue minds** in derelict networks are the exception.
 4. **Small, seated crews; pilots at risk.** Combat ships carry 1-20 people, all strapped in through a
-   fight (nobody moves about at 40-80 g, so nothing mid-fight is done on foot). They survive the g
-   with **tempered bodies flown in tanks**, the two working together, and a hit can kill them.
+   fight (nobody moves about at 40-80 g, so nothing mid-fight is done on foot). **How they survive
+   the g differs from faction to faction**, and whatever the method, a hit can kill them.
 5. **Beams aren't weapons.** Too slow to aim at moving ships across light delay, and stations swing
    mirrors into the path; betrayal of a ship riding a beam is the exception.
 
@@ -273,8 +273,8 @@ A scattered faction of **feral derelict-network intelligences**, not one rogue A
 No system-wide authority means everything that would be central is local, private or customary.
 - **Why fights are small** (user, 2026-12-20; replaces "the duel custom is why every fight is a
   duel", which pirates, raids and reinforcements didn't fit): **combat pilots and hulls are
-  scarce.** A pilot rebuilt for g and trained to fly in a tank (see "Pilots") is expensive, slow to
-  make and hard to replace, and so is a hull built to survive 40-80 g. Even rich factions field a
+  scarce.** A pilot made able to survive the g, by whatever means their faction uses (see "Pilots"),
+  is expensive, slow to make and hard to replace, and so is a hull built to survive 40-80 g. Even rich factions field a
   handful of combat ships, not fleets (a flagship carries a few sortie ships for the same reason),
   so most fights are one or two ships at a time, and reinforcements are more scarce ships arriving
   one after another. This holds for every kind of fight.
@@ -327,31 +327,38 @@ No system-wide authority means everything that would be central is local, privat
 
 ### Crew (user, 2026-12-20) [Canon]
 Combat ships carry **small crews: 1 to 20 people**, depending on the ship type (a duelling hull like
-the Harrow is at the low end). In a fight **everyone stays in their tank** (see "Pilots"): nobody
+the Harrow is at the low end). In a fight **everyone stays strapped in** (see "Pilots"): nobody
 can move about a ship burning at 40-80 g. So **nothing mid-fight is done by crew on their feet**:
 repairs, reloading and damage control are automated (e.g. the Repair Drones damage control module,
 drones built into the hull; it was "Repair Crews" until this rule) or done by the pilot from the
 seat. Between battles, crews work as normal.
 
-### Pilots: surviving high-g combat (user, 2026-12-20) [Canon; hooks tentative]
+### Pilots: surviving high-g combat (user, 2026-12-20; revised 2026-12-21) [Canon: differs by faction; methods Tentative]
 Combat ships burn at 40-80 g with near-instant velocity kicks (Harrow main drive 400 m/s², Pulse
 800; Kick 300 m/s), far past what an unmodified human survives. Pilots and crews are aboard and **at
 risk**: a hit can kill them (no remote piloting; it would also clash with light delay and the
 distrust of foreign AI). *Why* combat is fought at high g is not settled yet.
 
-Two measures **work together** (user, same day: combined, not two kinds of pilot) to keep the crew
-alive:
-- **Tempered bodies:** crew rebuilt for g: reinforced bone and vessels, synthetic blood, implants
-  that keep the brain fed through a hard burn. Mortal, only harder, and every fight wears them down.
-- **Tanks:** in a fight each one floats in a sealed tank of oxygenated fluid, lungs flooded (liquid
-  breathing). The fluid spreads the load evenly; the tempered body takes what the fluid can't.
-- **Risk:** a breached tank or a holed hull pocket kills at once, a damaged pump drowns them, and
-  damage to the body accumulates from fight to fight. Feel: grounded, grim and personal.
-- **Hooks (suggestions):** a pilot who survives carries the damage into later battles (suits the
-  roguelike run); a tank breach as the way a pilot dies.
-- Considered on the same day and not adopted (yet): encased minds (brain in a casket), drugs and
-  blackouts ("juice"), inertial dampers that fail under damage. Tank pilots and tempered bodies
-  were first written as two alternative kinds of pilot, then combined (user).
+**The means differ from faction to faction** (user, 2026-12-21). There is no one standard way to keep
+a crew alive at 40-80 g: like the networks, every faction has its own method, built on its own
+technology, money and attitudes, and keeps it to itself. It is part of a faction's character, and
+of what it costs to fly for them. Methods named so far (Tentative examples, not a fixed list):
+- **Tempered bodies in tanks** (the 2026-12-20 version, now one faction's way): crew rebuilt for g
+  (reinforced bone and vessels, synthetic blood, implants that keep the brain fed through a hard
+  burn) flying in sealed tanks of oxygenated fluid, lungs flooded. Risk: a breached tank kills at
+  once, a damaged pump drowns them, and damage to the body accumulates from fight to fight.
+- **Encased minds:** the pilot is a brain in a hardened casket wired into the ship; a slug through
+  the casket ends them.
+- **Drugs and blackouts ("juice"):** unmodified people pumped with drugs, flying through grey-outs
+  while the autopilot holds the line; strokes and burst vessels are the price.
+- **Inertial dampers:** a field that softens the load and stutters when the hull is damaged, so a
+  crippled ship's own burns can crush its crew.
+- **Hooks (suggestions):** a faction's method as part of its identity on the map (who you fly for
+  decides what your pilots go through); pilots from different factions with different risks and
+  injuries carried between battles; a defector's pilot who can't fly the new faction's ships.
+- History: on 2026-12-20 tank pilots and tempered bodies were first two alternatives, then combined
+  as the one way everyone survives (user); on 2026-12-21 that became one faction's method among
+  several (user).
 
 ## Presentation and play
 

@@ -45,6 +45,18 @@ const DEFAULTS := {"engine": ["torch"], "core": ["core_standard"], "damage_contr
 @export var drive_pitch := 1.0
 @export var rcs_db := 0.0
 
+@export_group("Engine rules")
+## Engine rules (2026-12-22, user: every engine as different as Pulse; docs/modules.md "Engines").
+## Spool-up (Torch): main-drive thrust x lerp(spool_min, spool_max, spool), where spool builds
+## 0 -> 1 over spool_time s of continuous burning and falls back over spool_decay s off it. 0 = none.
+@export var spool_time := 0.0
+@export var spool_min := 1.0
+@export var spool_max := 1.0
+@export var spool_decay := 0.5
+## RCS only (Cold-gas): no main drive; the drive key pushes forward on the RCS thrusters, as strong
+## as every other direction (main_accel is set to match rcs_accel). No plume.
+@export var rcs_only := false
+
 @export_group("Damage control")
 ## Damage control (2026-12-15, user; docs/modules.md). Repair: after `dc_repair_delay` s without a
 ## hit, Integrity climbs `dc_repair_rate` per second up to `dc_repair_cap` x max (0 rate = none).
@@ -80,6 +92,15 @@ const DEFAULTS := {"engine": ["torch"], "core": ["core_standard"], "damage_contr
 @export var core_surge_max := 0.0
 @export var core_scram_below := 0.0
 @export var core_scram_time := 0.0
+
+@export_group("Charge rack rules")
+## Charge rack rules (2026-12-22, user; docs/modules.md "Charge rack"): "" = per-gear charges (Standard);
+## "shared": all charge gear draws from one pool of rk_pool charges, one back every rk_pool_recharge
+## s; "cycle": no trickle recharge, every charge back at once rk_cycle_time s after the last use.
+@export var rk_mode := ""
+@export var rk_pool := 8
+@export var rk_pool_recharge := 6.0
+@export var rk_cycle_time := 10.0
 
 @export_group("Charge rack")
 ## Charge rack (2026-12-15, user): every charge ability (interceptors, flares) gets this many extra

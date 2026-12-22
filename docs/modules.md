@@ -20,8 +20,15 @@ module group or a module only goes in if:
   can't tell whether their pick is helping. Engines (how the ship flies) and armour (the damage
   each hit takes off, the Integrity number) pass. Fire control (shot odds, lead models) and
   sensors (warning timings) failed and were removed / never built.
-- **It changes a decision in combat**, not just a number. A different engine must change how
-  you dodge.
+- **It changes a rule, not just a number** (equipment philosophy, 2026-12-22, user: every option
+  "as different from each other as the pulse drive is"; `vision.md` pillar 5). An option changes
+  *how* the ship plays: how it moves (Torch spools up, Pulse dashes; Cold-gas went back to a weak drive and strong RCS;
+  Vector's gimbal was removed for overlapping Cold-gas), when it recharges (Capacitor drains, Split ties recharge to burning, Shared pools
+  charges, Cycle refills at once), what it can do (Surge stores a burn, Volatile scrams, Repair
+  Drones regenerate, Emergency Patch heals once). Stat multipliers are only the cost or bonus that
+  comes with a rule, never the whole option; an option that would be "1.2x this, 0.8x that" alone
+  fails the bar. The one deliberate exception is armour thickness, a trade-off slider. A different
+  engine must still change how you dodge.
 - **Not tied to one weapon** (2026-12-15, user): no module that only matters for the railgun,
   missiles or autocannon.
 - **No Frame group** (hull size / shape; user, 2026-12-15: never suggest it again).
@@ -57,9 +64,9 @@ module group or a module only goes in if:
   the baseline, Harrow result in brackets):
 | Engine | Main drive | RCS | Turn rate / accel | Look | Sound | AI dodge (`ai_dodge`) |
 |---|---|---|---|---|---|---|
-| Torch (picked by default) | x1.35 (540 m/s²) | x1.08 (54) | x0.7, x0.7 (70°/s, 140°/s²) | long blue plume | pitch 1.0 | `nose_burn`: crank between shots, burn along the nose |
-| Vector | x0.8 (320) | x1.08 (54) | x1.5, x1.8 (150°/s, 360°/s²) | short wide violet plume (length 0.55, width 1.45) | pitch 1.3 | `turn_burn`: swing onto the dodge line and burn (no crank) |
-| Cold-gas | x0.7 (280) | x3.4 (170) | x0.8, x0.85 (80°/s, 170°/s²) | small orange plume (0.45 / 0.85), RCS jets twice as long | pitch 0.85, RCS puffs +5 dB | `rcs`: sideways on thrusters, nose stays on target (no crank) |
+| Torch (picked by default) | x1.35 (540 m/s²; since 2026-12-22 x1.0 with a spool, below) | x1.08 (54) | x0.7, x0.7 (70°/s, 140°/s²) | long blue plume | pitch 1.0 | `nose_burn`: crank between shots, burn along the nose |
+| ~~Vector~~ (**removed 2026-12-22**, user) | x0.8 (320) | x1.08 (54) | x1.5, x1.8 (150°/s, 360°/s²) | short wide violet plume (length 0.55, width 1.45) | pitch 1.3 | `turn_burn`: swing onto the dodge line and burn (no crank) |
+| Cold-gas | x0.5 (200; x0.7 until 2026-12-22, none for part of that day, below) | x3.4 (170; x2.4 for part of 2026-12-22) | x0.8, x0.85 (80°/s, 170°/s²) | small orange plume (0.45 / 0.85), RCS jets twice as long | pitch 0.85, RCS puffs +5 dB | `rcs`: sideways on thrusters, nose stays on target (no crank) |
 | **Pulse** (2026-12-09, user; named Orion Drive until 2026-12-15, user; id `orion`) | **dash**: an instant 800 m/s kick, then 1 s to load the next (user: "a really fast dash", then 1.5 s, then 1 s instead of 2 s; first version 350 m/s every 0.5 s); `main_accel` x2.0 (800) x `pulse_interval` 1 | x0.8 (40) | x0.6, x0.6 (60°/s, 120°/s²) | each pulse: a white-hot point and an amber haze aft, a lens flare, the short wide plume (0.4 / 1.8) flashing to full and dying in 0.25 s | `orion_pulse` boom per pulse (ours through the hull, theirs from outside); no drive loop | `nose_burn` (crank, then a full pulse) |
   Readout: the engine's short name on each HUD half (`hud.md`).
 - **Pulse** (id `orion`): `ModuleDef.pulse_interval` > 0 makes the main drive fire a
@@ -78,6 +85,25 @@ module group or a module only goes in if:
   the autopilot rarely uses the main drive (one pulse in 40 s on seed 3).
 - Checked: compiles; replay + rewind tests MATCH with each engine; screenshots show the three
   plume colours and the cold-gas jets. Balance not measured.
+
+## Engines: a rule each (2026-12-22, user)
+User: make the loadout's equipment "as different from each other as the pulse drive is". Each engine
+now changes how the ship flies, not only how fast (`ModuleDef` "Engine rules" group; `Ship`
+`_update_engine`, `engine_drive_mult` (in `drive_mult`, so exact burns stay right), `thrust_dir`,
+`rcs_only`):
+
+| Engine | Rule |
+|---|---|
+| Torch | **Spool-up:** main drive x0.5 when a burn starts, building to x1.5 over 2 s of continuous burning (`spool_*`; base x1.0, so 200-600 m/s², 20-61 G on the Harrow), back to x0.5 over 0.5 s once the burn stops. The plume and burn sound grow with it (`drive_throttle` 60% -> 100%), and the plume's length follows the thrust (x0.5 -> x1.5, width by its square root; same day, user) |
+| ~~Vector~~ (**removed the same day**, user: its sideways burns overlapped Cold-gas's sideways RCS; the gimbal code went with it) | **Gimballed thrust:** the main drive aims up to 45° off the nose toward the held movement keys (`gimbal_deg`, `Ship.thrust_dir`; player's ship only, from the replay-recorded `thrust_input`; the AI doesn't use it yet, its jinks would bend its burns). The plumes swing with it, eased over ~0.15 s (`Ship.GIMBAL_SWING`; snapped at first, smoothed the same day, user). Stats as before |
+| Cold-gas | (**back to a weak main drive the same day**, user: main drive x0.7, then x0.5 (200 m/s², 20 G; user, same day) with its plume, RCS x3.4 (170 m/s², 17 G), the stats it had before; `rcs_only` stays available but unused) Was **RCS only:** no main drive; the drive key pushes forward on the RCS thrusters, as strong as every other direction (RCS x2.4, 120 m/s² = 12 G; `main_accel` x0.3 to match, `rcs_only`). No plume or drive sound; the RCS jets and hiss show the forward push. Profile: `Main drive  RCS only` |
+| Pulse | dashes (unchanged) |
+
+Texts state the rules (Torch "Main drive builds from 0.5x to 1.5x over 2 s of burning", Vector "Main
+drive aims up to 45° off the nose with the movement keys", Cold-gas "Same thrust in every direction",
+"No main drive: forward thrust is RCS too"); the profile shows Torch's range (`20-61 G`).
+Checked: replay + rewind tests MATCH with each engine; a debug print showed the spool and Cold-gas's
+forward push running.
 
 ## Armour (2026-12-15, user)
 **Armour types removed 2026-12-19** (user: "remove armor types for now", after asking whether to
@@ -203,8 +229,10 @@ how many charges there are and how fast they refill.
 | Module (id) | Effect |
 |---|---|
 | Standard (`rk_standard`) | nothing |
-| Large (`rk_deep`; named Deep until 2026-12-15, user) | +1 charge on each charge ability, recharge time x1.4 |
-| Quick (`rk_quick`) | -1 charge (never below 1), recharge time x0.6 |
+| ~~Large~~ (`rk_deep`; named Deep until 2026-12-15, user; **replaced by Shared 2026-12-22**) | +1 charge on each charge ability, recharge time x1.4 |
+| ~~Quick~~ (`rk_quick`; **replaced by Cycle 2026-12-22**) | -1 charge (never below 1), recharge time x0.6 |
+| Shared (`rk_shared`, 2026-12-22, user: a rule per option) | all charge gear draws from **one pool** of 8 charges (`rk_pool`), one back every 6 s (`rk_pool_recharge`; at the ship's recharge rate, so cores apply); every charge gear shows the pool (`Ship.rack_pool`, `Ability.external`) |
+| Cycle (`rk_cycle`, same day) | **no trickle recharge**; every charge of every charge gear comes back at once 10 s after the last charge gear use (`rk_cycle_time`, `Ship.rack_idle`); the HUD chips count down to the refill (`Ability.refill_in`) |
   The HUD's charge pips and seconds follow it (`Ability.max_charges`, `recharge_time`).
 - **AI:** fits them like any module (the Wildcard rolled both); its cautious pilots already break
   off when damaged, which is when repair drones work. Not built: the AI choosing to break off *in
