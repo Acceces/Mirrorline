@@ -251,7 +251,8 @@ how many charges there are and how fast they refill.
 - `ModuleDef` resource (`data/modules/*.tres`, picked up by `GameDB` like weapons): `id`,
   `display_name`, `group`, `description`, pros / cons, and the group's stat overrides.
 - `ModuleDef.SLOTS`: group -> slot count, the same on every ship; `ModuleDef.DEFAULTS`: group ->
-  module id(s).
+  module id(s). The loadout menu lists each group's default first (Standard core, Torch, Repair
+  Drones, Standard rack), the rest by name (`GameDB.modules_in_group`; 2026-12-23, user).
 - The hull keeps base values; a module **replaces or scales** the relevant ones when the ship is
   set up (`Ship.setup` applies them before anything reads them). Simulation code keeps reading
   the same fields, so modules need no special cases in the sim.

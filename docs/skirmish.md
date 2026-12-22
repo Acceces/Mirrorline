@@ -58,6 +58,11 @@ Removed: the `PLAYER` tag on the Specification header and `| Player` under the h
 on each opponent card (still in its tooltip), `F1 in battle lists every control.`, and the viewer's
 `Drag to turn | wheel to zoom | click a mount to fit it` hint.
 
+## List order (2026-12-23, user)
+Every module dropdown (Core, Engine, Damage control, Charge rack) lists the group's standard or
+default option first (`ModuleDef.DEFAULTS`), then the rest by name (`GameDB.modules_in_group`).
+New loadout lists follow the same rule.
+
 ## Gear group (2026-12-22, user: "make it clear that orange = gear")
 The gear categories (Cells, Countermeasures, Boosters) sit together under one **GEAR** heading
 (`FILLED n / 4`, all gear slots), inside a group marked by an orange hairline down its left

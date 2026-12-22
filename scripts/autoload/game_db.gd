@@ -63,13 +63,19 @@ func get_module(id: String) -> ModuleDef:
 	return modules.get(id) as ModuleDef
 
 
-## Modules of one group (docs/modules.md), sorted by display name.
+## Modules of one group (docs/modules.md): the group's default first (ModuleDef.DEFAULTS), then by
+## display name (2026-12-23, user: the standard option always tops the list).
 func modules_in_group(group: String) -> Array[ModuleDef]:
 	var out: Array[ModuleDef] = []
 	for m: ModuleDef in modules.values():
 		if m.group == group:
 			out.append(m)
-	out.sort_custom(func(a: ModuleDef, b: ModuleDef) -> bool: return a.display_name < b.display_name)
+	var defaults: Array = ModuleDef.DEFAULTS.get(group, [])
+	out.sort_custom(func(a: ModuleDef, b: ModuleDef) -> bool:
+		var da := defaults.has(a.id)
+		if da != defaults.has(b.id):
+			return da
+		return a.display_name < b.display_name)
 	return out
 
 
