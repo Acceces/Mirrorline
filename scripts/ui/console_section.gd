@@ -6,6 +6,8 @@ extends Control
 var label := ""
 var count := ""
 var count_color := UiStyle.TEXT_MUTED
+## A sub-heading inside a group (2026-12-22: gear categories under GEAR): smaller, fainter, no rule.
+var sub := false
 
 
 func _init(p_label := "", p_count := "") -> void:
@@ -22,6 +24,11 @@ func set_count(text: String, color := UiStyle.TEXT_MUTED) -> void:
 
 
 func _draw() -> void:
+	if sub:
+		UiStyle.draw_label(self, Vector2(0, 14), label, UiStyle.TEXT_FAINT, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 9)
+		if count != "":
+			UiStyle.draw_label(self, Vector2(0, 14), count, UiStyle.TEXT_FAINT, HORIZONTAL_ALIGNMENT_RIGHT, size.x, 9)
+		return
 	UiStyle.draw_label(self, Vector2(0, 15), label)
 	if count != "":
 		UiStyle.draw_label(self, Vector2(0, 15), count, count_color, HORIZONTAL_ALIGNMENT_RIGHT, size.x)

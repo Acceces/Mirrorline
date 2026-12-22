@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ModuleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/module_def.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+id = "core_glass"
+display_name = "Glass"
+short_name = "GLASS"
+group = "core"
+description = "Strongest while the hull is untouched."
+pros = PackedStringArray("1.5x thrust, RCS, and hardpoint and gear recharge at full Integrity")
+cons = PackedStringArray("0.5x Integrity", "Any damage turns the bonus off")
+core_kind = "glass"
+core_untouched = 1.5
+hull_multipliers = {"max_integrity": 0.5}

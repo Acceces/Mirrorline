@@ -17,9 +17,9 @@ Opponents are built from two halves, picked separately (skirmish: two pickers, e
   aggression, caution, jinks, firing pickiness, variance (the style is re-rolled per battle as
   before, `PilotProfile.rolled`), and the **kit it assembles**: weights per module group and gear
   category, and a chance per turret of point defense mode. Cores (2026-12-20, `modules.md`
-  "Core"): Brawler Volatile 2 / Standard 1 / Split 1, Marksman Standard 2 / Split 2 / Capacitor 1,
-  Dancer Surge 2 / Volatile 1 / Standard 1, Bulwark Standard 2 / Capacitor 2 / Split 1, Jouster
-  Surge 3 / Capacitor 2 / Standard 1 (rolled last, so the other module rolls are unchanged). Every hardpoint gets the hull's weapon
+  "Core"; set replaced 2026-12-22): Brawler Feedback 3 / Standard 1, Marksman Standard 2 / Glass 1 / Feedback 1,
+  Dancer Surge 2 / Glass 2 / Standard 1, Bulwark Feedback 2 / Standard 1, Jouster Surge 3 / Glass 1 / Feedback 1 /
+  Standard 1 (rolled last, so the other module rolls are unchanged). Every hardpoint gets the hull's weapon
   (one weapon per hardpoint type today), so the kit varies in modules, gear and PD modes.
 
 `Personality.make_pilot(skill)` combines the two into the `PilotProfile` the AI flies (so the AI

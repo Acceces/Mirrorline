@@ -37,9 +37,9 @@ text only for what needs a decision.
   **progress pips** on the line's outer side (`_progress_pips`, same look as the charge pips;
   replaced the `CHARGING 66%` text 2026-12-15, user: no percentages in the battle HUD). (Reloading / empty lines went with magazines 2026-12-09, overheat lines with heat 2026-12-08.)
   **Both halves:** `Drive cold` with pips while Overburn's drive is cold (amber on yours, green
-  on the target's; 2026-12-15, `abilities.md` Boosters). The core (2026-12-20, `modules.md` "Core"):
-  `Capacitor` with pips / `Capacitor drained`, `Surge` with pips (no percentages), Split's `Recharge fast` /
-  `Recharge slow`, `Core scram` with pips (good colours on yours, threat colours on the target's).
+  on the target's; 2026-12-15, `abilities.md` Boosters). The core (2026-12-20, `modules.md` "Core"; set replaced 2026-12-22):
+  `Surge` with pips while built up, `Feedback` with pips toward the next gear charge (damage dealt), `Glass intact` while a Glass core's bonus is on (good
+  colours on yours, threat colours on the target's).
   **The target's:** threats in red (railgun charging; an ability active, or `<ability> launched` (`fired` for Kick)
   for 2 s after any activation, so instant ones like interceptors also get a line and its blip:
   every enemy ability use pings, 2026-12-09 user; `Ability.announce_left`), openings in green

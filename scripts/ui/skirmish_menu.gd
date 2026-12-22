@@ -63,6 +63,8 @@ var _ability_cats: Array[String] = []
 ## ([section, first key, count]), and the key slot waiting for a new binding (-1 = none).
 var _key_buttons: Array[Button] = []
 var _key_sections: Array = []
+## The GEAR heading over the gear categories (2026-12-22).
+var _gear_section: ConsoleSection
 var _capturing := -1
 
 
@@ -175,7 +177,21 @@ func _build_ship_panel() -> ConsolePanel:
 	for hp: Dictionary in h.hardpoints:
 		vb.add_child(_hardpoint_row(hp, String(loadout.get(hp["id"], "")), bool(pd_modes.get(hp["id"], false))))
 
-	# Ability slots by category (2026-12-09): one section each, keys numbered across them.
+	# Ability slots by category (2026-12-09): one section each, keys numbered across them. Since
+	# 2026-12-22 (user: make it clear orange = gear) they sit together under one GEAR heading, in a
+	# group marked by an orange hairline down its left, each category a sub-heading.
+	_gear_section = ConsoleSection.new("Gear")
+	Tooltips.attach(_gear_section, Tooltips.compose("Activated with the number keys. Charge gear refills by the charge rack's rule."))
+	vb.add_child(_gear_section)
+	var gear_box := MarginContainer.new()
+	gear_box.add_theme_constant_override("margin_left", 10)
+	var gear_vb := VBoxContainer.new()
+	gear_vb.add_theme_constant_override("separation", vb.get_theme_constant("separation"))
+	gear_box.add_child(gear_vb)
+	gear_box.draw.connect(func() -> void:
+		var x := 2.5
+		gear_box.draw_line(Vector2(x, 2.0), Vector2(x, gear_box.size.y - 2.0), Color(UiStyle.ACCENT, 0.7), 1.0))
+	vb.add_child(gear_box)
 	var fitted: Dictionary = config.get("abilities", {})
 	var key := 0
 	for cat: Dictionary in Ability.CATEGORIES:
@@ -184,14 +200,16 @@ func _build_ship_panel() -> ConsolePanel:
 		if n <= 0:
 			continue
 		var sec := ConsoleSection.new(String(cat["name"]))
+		sec.sub = true
+		sec.custom_minimum_size = Vector2(0, 20)
 		_key_sections.append([sec, key, n])
 		Tooltips.attach(sec, Tooltips.compose(String(cat["desc"])))
-		vb.add_child(sec)
+		gear_vb.add_child(sec)
 		var ids: Array = fitted.get(cid, h.default_abilities.get(cid, []))
 		for i in n:
 			if key >= Ability.KEYS:
 				break
-			vb.add_child(_ability_row(cid, i, n, key, String(ids[i]) if i < ids.size() else ""))
+			gear_vb.add_child(_ability_row(cid, i, n, key, String(ids[i]) if i < ids.size() else ""))
 			key += 1
 	_refresh_keys()
 	return panel
@@ -444,12 +462,18 @@ func _refresh_keys(note := "") -> void:
 		else:
 			b.text = Controls.action_text("ability_%d" % (i + 1))
 	# Category headers read like the hardpoints header (user, 2026-12-09; they listed the keys).
+	var gear_filled := 0
+	var gear_slots := 0
 	for e: Array in _key_sections:
 		var filled := 0
 		for k in range(int(e[1]), int(e[1]) + int(e[2])):
 			if k < _ability_opts.size() and _ability_id(k) != "":
 				filled += 1
-		(e[0] as ConsoleSection).set_count(note if note != "" else "FILLED %d / %d" % [filled, int(e[2])])
+		gear_filled += filled
+		gear_slots += int(e[2])
+		(e[0] as ConsoleSection).set_count(note if note != "" else "%d / %d" % [filled, int(e[2])])
+	if _gear_section:
+		_gear_section.set_count("FILLED %d / %d" % [gear_filled, gear_slots])
 
 
 ## While a key button waits for input: the next key or mouse button becomes its binding.

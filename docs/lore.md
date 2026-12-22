@@ -402,8 +402,7 @@ fight and travel with their flagship.
 
 ### Cores: the sealed power (user, 2026-12-20) [Canon: the mystery; details Tentative]
 Combat ships draw their enormous drive power from a **core**, and **what is inside a core is a
-mystery** (user): the game names cores only by how they behave (Standard, Capacitor, Split, Surge,
-Volatile; `modules.md` "Core"). Suggested in-world reason (Tentative), like mirrors and their few
+mystery** (user): the game names cores only by how they behave (Standard, Feedback, Glass, Surge; `modules.md` "Core"). Suggested in-world reason (Tentative), like mirrors and their few
 manufacturers: a handful of makers build cores and sell them **sealed**; opening one destroys it,
 and the makers don't say what's inside. Everyone knows they came out of the Cascade, that they
 work, and what each type does. Hooks: rumours and theories, factions trying to crack one, rogue

@@ -69,29 +69,23 @@ const DEFAULTS := {"engine": ["torch"], "core": ["core_standard"], "damage_contr
 @export var dc_patch_below := 0.3
 
 @export_group("Core")
-## Core behaviour (docs/modules.md "Core"): "" = Standard (no rule change), "capacitor" (was "reserve"), "split",
-## "surge", "volatile". Ship._update_core runs it; static stat changes are hull_multipliers.
+## Core behaviour (docs/modules.md "Core"): "" = Standard (no rule change), "feedback", "glass", "surge"
+## (2026-12-22, user: replaced Capacitor, Split and Volatile; Glass removed the same day). Ship._update_core and the
+## damage hooks run it; static stat changes are hull_multipliers.
 @export var core_kind := ""
-## Capacitor (Reserve until 2026-12-20): thrust, RCS and recharge x core_boost while charge
-## lasts, x core_low once drained;
-## charge (1 at the start) drains core_drain_burn per second of full main-drive burn plus
-## core_drain_idle per second always. Volatile: a hit leaving Integrity under core_scram_below x
-## max cuts the drive and RCS thrusters for core_scram_time s.
-@export var core_boost := 1.0
-@export var core_low := 1.0
-@export var core_drain_burn := 0.0
-@export var core_drain_idle := 0.0
-## Split: weapon reloads / charging and gear recharge x core_burn_rate while the main drive burns,
-## x core_coast_rate while it doesn't.
-@export var core_burn_rate := 1.0
-@export var core_coast_rate := 1.0
+## Feedback: every core_refund_every damage this ship deals gives 1 charge back to all charge gear.
+## Glass ("untouched", 2026-12-22, user): thrust, RCS and recharge x core_untouched while Integrity is
+## full (Integrity x0.5 by hull_multipliers).
+@export var core_untouched := 1.0
+@export var core_refund_every := 20.0
+## Feedback's charges may build up past a gear's capacity, to core_overcharge x its maximum
+## (2026-12-22, user); a Shared rack's pool the same.
+@export var core_overcharge := 2.0
 ## Surge: charge builds to 1 over core_build_time s of coasting and is spent over core_spend_time s
-## of burning; main-drive thrust x (1 + core_surge_max x charge).
+## of burning (or all of it on a Pulse drive's next pulse); main-drive thrust x (1 + core_surge_max x charge).
 @export var core_build_time := 4.0
 @export var core_spend_time := 1.5
 @export var core_surge_max := 0.0
-@export var core_scram_below := 0.0
-@export var core_scram_time := 0.0
 
 @export_group("Charge rack rules")
 ## Charge rack rules (2026-12-22, user; docs/modules.md "Charge rack"): "" = per-gear charges (Standard);

@@ -996,24 +996,19 @@ func _half_events(s: Ship, mine: bool) -> Array:
 		out.append(["Repairing", dc_col, "dc|repair"])
 	if s.patch_time >= 0.0 and battle.elapsed - s.patch_time < 2.0:
 		out.append(["Emergency patch", dc_col, "dc|patch"])
-	# Core (docs/modules.md "Core", 2026-12-20), both halves: Capacitor's banks and Surge's build-up
-	# with pips (no percentages in the battle HUD), Split's recharge state, Volatile's scram. Good for yours, a threat on the target's.
+	# Core (docs/modules.md "Core"), both halves: Surge's build-up, and Feedback's damage dealt
+	# toward the next gear charge, each with pips (no percentages in the battle HUD).
 	if s.core != null:
 		var good := UiStyle.GOOD if mine else UiStyle.WARNING
-		var bad := UiStyle.WARNING if mine else UiStyle.GOOD
 		match s.core.core_kind:
-			"capacitor":
-				if s.core_charge > 0.0:
-					out.append(["Capacitor", good, "core|capacitor", s.core_charge])
-				else:
-					out.append(["Capacitor drained", bad, "core|drained"])
 			"surge":
 				if s.core_charge > 0.05:
 					out.append(["Surge", good, "core|surge", s.core_charge])
-			"split":
-				out.append(["Recharge slow" if s.main_drive else "Recharge fast", bad if s.main_drive else good, "core|split"])
-		if s.core_scram_left > 0.0:
-			out.append(["Core scram", UiStyle.HOSTILE if mine else UiStyle.GOOD, "core|scram", 1.0 - s.core_scram_left / maxf(s.core.core_scram_time, 0.01)])
+			"glass":
+				if s.glass_intact():
+					out.append(["Glass intact", good, "core|glass"])
+			"feedback":
+				out.append([s.core.display_name, good, "core|refund", s.core_damage / maxf(s.core.core_refund_every, 1.0)])
 	# Overburn's cold drive (Boosters), both halves: no main drive until the pips run out.
 	if s.drive_cold_left > 0.0:
 		out.append(["Drive cold", UiStyle.WARNING if mine else UiStyle.GOOD, "boost|cold", 1.0 - s.drive_cold_left / Ability.OVERBURN_COLD])
@@ -1076,7 +1071,9 @@ func _ability_chip(c: Control, r: Rect2, a: Ability, key: String, mine: bool) ->
 ## They drain from the outer end toward the chip: left to right on yours, right to left on the
 ## target's (user, 2026-12-07).
 func _charge_pips(c: Control, r: Rect2, a: Ability, mine: bool, col: Color) -> void:
-	var n := a.max_charges()
+	var cap := a.max_charges()
+	# Charges past capacity (Feedback, 2026-12-22) get extra pips in the accent colour.
+	var n := maxi(cap, int(a.charges))
 	var pw := 4.0
 	var gap := 3.0
 	var ph := r.size.y - 8.0
@@ -1088,7 +1085,7 @@ func _charge_pips(c: Control, r: Rect2, a: Ability, mine: bool, col: Color) -> v
 		var pr := Rect2(x, y, pw, ph)
 		var fill := clampf(a.charges - float(i), 0.0, 1.0)
 		if fill >= 1.0:
-			c.draw_rect(pr, col, true)
+			c.draw_rect(pr, (UiStyle.ACCENT_TEXT if mine else UiStyle.HOSTILE) if i >= cap else col, true)
 		else:
 			c.draw_rect(pr.grow(-0.5), Color(UiStyle.TEXT_FAINT, 0.9), false, 1.0)
 			if fill > 0.0:

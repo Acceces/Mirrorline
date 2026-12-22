@@ -120,11 +120,12 @@ var engine: ModuleDef
 ## Damage control and charge rack modules (docs/modules.md; the rack is applied by Ability.list_for).
 var damage_control: ModuleDef
 var charge_rack: ModuleDef
-## Core (docs/modules.md "Core", 2026-12-20): the fitted core; `core_charge` is Capacitor's banks (Reserve until 2026-12-20) or
-## Surge's build-up (0..1); `core_scram_left` the s Volatile's drive and RCS stay cut after a hit.
+## Core (docs/modules.md "Core", 2026-12-20; set replaced 2026-12-22): the fitted core;
+## `core_charge` is Surge's build-up (0..1); `core_damage` the damage dealt counted toward
+## Feedback's next gear charge.
 var core: ModuleDef
 var core_charge := 0.0
-var core_scram_left := 0.0
+var core_damage := 0.0
 ## Engine rules (docs/modules.md "Engines", 2026-12-22): Torch's spool (0..1).
 var engine_spool := 0.0
 ## Charge rack rules (docs/modules.md "Charge rack", 2026-12-22): Shared's pool of charges, and the
@@ -189,8 +190,7 @@ func setup(p_battle: Battle, p_hull: HullDef, loadout: Dictionary, pd_modes: Dic
 	display_name = p_name
 	integrity = hull.max_integrity
 	rack_pool = float(charge_rack.rk_pool) if charge_rack != null and charge_rack.rk_mode == "shared" else 0.0
-	# Capacitor starts the fight with full banks; Surge starts empty (docs/modules.md "Core").
-	core_charge = 1.0 if core != null and core.core_kind == "capacitor" else 0.0
+	core_charge = 0.0  # Surge starts empty (docs/modules.md "Core")
 	for hp: Dictionary in hull.hardpoints:
 		var wid: String = String(loadout.get(hp["id"], ""))
 		if wid.is_empty():
@@ -441,8 +441,9 @@ func _update_translation(dt: float) -> void:
 	elif main_drive:
 		# throttle_cap < 1 only for fine burns (velocity matching's last frames).
 		accel += forward() * hull.main_accel * mult * throttle_cap
-		# Torch's spool shows in the plume and the burn sound: 60% at the start of a burn (2026-12-22).
-		drive_throttle = throttle_cap * (lerpf(0.6, 1.0, engine_spool) if engine != null and engine.spool_time > 0.0 else 1.0)
+		# Torch's spool shows in the plume and the burn sound: drive_throttle follows the thrust share
+		# of full spool (a third at the start of a burn; 2026-12-22, user: sound scales with thrust).
+		drive_throttle = throttle_cap * (engine_drive_mult() / maxf(engine.spool_max, 0.01) if engine != null and engine.spool_time > 0.0 else 1.0)
 	_pulse_cd = maxf(_pulse_cd - dt, 0.0)
 	# last_accel leaves the pulse out: it is an instant kick, not an acceleration to extrapolate.
 	last_accel = accel
@@ -484,7 +485,8 @@ func _update_rack(dt: float, rate: float) -> void:
 		return
 	match charge_rack.rk_mode:
 		"shared":
-			rack_pool = minf(rack_pool + dt * rate / maxf(charge_rack.rk_pool_recharge, 0.05), float(charge_rack.rk_pool))
+			if rack_pool < float(charge_rack.rk_pool):
+				rack_pool = minf(rack_pool + dt * rate / maxf(charge_rack.rk_pool_recharge, 0.05), float(charge_rack.rk_pool))
 			for a in abilities:
 				if a.charges >= 0.0:
 					a.charges = rack_pool
@@ -495,7 +497,7 @@ func _update_rack(dt: float, rate: float) -> void:
 				if a.charges < 0.0:
 					continue
 				if full:
-					a.charges = float(a.max_charges())
+					a.charges = maxf(a.charges, float(a.max_charges()))  # keeps Feedback's extra charges
 				a.refill_in = -1.0 if a.charges >= float(a.max_charges()) else maxf(charge_rack.rk_cycle_time - rack_idle, 0.0) / maxf(rate, 0.01)
 
 
@@ -515,58 +517,79 @@ func _rack_spent() -> void:
 
 # ------------------------------------------------------------------ core
 
-## Core rules (docs/modules.md "Core"): Capacitor drains, Surge builds while coasting and burns off
-## while burning, Volatile's scram counts down. Static stat changes are the core's hull_multipliers.
+## Core rules (docs/modules.md "Core"): Surge builds while coasting and burns off while burning
+## (a Pulse drive's next pulse spends it all, _update_translation). Feedback runs from the damage
+## hook (on_damage_dealt).
 func _update_core(dt: float) -> void:
-	core_scram_left = maxf(core_scram_left - dt, 0.0)
-	if core == null:
+	if core == null or core.core_kind != "surge":
 		return
 	var burning := main_drive and alive
-	match core.core_kind:
-		"capacitor":
-			core_charge = maxf(core_charge - dt * (core.core_drain_idle + (core.core_drain_burn * throttle_cap if burning else 0.0)), 0.0)
-		"surge":
-			# With a Pulse engine the next pulse spends the whole surge at once (2026-12-20, user;
-			# _update_translation), so holding the drive between pulses doesn't drain it.
-			if burning and pulsed():
-				pass
-			elif burning:
-				core_charge = maxf(core_charge - dt / maxf(core.core_spend_time, 0.05), 0.0)
-			else:
-				core_charge = minf(core_charge + dt / maxf(core.core_build_time, 0.05), 1.0)
+	# With a Pulse engine the next pulse spends the whole surge at once (2026-12-20, user;
+	# _update_translation), so holding the drive between pulses doesn't drain it.
+	if burning and pulsed():
+		pass
+	elif burning:
+		core_charge = maxf(core_charge - dt / maxf(core.core_spend_time, 0.05), 0.0)
+	else:
+		core_charge = minf(core_charge + dt / maxf(core.core_build_time, 0.05), 1.0)
 
 
-## Capacitor's multiplier (core_boost while charged, core_low once drained), else 1.
-func _capacitor_mult() -> float:
-	if core == null or core.core_kind != "capacitor":
-		return 1.0
-	return core.core_boost if core_charge > 0.0 else core.core_low
-
-
-## Main-drive thrust multiplier from the core: Capacitor, Surge's built-up charge, Volatile's scram.
+## Main-drive thrust multiplier from the core: Surge's built-up charge, Glass while untouched.
 func core_drive_mult() -> float:
-	if core_scram_left > 0.0:
-		return 0.0
-	var m := _capacitor_mult()
 	if core != null and core.core_kind == "surge":
-		m *= 1.0 + core.core_surge_max * core_charge
-	return m
+		return 1.0 + core.core_surge_max * core_charge
+	return _glass_mult()
 
 
-## RCS thruster multiplier from the core: Capacitor, and 0 during Volatile's scram.
+## RCS thruster multiplier from the core: Glass while untouched.
 func core_rcs_mult() -> float:
-	if core_scram_left > 0.0:
-		return 0.0
-	return _capacitor_mult()
+	return _glass_mult()
 
 
-## Recharge rate of weapons (reloads, railgun charging) and gear (cooldowns, charges): Capacitor, and
-## Split (slow while the main drive burns, fast while it doesn't).
+## Recharge rate of weapons (reloads, railgun charging) and gear (cooldowns, charges) from the core:
+## Glass while untouched (WeaponMount and Ability.tick read it).
 func recharge_mult() -> float:
-	var m := _capacitor_mult()
-	if core != null and core.core_kind == "split":
-		m *= core.core_burn_rate if main_drive else core.core_coast_rate
-	return m
+	return _glass_mult()
+
+
+## Glass ("untouched", 2026-12-22, user): core_untouched while Integrity is full, else 1.
+func glass_intact() -> bool:
+	return core != null and core.core_kind == "glass" and alive and integrity >= hull.max_integrity - 0.01
+
+
+func _glass_mult() -> float:
+	return core.core_untouched if glass_intact() else 1.0
+
+
+## Damage dealt by this ship's rounds (Projectile._check_hits): Feedback counts it toward gear
+## charges (2026-12-22, user: took Glass's rule, Glass removed; it counted damage taken before).
+func on_damage_dealt(amount: float) -> void:
+	if core != null and core.core_kind == "feedback" and alive:
+		_core_count(amount)
+
+
+## Feedback: every core_refund_every damage dealt gives 1 charge back to all charge gear.
+func _core_count(amount: float) -> void:
+	core_damage += amount
+	var every := maxf(core.core_refund_every, 1.0)
+	while core_damage >= every:
+		core_damage -= every
+		_refund_charge()
+
+
+## One charge back to every charge gear (a Shared rack's pool once). It may go past the gear's
+## capacity, up to core_overcharge x it (2026-12-22, user: Feedback's charges build up).
+func _refund_charge() -> void:
+	var over := maxf(core.core_overcharge, 1.0) if core != null else 1.0
+	if charge_rack != null and charge_rack.rk_mode == "shared":
+		rack_pool = minf(rack_pool + 1.0, float(charge_rack.rk_pool) * over)
+		for a in abilities:
+			if a.charges >= 0.0:
+				a.charges = rack_pool
+		return
+	for a in abilities:
+		if a.charges >= 0.0:
+			a.charges = minf(a.charges + 1.0, maxf(float(a.max_charges()) * over, a.charges))
 
 
 ## Turn rate and turn acceleration multiplier: Thruster Overburn drives the turn harder too
@@ -615,9 +638,6 @@ func take_damage(amount: float, at: Vector3, _src: WeaponDef = null) -> float:
 		battle.on_plating(self, at, cut)
 	integrity -= amount
 	since_hit = 0.0
-	# Volatile core: a hit that leaves Integrity low cuts the drive and RCS for a moment.
-	if core != null and core.core_kind == "volatile" and integrity > 0.0 and integrity < hull.max_integrity * core.core_scram_below:
-		core_scram_left = core.core_scram_time
 	repairing = false
 	# Emergency patch (damage control): the first drop below the threshold, if the ship survives it.
 	if damage_control and damage_control.dc_patch_amount > 0.0 and patch_time < 0.0 and integrity > 0.0 \

@@ -237,6 +237,9 @@ func _check_hits(a: Vector3, b: Vector3, dt: float) -> bool:
 		global_position = p
 		var dealt := s.take_damage(def.damage, p, def)
 		battle.record_damage(team, def.id, dealt)
+		# Feedback core (2026-12-22): the shooter counts the damage it dealt.
+		if source != null and source.alive:
+			source.on_damage_dealt(dealt)
 		if battle.fight_log:
 			battle.fight_log.hit(self, s, dealt)
 		battle.spawn_impact(p, def, velocity, s.velocity)

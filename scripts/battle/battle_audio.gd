@@ -120,7 +120,10 @@ func _process(delta: float) -> void:
     _prev["drive"] = burning
     # Overburn (2026-12-17, user): the burn loop OVERBURN_DB louder while it runs.
     var over_db := OVERBURN_DB if v.overburn_left > 0.0 else 0.0
-    Sfx.loop("drive", "drive_loop", burning, "Ship", linear_to_db(0.35 + 0.65 * v.drive_throttle) - 4.0 + over_db, _drive_pitch(v), 0.9, 0.06)
+    # Torch (2026-12-22, user): the burn also rises in pitch with its spooled thrust (volume follows
+    # drive_throttle, which tracks the thrust).
+    var spool_pitch := 0.85 + 0.25 * v.engine_spool if v.engine != null and v.engine.spool_time > 0.0 else 1.0
+    Sfx.loop("drive", "drive_loop", burning, "Ship", linear_to_db(0.2 + 0.8 * v.drive_throttle) - 4.0 + over_db, _drive_pitch(v) * spool_pitch, 0.9, 0.06)
     # RCS: a puff when a translation burn starts, and a cold-gas hiss for as long as any
     # thruster fires (translation or rotation), following how hard they fire (2026-12-09).
     _rcs_cooldown -= delta

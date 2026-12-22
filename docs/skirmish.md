@@ -58,6 +58,13 @@ Removed: the `PLAYER` tag on the Specification header and `| Player` under the h
 on each opponent card (still in its tooltip), `F1 in battle lists every control.`, and the viewer's
 `Drag to turn | wheel to zoom | click a mount to fit it` hint.
 
+## Gear group (2026-12-22, user: "make it clear that orange = gear")
+The gear categories (Cells, Countermeasures, Boosters) sit together under one **GEAR** heading
+(`FILLED n / 4`, all gear slots), inside a group marked by an orange hairline down its left
+(`ConsoleSection.sub` category sub-headings: smaller, fainter, no rule, each with its own `n / m`).
+Before, each category was a top-level section like MODULES and HARDPOINTS, so the orange rows read as
+three more groups.
+
 ## Gear slot tooltips (2026-12-18, user)
 Hovering a gear slot's name (`CELL 1`, `COUNTERMEASURE`, `BOOSTER`) shows its category's description
 and the gear that fits it, listed from `Ability.DEFS` (`SkirmishMenu._slot_tooltip`); Cells add that

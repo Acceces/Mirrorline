@@ -94,7 +94,7 @@ now changes how the ship flies, not only how fast (`ModuleDef` "Engine rules" gr
 
 | Engine | Rule |
 |---|---|
-| Torch | **Spool-up:** main drive x0.5 when a burn starts, building to x1.5 over 2 s of continuous burning (`spool_*`; base x1.0, so 200-600 m/s², 20-61 G on the Harrow), back to x0.5 over 0.5 s once the burn stops. The plume and burn sound grow with it (`drive_throttle` 60% -> 100%), and the plume's length follows the thrust (x0.5 -> x1.5, width by its square root; same day, user) |
+| Torch | **Spool-up:** main drive x0.5 when a burn starts, building to x1.5 over 5 s of continuous burning (2 s at first; 5 s, user, same day; `spool_*`; base x1.0, so 200-600 m/s², 20-61 G on the Harrow), back to x0.5 over 0.5 s once the burn stops. RCS x1 (the x1.08 bonus removed the same day, user). The plume and burn sound follow the thrust (`drive_throttle` = thrust share of full spool, a third at the start; the burn loop's volume and pitch 0.85x -> 1.1x; same day, user), and the plume's length follows the thrust (x0.5 -> x1.5, width by its square root; same day, user) |
 | ~~Vector~~ (**removed the same day**, user: its sideways burns overlapped Cold-gas's sideways RCS; the gimbal code went with it) | **Gimballed thrust:** the main drive aims up to 45° off the nose toward the held movement keys (`gimbal_deg`, `Ship.thrust_dir`; player's ship only, from the replay-recorded `thrust_input`; the AI doesn't use it yet, its jinks would bend its burns). The plumes swing with it, eased over ~0.15 s (`Ship.GIMBAL_SWING`; snapped at first, smoothed the same day, user). Stats as before |
 | Cold-gas | (**back to a weak main drive the same day**, user: main drive x0.7, then x0.5 (200 m/s², 20 G; user, same day) with its plume, RCS x3.4 (170 m/s², 17 G), the stats it had before; `rcs_only` stays available but unused) Was **RCS only:** no main drive; the drive key pushes forward on the RCS thrusters, as strong as every other direction (RCS x2.4, 120 m/s² = 12 G; `main_accel` x0.3 to match, `rcs_only`). No plume or drive sound; the RCS jets and hiss show the forward push. Profile: `Main drive  RCS only` |
 | Pulse | dashes (unchanged) |
@@ -190,23 +190,27 @@ changes a rule of the whole ship (not one weapon: module rules). Fields: the "Co
 in `Ability.tick`); static stat changes are `hull_multipliers` (shown in the profile). State
 (`core_charge`, `core_scram_left`) is ship script state, so replays and rewinds keep it.
 
+**Core set replaced 2026-12-22** (user): Standard, **Feedback**, **Glass**, **Surge** (Glass first had another rule); Capacitor (was
+Reserve), Split and Volatile removed (their rules are in this doc's history below and in git).
+
 | Core (id) | Rule |
 |---|---|
 | Standard (`core_standard`) | none |
-| Capacitor (`core_capacitor`, `core_kind` "capacitor"; Reserve, `core_reserve`, until the same day, user) | starts the fight charged (`core_charge` 1): main drive, RCS and recharge x1.3 while any charge is left, x0.7 once drained (x0.85 at first); drains 0.006 / s always and 0.04 / s more at full main-drive burn (about 25 s of burning) |
-| Split (`core_split`) | weapons and gear recharge x0.7 while the main drive burns (x0.6 at first), x1.3 while it doesn't |
-| Surge (`core_surge`) | main drive x0.7 (`hull_multipliers`; x0.85 at first); coasting builds a charge to 1 over 4 s, burning spends it over 1.5 s; main drive x(1 + 6.143 x charge) (up to x5 overall, user, same day; was x1.857 for x2, x1.43 for x1.7). With Pulse (2026-12-20, user): the first pulse spends the whole surge at once (up to a 5x dash), and holding the drive between pulses doesn't drain it |
-| Volatile (`core_volatile`) | main drive, RCS, turn rate and turn accel x1.25 (`hull_multipliers`); a hit that leaves Integrity under 50% (35% at first) cuts the main drive and RCS thrusters for 0.8 s (scram; each such hit restarts it) |
+| Feedback (`core_feedback`, 2026-12-22, user) | every 20 damage this ship **deals** gives 1 charge back to all charge gear (`core_refund_every`; `Projectile._check_hits` -> `Ship.on_damage_dealt`). It counted damage *taken* at first; the same day (user) it took Glass's rule, without Glass's cost. Its charges can **build up past capacity**, to 2x each gear's maximum (`core_overcharge`; a Shared pool to 16; same day, user); trickle recharge never adds past capacity, and a Cycle refill keeps the extra; the HUD shows the extra charges as accent-coloured pips |
+| Glass (`core_glass`, 2026-12-22, user; first version removed the same day, back with a new rule) | **Untouched:** Integrity x0.5 (`hull_multipliers`; Harrow 80); while Integrity is full, main drive, RCS and recharge (hardpoints and gear; tooltip says so since the same day, user) x1.5 (`core_untouched`, `Ship.glass_intact`); any damage turns it off; it would come back at full Integrity, but no damage control reaches full (Repair Drones stop at 70%, Emergency Patch at +40), so in practice the first hit ends it for the fight. (Letting repairs reach full for Glass was started and cancelled the same day, user.) HUD: `Glass intact` on both halves. First version: Integrity x0.5, every 20 damage dealt gave 1 charge back (now Feedback's rule); "plain buffs" were considered and rejected (pillar 5) |
+| Surge (`core_surge`) | main drive x0.7 (`hull_multipliers`); coasting builds a charge to 1 over 2 s (4 s until 2026-12-22, user), burning spends it over 1.5 s; main drive x(1 + 6.143 x charge) (up to x5 overall, user; was x1.857 for x2, x1.43 for x1.7). With Pulse: the first pulse spends the whole surge at once (up to a 5x dash), and holding the drive between pulses doesn't drain it |
 
-- **Texts and numbers edited by the user** the same day in a shared sheet (Reserve renamed Capacitor, its id `core_capacitor` too,
-  new descriptions, Capacitor drained x0.7, Split x0.7 while burning, Surge base x0.7, Volatile
-  scrams below 50%); the rules above follow the texts.
+A gear charge given back goes to every charge gear (capped at its maximum); with a Shared rack the
+pool gets 1. Cooldown gear (Missile Swarm, Engine Overburn) gets nothing: it has no charges.
+History of the first set (2026-12-20): Capacitor (`core_reserve`, then `core_capacitor`): 1.3x thrust,
+RCS and recharge while charged, 0.7x once drained (0.006 / s idle, 0.04 / s at full burn); Split:
+recharge 0.7x while burning, 1.3x coasting; Volatile: 1.25x thrust, RCS and turning, a hit under 50%
+Integrity cut the drive and RCS for 0.8 s.
 
 - **Visible in play** (`hud.md`): event lines on both halves: `Capacitor` with pips (then
   `Capacitor drained`), `Surge` with pips while built up (no percentages in the battle HUD), `Recharge fast` / `Recharge slow` for
   Split, `Core scram` with pips.
-- **AI** (`ai.md`): each personality weights the cores (Brawler Volatile, Marksman Split, Dancer
-  and Jouster Surge, Bulwark Capacitor, all with some Standard); the AI doesn't yet play to its core
+- **AI** (`ai.md`): each personality weights the cores (Brawler and Bulwark Feedback, Dancer Surge or Glass, Jouster Surge, Marksman mostly Standard); the AI doesn't yet play to its core
   (e.g. coasting to build a surge), it just flies with it.
 - Not built: a bigger death blast for Volatile (proposed with it).
 - Checked: compiles; replay + rewind tests MATCH on seed 3 with each core; a debug print showed each

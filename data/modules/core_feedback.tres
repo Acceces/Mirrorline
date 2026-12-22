@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ModuleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/module_def.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+id = "core_feedback"
+display_name = "Feedback"
+short_name = "FEEDBACK"
+group = "core"
+description = "Turns damage dealt into gear charges."
+pros = PackedStringArray("Every 20 damage dealt gives 1 charge back to all charge gear", "Can build up to 2x charge capacity")
+cons = PackedStringArray()
+core_kind = "feedback"
+core_refund_every = 20.0
