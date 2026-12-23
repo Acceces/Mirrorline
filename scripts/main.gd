@@ -1,6 +1,6 @@
 extends Node
-## Top-level flow: main menu -> skirmish setup <-> battle. The campaign (map layer) will
-## plug in behind the main menu's NEW GAME / LOAD GAME.
+## Top-level flow: main menu -> skirmish setup <-> battle, and NEW GAME -> a run (docs/run.md):
+## chart -> duel -> reward -> chart ... -> run end. The map layer (docs/map.md) will grow from it.
 ##
 ## Debug command-line flags (after `--`), see docs/debugging.md:
 ##   --autostart          launch the default skirmish immediately
@@ -37,6 +37,10 @@ extends Node
 ##   --sun-ahead          put the sun near the starting view direction (lens flare checks)
 ##   --loadout=hp:w,...   override hardpoint weapons for --autostart (e.g. dorsal:autocannon)
 ##   --pd=hp,...          switch point-defense mode on for these hardpoints (e.g. dorsal)
+##   --run                start a run (docs/run.md) instead of the main menu; --seed sets its seed
+##   --run-view=V         with --run: open map / reward / end (UI checks; reward and end fake a win)
+##   --run-autoplay       with --run --autopilot: play the whole run unattended (first reachable
+##                        node, first reward, leave each battle 1 s after it ends; quits at the end)
 
 var config: Dictionary = {}
 var _current: Node
@@ -45,6 +49,8 @@ var _shown: Node
 var _args: Dictionary = {}
 var _shot_timer := -1.0
 var _transition: ScreenTransition
+## The run in progress (docs/run.md), or null.
+var run: RunState
 
 
 func _ready() -> void:
@@ -112,6 +118,8 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 		start_replay(data, _args.has("replay-test"))
+	elif _args.has("run"):
+		start_run()
 	elif _args.has("autostart"):
 		start_battle(config)
 	elif _args.has("skirmish") or _args.has("loadout"):
@@ -136,6 +144,7 @@ func show_main_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var m := MainMenu.new()
 	m.skirmish_requested.connect(show_skirmish)
+	m.new_game_requested.connect(start_run)
 	_swap(m)
 
 
@@ -151,7 +160,8 @@ func show_skirmish() -> void:
 
 
 func start_battle(cfg: Dictionary) -> void:
-	config = cfg
+	if not cfg.get("run", false):
+		config = cfg  # the skirmish setup keeps its own config; a run's fights don't touch it
 	var b := Battle.new()
 	b.name = "Battle"
 	b.config = cfg
@@ -200,7 +210,112 @@ func start_replay(data: ReplayData, check := false) -> void:
 
 func _on_battle_finished(result: String) -> void:
 	print("[Main] battle finished: ", result)
+	if run != null:
+		_run_fight_over(_current as Battle)
+		return
 	show_skirmish()
+
+
+# ------------------------------------------------------------------ run (docs/run.md)
+
+func start_run() -> void:
+	run = RunState.create(int(_args.get("seed", randi() % 1000000)))
+	print("[Run] started, seed %d" % run.seed)
+	match String(_args.get("run-view", "")):
+		"reward":
+			run.pending = [0, 0]
+			run.finish_fight("victory", 0.6)
+			show_run_reward()
+			return
+		"end":
+			run.outcome = "lost"
+			show_run_end()
+			return
+	show_run_map()
+
+
+func show_run_map() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var m := RunMap.new()
+	m.run = run
+	m.node_chosen.connect(_on_run_node)
+	m.back_requested.connect(func() -> void:
+		run = null
+		show_main_menu())
+	_swap(m)
+	if _args.has("run-autoplay"):
+		var reach := run.reachable()
+		if not reach.is_empty():
+			get_tree().create_timer(0.5).timeout.connect(_on_run_node.bind(int(reach[0][0]), int(reach[0][1])))
+
+
+func _on_run_node(c: int, i: int) -> void:
+	if String(run.node(c, i)["type"]) == "repair":
+		run.visit_repair(c, i)
+		show_run_map()
+		return
+	var cfg := run.begin_fight(c, i)
+	start_battle(cfg)
+	var b := _current as Battle
+	# Watching the replay leaves the battle without `finished`: settle the fight first.
+	b.replay_requested.connect(func(_d: ReplayData) -> void: _settle_run_fight(b), CONNECT_ONE_SHOT)
+	if _args.has("run-autoplay"):
+		var t := Timer.new()
+		t.wait_time = 0.5
+		t.autostart = true
+		var cap := float(_args.get("max-time", "240"))
+		t.timeout.connect(func() -> void:
+			if b.result != "" and b.elapsed - b._end_time > 1.0 or b.elapsed > cap:
+				t.stop()
+				b.leave())
+		b.add_child(t)
+
+
+## Records the fight's result in the run (once).
+func _settle_run_fight(b: Battle) -> void:
+	if run == null or run.pending.is_empty() or not is_instance_valid(b) or b.replay != null:
+		return
+	var left := b.player.integrity / b.player.hull.max_integrity if b.player.alive else 0.0
+	run.finish_fight(b.result, left)
+	print("[Run] fight %s, integrity %d%%, outcome '%s'" % [b.result, roundi(left * 100.0), run.outcome])
+
+
+## A run's battle (or its replay) was left: settle it and go on.
+func _run_fight_over(b: Battle) -> void:
+	if b != null:
+		_settle_run_fight(b)
+	if run.outcome != "":
+		show_run_end()
+	elif not run.offers.is_empty():
+		show_run_reward()
+	else:
+		show_run_map()
+
+
+func show_run_reward() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var v := RewardView.new()
+	v.run = run
+	v.picked.connect(func(i: int) -> void:
+		run.take_offer(i)
+		show_run_map())
+	_swap(v)
+	if _args.has("run-autoplay"):
+		print("[Run] offers: %s" % ", ".join(run.offers.map(func(o: Dictionary) -> String: return RewardView.offer_title(o))))
+		get_tree().create_timer(0.5).timeout.connect(func() -> void: v.picked.emit(0))
+
+
+func show_run_end() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var v := RunEndView.new()
+	v.run = run
+	v.done.connect(func() -> void:
+		run = null
+		show_main_menu())
+	_swap(v)
+	if _args.has("run-autoplay"):
+		print("[Run] ended: %s, fights won %d, gear %s, modules %s" % [run.outcome, run.fights_won, str(run.ship["abilities"]), str(run.ship["modules"])])
+		get_tree().create_timer(0.5).timeout.connect(get_tree().quit)
 
 
 ## Swaps the current view behind the full-screen tile transition. Robust to a new swap while

@@ -1,10 +1,11 @@
 class_name MainMenu
 extends Control
-## Title screen: NEW GAME and LOAD GAME (greyed out until the campaign exists) and SKIRMISH
-## (the combat test bench). The player's hull turns slowly on the right as a backdrop.
+## Title screen: NEW GAME (a run of duels, docs/run.md; 2026-12-23), LOAD GAME (greyed out until
+## saves exist) and SKIRMISH (the combat test bench). The player's hull turns slowly on the right as a backdrop.
 ## Field Console style (docs/ui_style.md). See docs/main_menu.md.
 
 signal skirmish_requested
+signal new_game_requested
 
 const ENTRY_SIZE := Vector2(440, 64)
 const LEFT := 120.0
@@ -49,12 +50,12 @@ func _ready() -> void:
 	col.offset_bottom = 260
 	col.offset_right = LEFT + ENTRY_SIZE.x
 	add_child(col)
-	col.add_child(_entry("New game", "Start a campaign", false, ""))
+	col.add_child(_entry("New game", "Start a run of duels", true, "", new_game_requested.emit, true))
 	col.add_child(_entry("Load game", "Continue a saved campaign", false, ""))
-	col.add_child(_entry("Skirmish", "Duel an AI", true, ""))
+	col.add_child(_entry("Skirmish", "Duel an AI", true, "", skirmish_requested.emit))
 
 
-func _entry(title: String, caption: String, enabled: bool, tooltip: String) -> Button:
+func _entry(title: String, caption: String, enabled: bool, tooltip: String, action := Callable(), focus := false) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = ENTRY_SIZE
 	b.disabled = not enabled
@@ -74,9 +75,10 @@ func _entry(title: String, caption: String, enabled: bool, tooltip: String) -> B
 	b.mouse_exited.connect(b.queue_redraw)
 	b.focus_entered.connect(b.queue_redraw)
 	b.focus_exited.connect(b.queue_redraw)
-	if enabled:
-		b.pressed.connect(func() -> void: skirmish_requested.emit())
-		b.ready.connect(b.grab_focus)
+	if enabled and action.is_valid():
+		b.pressed.connect(action)
+		if focus:
+			b.ready.connect(b.grab_focus)
 	if tooltip != "":
 		Tooltips.attach(b, tooltip)
 	return b

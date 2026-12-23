@@ -461,3 +461,7 @@ Reactive Plating and its AI rules (arming against heavy missiles or waves, `_pla
 Pulse Laser instead of Thruster Overburn when fitted; the laser was removed too, so the dodge
 requests Thruster Overburn as before. The personalities' plating (then laser) weights were dropped.
 The plating notes above are history.
+
+## Run opponents (2026-12-23, `run.md`)
+An opponent entry may carry `"gear": N`: its rolled gear is cut to the first N
+(`Battle._spawn_enemies`). Runs use 2, 2, 3, 3, 4, 4 by column; the kit roll itself is unchanged.

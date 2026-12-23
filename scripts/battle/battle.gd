@@ -831,6 +831,9 @@ func _spawn_player() -> void:
 	player.auto_fire = true
 	player.abilities = Ability.list_for(hull, config.get("abilities", {}))
 	player.mirror_pool()
+	# A run carries damage between fights (docs/run.md): Integrity as a share of the maximum.
+	if config.has("start_integrity"):
+		player.integrity = player.hull.max_integrity * clampf(float(config["start_integrity"]), 0.01, 1.0)
 	player.global_position = Vector3.ZERO
 	player.desired_basis = player.global_basis
 	ships.append(player)
@@ -863,6 +866,9 @@ func _spawn_enemies() -> void:
 			push_warning("Unknown opponent %s" % str(o))
 			continue
 		var kit := pers.roll_kit(kit_rng, skill)
+		# A run's early opponents carry less gear (docs/run.md): "gear" caps the rolled gear count.
+		if o.has("gear"):
+			kit["abilities"] = (kit["abilities"] as Array).slice(0, int(o["gear"]))
 		var pilot := pers.make_pilot(skill)
 		opponent_info["Enemy%d" % n] = {"skill": skill.id, "personality": pers.id, "kit": kit}
 		var s := Ship.new()

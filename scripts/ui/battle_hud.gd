@@ -376,11 +376,13 @@ func _draw_center_prompts(c: Control, full: Vector2) -> void:
 
 ## The centre panel's buttons: [key, label, action].
 func _center_prompts() -> Array:
+	# In a run (docs/run.md) leaving goes on to the reward or the run's end; aborting loses the run.
+	var run := bool(battle.config.get("run", false))
 	if battle.result != "":
-		return [[Controls.action_text("watch_replay"), "Watch replay", battle.watch_replay], [Controls.action_text("confirm"), "Return to setup", battle.leave]]
+		return [[Controls.action_text("watch_replay"), "Watch replay", battle.watch_replay], [Controls.action_text("confirm"), "Continue" if run else "Return to setup", battle.leave]]
 	return [[Controls.action_text("pause"), "Resume", battle.toggle_pause],
 		[Controls.action_text("help"), "Controls", func() -> void: show_help = not show_help],
-		[Controls.action_text("confirm"), "Abort battle", battle.leave]]
+		[Controls.action_text("confirm"), "Abort (ends the run)" if run else "Abort battle", battle.leave]]
 
 
 func _prompt_rect(i: int, n: int, full: Vector2) -> Rect2:

@@ -1,5 +1,11 @@
 # Roadmap, open questions, known issues
 
+## Run, the first playable loop (2026-12-23)
+Built (`run.md`): NEW GAME starts a 6-column chart of duels (Rookie to an Ace boss, repair docks),
+a reward pick after each win, Integrity carried over, a loss ends the run. Next: play runs and see
+which gear and modules get picked; then run length, gear swaps when slots are full, saving, and
+growing it toward the map layer (`map.md`).
+
 ## Missile rebalance (2026-12-07)
 Weaker flak / interceptor kills; interceptors became a 5-charge ability; new Missile Swarm
 ability. Duels 35-48 s; swarms are now the main missile threat.

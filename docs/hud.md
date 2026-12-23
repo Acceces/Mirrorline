@@ -139,7 +139,8 @@ or TECHNICAL tag and the keys (`Space pause | Tab ship | C camera | F free cam |
 restart | Esc exit`, with `← → skip 10 s` re-added after `Space pause` the same day; the speed and
 followed-ship readouts were removed 2026-12-08, user); the end/pause panel is hidden (`replay.md`). The
 end panel of a live battle has two prompts: R Watch replay, Enter Return to setup (pause: Esc
-Resume, Enter Abort battle). **They are buttons** (2026-12-09, user): hover highlights them
+Resume, Enter Abort battle). In a run (`run.md`, 2026-12-23) they read Continue and "Abort (ends
+the run)". **They are buttons** (2026-12-09, user): hover highlights them
 (accent frame and text, pointing hand, hover click), a click does what the key does
 (`Battle.watch_replay` / `toggle_pause` / `leave`). The key names come from `Controls`. The
 replay bar widens to fit its controls hint (it ran past the right edge). With the free camera on,

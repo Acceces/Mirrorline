@@ -8,7 +8,8 @@
 | [duels.md](duels.md) | Plan: the shift to one-on-one duels (decisions, phases, build order) |
 | [fight_log.md](fight_log.md) | Per-battle fight logs and replays for tuning the AI, and the report tool |
 | [frontline.md](frontline.md) | Design: the duel as a battle in the gap between the ships (missiles, interceptors, flak, drones, mines, decoys); build order |
-| [main_menu.md](main_menu.md) | Title screen: NEW GAME / LOAD GAME (greyed out), SKIRMISH |
+| [main_menu.md](main_menu.md) | Title screen: NEW GAME (a run), LOAD GAME (greyed out), SKIRMISH |
+| [run.md](run.md) | The run: a chart of duels with rising skill, rewards after each win, Integrity carried over (first playable loop) |
 | [combat.md](combat.md) | Battle loop, frame order, start/end conditions |
 | [ships.md](ships.md) | Ship physics: main drive, rotation, destruction/wrecks, nose tracking, propellant (unlimited); heat removed 2026-12-08 |
 | [glass_cannon.md](glass_cannon.md) | Design: fragile ships, defense by not being hit (survivability onion), APS removed |
