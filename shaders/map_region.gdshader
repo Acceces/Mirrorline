@@ -179,10 +179,11 @@ vec3 shade(vec2 at) {
 		if (rings) {
 			float k = -dot(n, plane_n) / dot(l, plane_n);
 			if (k > 0.0) {
-				light *= 1.0 - 0.8 * ring(length(n + l * k)).y;
+				light *= 1.0 - ring(length(n + l * k)).y;
 			}
 		}
-		vec3 surf = c * (light * sunlight * vec3(0.84, 0.82, 0.78) + vec3(0.020, 0.034, 0.046) * mix(0.45, 1.0, min(sunlight, 1.0)) * (0.4 + 0.6 * n.z));
+		vec3 surf = c * (light * sunlight * vec3(0.84, 0.82, 0.78));
+		// No fill light: what the Sun doesn't reach is black (2026-12-24, user).
 		// Air over the ground: thicker towards the edge, only where the Sun reaches it.
 		float limb = pow(1.0 - zs, 3.4);
 		float reach = smoothstep(-0.12, 0.65, day);
@@ -193,12 +194,14 @@ vec3 shade(vec2 at) {
 	if (rings) {
 		float z = -(plane_n.x * q.x + plane_n.y * q.y) / plane_n.z;
 		vec3 rp = vec3(q, z);
-		vec2 g = ring(length(rp));
-		if (g.y > 0.0 && z > zs) {
+		float rr = length(rp);
+		vec2 g = ring(rr);
+		if (rr > 1.22 && rr < 2.28 && z > zs) {
 			float along = dot(rp, l);
 			float off = length(rp - l * along);
-			float shade = along < 0.0 ? smoothstep(0.96, 1.02, off) : 1.0;
-			vec3 rc = mix(col_b, col_a, g.x) * (0.95 * shade * sunlight + 0.02);
+			float shade = along < 0.0 ? smoothstep(0.97, 1.01, off) : 1.0;
+			col *= mix(1.0, shade, smoothstep(1.22, 1.27, rr) * smoothstep(2.28, 2.25, rr)); // the planet's shadow, gaps and all
+			vec3 rc = mix(col_b, col_a, g.x) * 0.95 * shade * sunlight;
 			col = mix(col, rc, g.y * 0.92);
 		}
 	}

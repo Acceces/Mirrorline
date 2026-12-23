@@ -20,12 +20,11 @@ const PITCH := deg_to_rad(50.0)
 const SYSTEM_RADIUS := 73.0
 ## Seconds between the system and a region: into the dark and out again.
 const FLY_TIME := 0.8
-## Half the region picture's height at the planet (chart units), the camera's shift down so the
-## orbits' near half fits, and how much larger than on the bench (MapModels) its models are.
+## Half the region picture's height at the planet (chart units), and the camera's shift down so the
+## orbits' near half fits.
 const REGION_HALF := 5.0
 const REGION_DROP := 0.5
-const MODEL_SCALE := 1.2
-## The models' key light at Earth; SolarMap.sunlight scales it by region.
+## The belt's rocks' key light at Earth; SolarMap.sunlight scales it by region.
 const SUN_ENERGY := 2.6
 ## Seconds the clock animation of a move takes: within a region, between regions, docked repair.
 const TRAVEL_TIME := 1.8
@@ -51,9 +50,11 @@ var _backdrops: Array = []       # [system, region]: {"view": SubViewport, "mat"
 var _bodies: Dictionary = {}     # region id -> planet node on the system chart
 var _place_nodes: Dictionary = {}  # place id -> node in the region picture
 var _flagship: Node3D
+var _debris: Node3D              # the Cascade's drifts past Neptune (system chart)
+var _plane: ShaderMaterial       # swarm shadows and survey lines (system chart)
+var _spin := 0.0                 # how far the swarm has turned, radians
 var _planet: MeshInstance3D       # the region picture's planet
 var _light: DirectionalLight3D
-var _sunlight: OmniLight3D       # the light in the Sun's own region
 var _sun_dir := Vector3.ZERO     # what the region picture was last lit from
 
 ## The region looked at (always set; kept while the camera is on the system chart).
@@ -127,9 +128,7 @@ func _build_world() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.30, 0.42, 0.50)
-	env.ambient_light_energy = 0.28
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED  # night sides are black (user)
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 3.0
 	env.glow_enabled = true
@@ -181,13 +180,6 @@ func _build_world() -> void:
 	_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_light.directional_shadow_max_distance = 40.0
 	_region_root.add_child(_light)
-	_sunlight = OmniLight3D.new()
-	_sunlight.omni_range = 14.0
-	_sunlight.omni_attenuation = 0.35
-	_sunlight.light_energy = 5.0
-	_sunlight.light_color = Color(1.0, 0.86, 0.68)
-	_sunlight.position = Vector3(0, 2.6, 0)  # lifted, or everything seen from above would be in shade
-	_region_root.add_child(_sunlight)
 
 	# Looks come from the run seed (a generator of their own), so the chart is the same every visit.
 	var rng := RandomNumberGenerator.new()
@@ -215,7 +207,17 @@ func _build_world() -> void:
 			holder.add_child(rg)
 		_system_root.add_child(holder)
 		_bodies[r["id"]] = holder
-	_flagship = MapModels.flagship()
+	_debris = MapModels.debris(30000, 75.0, 158.0, run.seed)
+	_system_root.add_child(_debris)
+	var sheet := MeshInstance3D.new()
+	sheet.mesh = PlaneMesh.new()
+	(sheet.mesh as PlaneMesh).size = Vector2(400, 400)
+	_plane = ShaderMaterial.new()
+	_plane.shader = load("res://shaders/map_plane.gdshader")
+	_plane.set_shader_parameter("seed", float(run.seed % 89) * 1.3)
+	sheet.material_override = _plane
+	_system_root.add_child(sheet)
+	_flagship = MapModels.flagship(rng)
 	_region_root.add_child(_flagship)
 
 
@@ -280,7 +282,6 @@ func _open_region(id: String) -> void:
 		m.set_shader_parameter(kv[0], kv[1])
 	# At the Sun the light comes from the middle; anywhere else _aim_sun sets it, below.
 	_light.visible = id != "sun"
-	_sunlight.visible = id == "sun"
 	if id == "sun":
 		var swarm := MapModels.flakes(9000, big + 0.5, SolarMap.OUTER + 0.7, 0.12, Vector2(0.006, 0.019), Color(1.15, 0.78, 0.48), rng, 90)
 		_region_root.add_child(swarm)
@@ -299,14 +300,12 @@ func _open_region(id: String) -> void:
 			"moon":
 				model = MapModels.body(0, Color("#a19d95"), Color("#5a5752"), _drawn_radius(p), rng.randf() * 40.0)
 			"station":
-				model = MapModels.station()
+				model = MapModels.station(rng)
 			"derelict":
 				model = MapModels.derelict(rng)
 			_:
-				model = MapModels.fleet()
+				model = MapModels.fleet(rng)
 				n.visible = SolarMap.guarded(p)  # a beaten convoy is gone
-		if p["type"] != "moon":
-			model.scale = Vector3.ONE * MODEL_SCALE
 		n.add_child(model)
 		_region_root.add_child(n)
 		_place_nodes[p["id"]] = n
@@ -401,6 +400,10 @@ func _place_all(delta: float) -> void:
 			(n.get_child(0) as Node3D).rotate_object_local(Vector3.UP, delta * 0.1)
 		elif p["type"] == "fleet":
 			n.rotation.y = _heading(_along(p))
+	# The swarm turns with the calendar, and a little even while the clock stands still.
+	_spin += delta * 0.006
+	_plane.set_shader_parameter("turn", _spin + TAU * run.hours / (24.0 * 25.0))
+	_debris.rotation.y = _spin * 0.12
 	_place_flagship()
 	if _layer > 0.0:
 		_aim_sun()
@@ -428,7 +431,6 @@ func _place_flagship() -> void:
 	if ahead.length() > 0.05:
 		_flagship.rotation.y = lerp_angle(_flagship.rotation.y, _heading(ahead), 0.12) if _flagship.has_meta("set") else _heading(ahead)
 		_flagship.set_meta("set", true)
-	_flagship.scale = Vector3.ONE * MODEL_SCALE * 1.15
 
 
 ## The yaw that points a model's nose (-Z) along `dir`; the way a place moves on its orbit.
@@ -446,7 +448,7 @@ func _spot(p: Dictionary) -> Vector3:
 
 
 func _drawn_radius(p: Dictionary) -> float:
-	return float(p["radius"]) * (0.95 if p["type"] == "moon" else MODEL_SCALE)
+	return float(p["radius"]) * (0.95 if p["type"] == "moon" else 0.62)
 
 
 ## The flagship's position: alongside its place, on its way there, or on the system chart.
@@ -469,7 +471,7 @@ func _move_target() -> Vector3:
 
 ## Just behind a place on its orbit, clear of its model.
 func _alongside(p: Dictionary) -> Vector3:
-	return SolarMap.on_orbit(p, run.hours, _drawn_radius(p) + 0.55)
+	return SolarMap.on_orbit(p, run.hours, _drawn_radius(p) + 0.16)
 
 
 func _fit_resolution() -> void:
@@ -858,6 +860,7 @@ func _draw_clock(c: Control) -> void:
 
 
 func _draw_regions(c: Control, a: float) -> void:
+	_draw_survey(c, a)
 	for r: Dictionary in SolarMap.REGIONS:
 		var id: String = r["id"]
 		var w: Vector3 = (_bodies[id] as Node3D).position
@@ -893,7 +896,7 @@ func _draw_places(c: Control, a: float) -> void:
 		_draw_trail(c, p, a)
 	var taken: Array[Rect2] = []
 	if _flagship.visible:
-		var fr := 0.42 * _unit_px(_flagship.position, true)
+		var fr := 0.12 * _unit_px(_flagship.position, true)
 		taken.append(Rect2(_screen(_flagship.position, true) - Vector2.ONE * fr, Vector2.ONE * fr * 2.0))
 	for p: Dictionary in _shown_places():
 		var at := _screen(_spot(p), true)
@@ -925,9 +928,24 @@ func _draw_places(c: Control, a: float) -> void:
 			_draw_bracket(c, at, rad + 7.0, Color(UiStyle.ACCENT if hot else UiStyle.ACCENT_TEXT, a))
 	if _flagship.visible:
 		var f := _screen(_flagship.position, true)
-		_draw_flag_mark(c, f + Vector2(0, -0.42 * _unit_px(_flagship.position, true)), a)
+		_draw_flag_mark(c, f + Vector2(0, -13.0), a)
 		if _move.get("kind", "") == "travel":
 			c.draw_dashed_line(f, _screen(_move_target(), true), Color(UiStyle.GOOD, 0.7 * a), 1.0, 5.0)
+
+
+## Bearings and distances on the survey rings past Neptune.
+func _draw_survey(c: Control, a: float) -> void:
+	var col := Color(0.45, 0.60, 0.66, 0.36 * a)
+	var clear := Rect2(0, 0, size.x, size.y).grow(-14.0)
+	for deg in range(0, 360, 30):
+		var dir := Vector3(cos(deg_to_rad(deg)), 0, -sin(deg_to_rad(deg)))
+		var at := _screen(dir * 84.5)
+		if clear.has_point(at) and not (at.x < SHIP_WIDTH + 60.0 and at.y < 480.0) and at.y > 66.0:
+			UiStyle.draw_label(c, at + Vector2(5, -4), "%03d" % deg, col, HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
+	for i in 2:
+		var at := _screen(Vector3(cos(0.17), 0, -sin(0.17)) * (82.0 + 22.0 * i))
+		if clear.has_point(at + Vector2(40, 0)):
+			UiStyle.draw_label(c, at + Vector2(5, -4), "%d AU" % (40 + 20 * i), col, HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
 
 
 ## The stretch of orbit a place has just flown, dashed and fading behind it.
@@ -948,13 +966,10 @@ func _draw_trail(c: Control, p: Dictionary, a: float) -> void:
 		c.draw_line(at, _screen(SolarMap.on_orbit(p, run.hours, back + step * 0.55), true), Color(col, 0.75 * a * pow(1.0 - back / length, 1.3)), 1.5, true)
 
 
-## The transfer: the course ahead, and the mirrorline, the beam from the Sun's networks that pushes
-## the flagship's sail (docs/lore.md; unseen in space, drawn on the chart).
+## The transfer: the flagship and the course ahead.
 func _draw_transfer(c: Control) -> void:
 	var at := _screen(_flagship_pos())
 	var to := _screen(_move_target())
-	var sun := _screen(Vector3.ZERO)
-	c.draw_line(sun, at, Color(1.0, 0.93, 0.8, 0.35), 1.0, true)
 	c.draw_dashed_line(at, to, Color(UiStyle.GOOD, 0.8), 1.0, 6.0)
 	_draw_flag_mark(c, at, 1.0)
 

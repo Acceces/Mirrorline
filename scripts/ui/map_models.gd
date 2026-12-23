@@ -1,7 +1,8 @@
 class_name MapModels
 extends RefCounted
 ## Primitive 3D models for the map (MapView, docs/map.md): planets, the Sun and its mirror swarm,
-## the asteroid belt, stations, derelict mirrors, ships, the flagship, orbit lines. Placeholder art
+## the asteroid belt, orbit lines, and the clusters
+## of flakes that stand for ships and stations. Placeholder art
 ## like the hulls (docs/ships.md); looks follow docs/visual_style.md (muted, thin, no glow balls).
 
 
@@ -80,6 +81,79 @@ static func flakes(n: int, r0: float, r1: float, thick: float, size: Vector2, co
 	return mi
 
 
+## Cascade debris (docs/lore.md): broken mirrors and rejected parts the runaway factories left
+## behind, thrown out past Neptune into torn drifts and streamers. `n` flakes, thicker outwards,
+## lit from the Sun: warm and bright at the inner edge, cold and dim farther out, with some larger
+## broken panels among them.
+## Kept for the run (`key`): the map is built anew after every fight and this takes a moment.
+static var _debris_key := 0
+static var _debris_mesh: MultiMesh
+
+
+static func debris(n: int, r0: float, r1: float, key: int) -> MultiMeshInstance3D:
+	if _debris_mesh == null or _debris_key != key:
+		_debris_key = key
+		_debris_mesh = _scatter_debris(n, r0, r1, key)
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = _debris_mesh
+	var mat := flat(Color.WHITE)
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	return mi
+
+
+static func _scatter_debris(n: int, r0: float, r1: float, key: int) -> MultiMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([key, "debris"])
+	var drift := FastNoiseLite.new()
+	drift.seed = rng.randi() % 100000
+	drift.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	drift.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	drift.fractal_octaves = 3
+	drift.frequency = 0.011
+	drift.domain_warp_enabled = true
+	drift.domain_warp_amplitude = 26.0
+	drift.domain_warp_frequency = 0.012
+	var lump := FastNoiseLite.new()
+	lump.seed = rng.randi() % 100000
+	lump.frequency = 0.016
+	var pts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var sizes := PackedFloat32Array()
+	var tries := 0
+	while pts.size() < n and tries < n * 12:
+		tries += 1
+		var a := rng.randf() * TAU
+		var k := sqrt(rng.randf())
+		var r := lerpf(r0, r1, k)
+		# Long in the orbits' way round and narrow across it, so the drifts read as flung-off arcs.
+		var ridge := drift.get_noise_3d(cos(a) * 50.0, sin(a) * 50.0, r * 4.6)
+		var mass := lump.get_noise_2d(cos(a) * r, sin(a) * r)
+		var fill := smoothstep(0.0, 0.30, (r - r0) / (r1 - r0))
+		if rng.randf() > pow(smoothstep(0.10, 0.80, ridge * 0.95 + mass * 0.70), 1.5) * (0.35 + 0.65 * fill) + 0.006:
+			continue
+		var high := (r - r0) * 0.22
+		pts.append(Vector3(cos(a) * r, rng.randfn(0.0, 0.5) * high * 0.5, sin(a) * r))
+		var near := exp(-(r - r0) / 30.0)
+		var bright := rng.randf_range(0.22, 0.75) + (1.1 if rng.randf() < 0.06 else 0.0)  # a few catch the Sun
+		var c := Color(0.42, 0.56, 0.66).lerp(Color(1.35, 0.92, 0.58), near) * bright * (0.55 + 0.75 * near)
+		cols.append(Color(c.r, c.g, c.b))
+		var big := rng.randf()
+		sizes.append(rng.randf_range(0.05, 0.19) if big < 0.992 else rng.randf_range(0.35, 0.8))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = QuadMesh.new()
+	(mm.mesh as QuadMesh).size = Vector2.ONE
+	mm.instance_count = pts.size()
+	for i in pts.size():
+		var b := Basis.from_euler(Vector3(rng.randf_range(-1.0, 1.0) - PI * 0.5, rng.randf() * TAU, 0.0)).scaled(Vector3(sizes[i], sizes[i] * rng.randf_range(0.4, 1.0), sizes[i]))
+		mm.set_instance_transform(i, Transform3D(b, pts[i]))
+		mm.set_instance_color(i, cols[i] * (0.55 if sizes[i] > 0.3 else 1.0))
+	return mm
+
+
 ## Small lit rocks drifting over a disc: the belt from inside.
 static func rocks(n: int, r: float, rng: RandomNumberGenerator) -> MultiMeshInstance3D:
 	var m := SphereMesh.new()
@@ -154,113 +228,93 @@ static func _lit(col: Color, glow := 0.0) -> StandardMaterial3D:
 	return mat
 
 
-## Builds hull parts (the HullDef.model_parts format, metres) with the ships' own panelled look.
-static func _hull(parts: Array, scale: float) -> Node3D:
-	var h := HullDef.new()
-	h.model_parts.assign(parts)
-	var root := Node3D.new()
-	var m := ShipModelBuilder.build(h, 0)
-	m.scale = Vector3.ONE * scale
-	root.add_child(m)
-	return root
+## What ships and stations are from this far off, made like the Sun's mirror swarm (2026-12-24,
+## user): loose clusters of glinting flakes in the chart plane, each kind with its own faint shape
+## round a point of light. Noses along -Z.
+const GLINT := Color(1.35, 1.12, 0.86)
+const COLD := Color(0.95, 1.12, 1.25)
 
 
-static func _p(shape: String, size: Vector3, pos: Vector3, col: Color, more := {}) -> Dictionary:
-	var d := {"shape": shape, "size": size, "pos": pos, "color": col}
-	d.merge(more)
-	return d
+## A patchy ring turning round its light, with a thinner one inside.
+static func station(rng: RandomNumberGenerator) -> Node3D:
+	var pts: Array = []
+	var gap := rng.randf() * TAU
+	while pts.size() < 150:
+		var a := rng.randf() * TAU
+		# Arcs of more and fewer mirrors, like the networks' patches.
+		if rng.randf() > 0.35 + 0.65 * absf(sin(a * 1.5 + gap)):
+			continue
+		var r := 0.165 + rng.randf_range(-0.012, 0.012) if rng.randf() < 0.8 else 0.085 + rng.randf_range(-0.008, 0.008)
+		pts.append([Vector3(cos(a) * r, rng.randf_range(-0.008, 0.008), sin(a) * r), rng.randf_range(0.35, 1.0)])
+	return _cluster(pts, GLINT, rng, [Vector3.ZERO], 1.0)
 
 
-const PALE := Color(0.60, 0.59, 0.56)
-const MID := Color(0.42, 0.42, 0.42)
-const DEEP := Color(0.20, 0.21, 0.22)
-const SIGN := Color(0.95, 0.42, 0.1)
-
-
-## A habitat ring round a docking spine, with solar wings. The ring lies in the chart plane.
-static func station() -> Node3D:
-	var up := Vector3(90, 0, 0)
-	var parts: Array = [_p("cylinder", Vector3(5, 5, 34), Vector3.ZERO, MID, {"rot": up, "segments": 16}),
-		_p("cylinder", Vector3(8, 8, 9), Vector3.ZERO, PALE, {"rot": up, "segments": 16}),
-		_p("cylinder", Vector3(3, 6, 5), Vector3(0, 19, 0), DEEP, {"rot": up, "segments": 12})]
-	var n := 28
-	for i in n:
-		var a := TAU * i / n
-		var at := Vector3(cos(a), 0, sin(a)) * 30.0
-		var yaw := Vector3(0, -rad_to_deg(a), 0)
-		parts.append(_p("box", Vector3(6.5, 5.5, 6.9), at, PALE if i % 7 != 3 else MID, {"rot": yaw}))
-		if i % 2 == 0:
-			parts.append(_p("box", Vector3(3.0, 1.2, 3.6), at + Vector3(0, 3.2, 0), DEEP if i % 4 == 0 else MID, {"rot": yaw}))
-		if i % 7 == 3:
-			parts.append(_p("box", Vector3(6.7, 0.8, 2.0), at + Vector3(0, 2.7, 0), SIGN, {"rot": yaw}))
-	for i in 4:
-		var a := TAU * i / 4.0
-		parts.append(_p("box", Vector3(22, 2.2, 2.6), Vector3(cos(a), 0, sin(a)) * 17.0, MID, {"rot": Vector3(0, -rad_to_deg(a), 0)}))
-	for sx: float in [-1.0, 1.0]:
-		parts.append(_p("box", Vector3(30, 1.0, 1.4), Vector3(sx * 48, 0, 0), DEEP))
-		for k in 3:
-			parts.append(_p("box", Vector3(9.4, 0.5, 26), Vector3(sx * (46.0 + k * 10.2), 0, 0), Color(0.13, 0.17, 0.24)))
-	return _hull(parts, 0.0062)
-
-
-## A dead network's mirrors: broken panels and bent trusses adrift.
+## A dead network: a dim, ragged drift in a few clumps, and no light.
 static func derelict(rng: RandomNumberGenerator) -> Node3D:
-	var parts: Array = []
-	for i in 13:
-		var w := rng.randf_range(8.0, 25.0)
-		var turn := Vector3(rng.randf_range(-45, 45), rng.randf() * 360.0, rng.randf_range(-45, 45))
-		var at := Vector3(rng.randf_range(-42, 42), rng.randf_range(-9, 9), rng.randf_range(-34, 34))
-		parts.append(_p("box", Vector3(w, 0.6, w * rng.randf_range(0.5, 1.0)), at, [Color(0.56, 0.57, 0.56), Color(0.36, 0.38, 0.40), Color(0.15, 0.16, 0.17)][rng.randi() % 3], {"rot": turn}))
-		if i % 2 == 0:
-			parts.append(_p("box", Vector3(rng.randf_range(24, 46), 1.3, 1.3), at + Vector3(0, -1.5, 0), DEEP, {"rot": turn}))
-	parts.append(_p("cylinder", Vector3(4, 4, 22), Vector3(4, 0, -3), MID, {"rot": Vector3(20, 60, 0), "segments": 10}))
-	return _hull(parts, 0.0062)
+	var pts: Array = []
+	for c in 5:
+		var at := Vector3(rng.randf_range(-0.16, 0.16), 0, rng.randf_range(-0.12, 0.12))
+		for i in rng.randi_range(12, 26):
+			pts.append([at + Vector3(rng.randfn(0.0, 0.035), rng.randfn(0.0, 0.012), rng.randfn(0.0, 0.03)), rng.randf_range(0.18, 0.55)])
+	return _cluster(pts, Color(0.95, 0.88, 0.80), rng, [], 1.0)
 
 
-## Two Harrows in line, the real hull scaled down.
-static func fleet() -> Node3D:
+## A convoy: a loose file of ships, each a short dart of flakes, the escort leading.
+static func fleet(rng: RandomNumberGenerator) -> Node3D:
+	var pts: Array = []
+	var ships: Array = []
+	for i in 5:
+		var at := Vector3(rng.randf_range(0.025, 0.06) * (1.0 if i % 2 else -1.0) * (0.0 if i == 0 else 1.0), 0, -0.19 + i * 0.095)
+		ships.append(at)
+		pts.append_array(_dart(at, 0.12 if i == 0 else 0.085, 0.012, 26 if i == 0 else 15, rng))
+	return _cluster(pts, GLINT, rng, ships, 0.55, 0.65)
+
+
+## The flagship: one longer, colder dart, so it stands out from everything else.
+static func flagship(rng: RandomNumberGenerator) -> Node3D:
+	return _cluster(_dart(Vector3.ZERO, 0.36, 0.028, 110, rng), COLD, rng, [Vector3.ZERO], 0.95, 0.65)
+
+
+## Flakes packed at the nose of a dart and thinning out behind it.
+static func _dart(at: Vector3, length: float, width: float, n: int, rng: RandomNumberGenerator) -> Array:
+	var pts: Array = []
+	for i in n:
+		var k := pow(rng.randf(), 1.25)
+		var w := width * (0.35 + 1.1 * k)
+		pts.append([at + Vector3(rng.randf_range(-w, w), rng.randf_range(-0.006, 0.006), length * (k - 0.3)), rng.randf_range(0.5, 1.0) * (1.0 - 0.75 * k)])
+	return pts
+
+
+## Flakes at `pts` ([position, brightness] each), plus points of light at `lights`.
+static func _cluster(pts: Array, col: Color, rng: RandomNumberGenerator, lights: Array, light_size: float, grain := 0.85) -> Node3D:
 	var root := Node3D.new()
-	var hull := GameDB.get_hull("harrow")
-	for i in 2:
-		var s := ShipModelBuilder.build(hull, 1)
-		s.scale = Vector3.ONE * 0.0075
-		s.position = Vector3(i * 0.2 - 0.1, 0, i * 0.24 - 0.12)
-		root.add_child(s)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = QuadMesh.new()
+	(mm.mesh as QuadMesh).size = Vector2.ONE
+	mm.instance_count = pts.size()
+	for i in pts.size():
+		var b := Basis.from_euler(Vector3(rng.randf_range(-0.6, 0.6) - PI * 0.5, rng.randf() * TAU, 0.0)).scaled(Vector3.ONE * rng.randf_range(0.007, 0.018) * grain)
+		mm.set_instance_transform(i, Transform3D(b, pts[i][0]))
+		var k: float = pts[i][1]
+		mm.set_instance_color(i, Color(col.r * k, col.g * k, col.b * k))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var mat := flat(Color.WHITE)
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	root.add_child(mi)
+	for at: Vector3 in lights:
+		var l := MeshInstance3D.new()
+		var m := SphereMesh.new()
+		m.radius = 0.017 * light_size
+		m.height = m.radius * 2.0
+		m.radial_segments = 12
+		m.rings = 6
+		l.mesh = m
+		l.position = at
+		l.material_override = flat(Color(col.r * 1.5, col.g * 1.5, col.b * 1.5))
+		root.add_child(l)
 	return root
-
-
-## The flagship, some 320 m: two long hangar hulls bridged over a spine, tanks and radiators
-## aft, four drive bells, and the stowed sail as a furled ring at the bow. Nose along -Z.
-static func flagship() -> Node3D:
-	var parts: Array = [
-		_p("box", Vector3(12, 12, 250), Vector3(0, 0, 10), DEEP),
-		_p("box", Vector3(34, 16, 46), Vector3(0, 7, 22), PALE),
-		_p("box", Vector3(20, 9, 26), Vector3(0, 18, 16), MID),
-		_p("box", Vector3(12, 5, 10), Vector3(0, 25, 10), PALE),
-		_p("box", Vector3(10, 1.4, 1.2), Vector3(0, 26, 4.6), Color(0.5, 0.9, 1.0), {"emit": 1.6}),
-		_p("cylinder", Vector3(9, 14, 24), Vector3(0, 0, -124), PALE, {"segments": 12}),
-		_p("cylinder", Vector3(1.0, 1.0, 34), Vector3(0, 2, -150), MID, {"segments": 6}),
-		_p("cylinder", Vector3(21, 21, 26), Vector3(0, 0, 134), MID, {"segments": 16}),
-		_p("cylinder", Vector3(23, 23, 5), Vector3(0, 0, 122), DEEP, {"segments": 16})]
-	for sx: float in [-1.0, 1.0]:
-		parts.append_array([
-			_p("box", Vector3(20, 22, 128), Vector3(sx * 27, 0, -30), PALE),
-			_p("box", Vector3(15, 3, 104), Vector3(sx * 27, 12, -32), MID),
-			_p("box", Vector3(9, 1.5, 40), Vector3(sx * 27, 14, -56), DEEP),
-			_p("box", Vector3(16, 16, 14), Vector3(sx * 27, 0, -100), MID),
-			_p("box", Vector3(12, 10, 2), Vector3(sx * 27, 0, -107.5), Color(0.05, 0.05, 0.06)),
-			_p("box", Vector3(20.4, 1.2, 7), Vector3(sx * 27, 11, 20), SIGN),
-			_p("box", Vector3(1.0, 6, 18), Vector3(sx * 37.2, 3, -70), SIGN, {"hazard": true}),
-			_p("box", Vector3(30, 7, 10), Vector3(sx * 14, 0, -72), MID),
-			_p("box", Vector3(30, 7, 10), Vector3(sx * 14, 0, 26), MID),
-			_p("box", Vector3(46, 1.2, 40), Vector3(sx * 38, 0, 92), Color(0.27, 0.12, 0.10)),
-			_p("box", Vector3(46, 1.8, 1.6), Vector3(sx * 38, 0, 72), DEEP),
-			_p("cylinder", Vector3(7, 11, 20), Vector3(sx * 11, 9, 156), DEEP, {"segments": 20, "open": true, "metal": true}),
-			_p("cylinder", Vector3(7, 11, 20), Vector3(sx * 11, -9, 156), DEEP, {"segments": 20, "open": true, "metal": true})])
-		for k in 4:
-			parts.append(_p("cylinder", Vector3(7, 7, 26), Vector3(sx * 13, 9, 56 + k * 0.0), Color(0.55, 0.44, 0.33), {"segments": 14}) if k == 0 else _p("box", Vector3(5, 2.4, 9), Vector3(sx * 27, 14, -20 + k * 14), PALE if k % 2 == 0 else DEEP))
-		parts.append(_p("cylinder", Vector3(7, 7, 26), Vector3(sx * 13, 9, 84), Color(0.55, 0.44, 0.33), {"segments": 14}))
-	for i in 24:
-		var a := TAU * i / 24.0
-		parts.append(_p("box", Vector3(5, 7.4, 9), Vector3(cos(a) * 25.0, sin(a) * 25.0, -121), Color(0.78, 0.76, 0.70) if i % 6 else MID, {"rot": Vector3(0, 0, rad_to_deg(a))}))
-	return _hull(parts, 0.0021)

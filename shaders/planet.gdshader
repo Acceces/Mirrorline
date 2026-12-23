@@ -64,5 +64,5 @@ void fragment() {
 	float lit = smoothstep(-0.04, 0.35, d);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - wp);
 	float rim = pow(1.0 - clamp(dot(normalize(wn), v), 0.0, 1.0), 3.0);
-	ALBEDO = c * (0.06 + lit * 1.1 * sunlight) + mix(col_a, vec3(0.8, 0.88, 1.0), 0.5) * rim * air * smoothstep(-0.25, 0.4, d);
+	ALBEDO = c * lit * 1.1 * sunlight + mix(col_a, vec3(0.8, 0.88, 1.0), 0.5) * rim * air * smoothstep(-0.25, 0.4, d);
 }

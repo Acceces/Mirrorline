@@ -10,27 +10,37 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   itself (2026-12-24, user) in its mirror swarm, then Mercury to Neptune with the asteroid belt. Clicking a region dives through the dark into
   its **region** picture, zoomed out the same way (user, with a reference picture): the planet in
   the middle, its real moons, 1-2 stations and 2-3 guarded places on orbits around it, each with a
-  dashed trail. Esc or right click goes back. (For an hour the region was the planet's edge up
+  dashed trail. Ships and stations are made like the mirror swarm (user, 2026-12-24;
+  they were clear models, then bare specks): small clusters of glinting flakes round a point of
+  light, a patchy ring for a station, a file of darts for a convoy, one long cold dart for the
+  flagship, a dim ragged drift for a derelict (`MapModels`). Moons stay small bodies. Esc or right click goes back. (For an hour the region was the planet's edge up
   close, filling the screen, with places at fixed spots; the user wanted the zoomed-out view.)
 - **Orbits are to scale in time, not in size:** real periods (planets and moons) and transfer
   distances (AU), drawn on evenly spaced rings with enlarged bodies. Everything moves with the clock.
-- **Look** (user's reference pictures, 2026-12-24): a small hard Sun in warm dust, dark clouds lit
-  only on their Sun-facing edges against blue-black, fine rings of points; detailed planets with
+- **Look** (user's reference pictures, 2026-12-24): a small hard Sun in warm dust, fine rings of points; detailed planets with
   glowing air, **lit from where the Sun really is** on the system chart (user; it was always the top
   right), drawn again as the planet moves round it (`MapView._aim_sun`). Its strength falls with the region's
   distance (user; `SolarMap.sunlight`, distance^-0.45: Mercury 1.5, Earth 1, Jupiter 0.5, Neptune
-  0.2; real inverse-square light would leave the outer regions black). In the Sun's region the
-  light comes from the middle. Each picture's backdrop is **rendered once** into a
+  0.2; real inverse-square light would leave the outer regions black). Night sides
+  and shadows are pitch black, no fill light (user). Each picture's backdrop is **rendered once** into a
   texture (again on a window resize), affordable because the view never moves:
-  `shaders/map_system.gdshader` (ray-marched dust) and `shaders/map_region.gdshader` (craters,
+  `shaders/map_system.gdshader` (space, the Sun's glow, haze) and `shaders/map_region.gdshader` (craters,
   terrain and clouds, bands, Saturn's rings, air), noise in `map_noise.gdshaderinc`, shown by
   `map_backdrop.gdshader`; `map_cutout.gdshader` puts the region's planet on a real sphere, so
-  orbits, moons and ships pass behind it. The clouds change with the run seed. Stations, derelicts
-  and the flagship are built with the ships' panelled hull parts (`MapModels`).
+  orbits, moons and ships pass behind it.
+- **The system chart's surroundings** (user, 2026-12-24: five ideas, "combine all 5", in place of
+  lit dust clouds, which looked like any space game), all from the lore, in this order of weight:
+  1. **Cascade debris** past Neptune: ~30,000 glinting flakes and some broken panels in torn arcs,
+     warm near the Sun, cold farther out (`MapModels.debris`, kept per run).
+  2. **Swarm shadows:** the mirrors cut the sunlight into turning bands (`map_plane.gdshader`).
+  3. ~~Mirrorlines~~ (beams from the swarm to every world, straight, then loose wavering strands;
+     removed the same day, user, the one drawn during a transfer too).
+  4. ~~Comets~~ (removed the same day, user).
+  5. **Survey chart:** grid, 40 and 60 AU rings with ticks, bearings, barely visible, only past
+     Neptune (`map_plane.gdshader`, `MapView._draw_survey`).
 - **Travel:** the flagship moves between places of its region (hours) and transfers between
   regions (days: 1g over the real distance at that moment, the figures in `lore.md`), so the same
-  transfer gets longer or shorter as the planets move. During one the chart draws the
-  **mirrorline** from the Sun to the flagship. It arrives at the region's first station.
+  transfer gets longer or shorter as the planets move. It arrives at the region's first station.
 - **Places:** stations (repair), moons (nothing there yet), and two reasons to fight: a **derelict
   network** guarded by a ship, and a **convoy** with an escort. Examining one shows the ship and
   who flies it (style and skill, standing in for the faction), never its gear.
