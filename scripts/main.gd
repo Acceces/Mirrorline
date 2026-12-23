@@ -1,6 +1,6 @@
 extends Node
 ## Top-level flow: main menu -> skirmish setup <-> battle, and NEW GAME -> a run (docs/run.md):
-## chart -> duel -> reward -> chart ... -> run end. The map layer (docs/map.md) will grow from it.
+## solar map (docs/map.md) -> duel -> reward -> map ... -> run end.
 ##
 ## Debug command-line flags (after `--`), see docs/debugging.md:
 ##   --autostart          launch the default skirmish immediately
@@ -38,9 +38,11 @@ extends Node
 ##   --loadout=hp:w,...   override hardpoint weapons for --autostart (e.g. dorsal:autocannon)
 ##   --pd=hp,...          switch point-defense mode on for these hardpoints (e.g. dorsal)
 ##   --run                start a run (docs/run.md) instead of the main menu; --seed sets its seed
-##   --run-view=V         with --run: open map / reward / end (UI checks; reward and end fake a win)
-##   --run-autoplay       with --run --autopilot: play the whole run unattended (first reachable
-##                        node, first reward, leave each battle 1 s after it ends; quits at the end)
+##   --run-view=V         with --run: open system / a region id (jupiter) / reward / end (UI checks)
+##   --run-act            with --run-view=REGION: press the panel's action (transfer there)
+##   --run-autoplay       with --run --autopilot: play unattended through the map (next guarded place,
+##                        first reward, leave each battle 1 s after it ends); quits when lost or after
+##                        --run-fights=N wins (6)
 
 var config: Dictionary = {}
 var _current: Node
@@ -221,40 +223,70 @@ func _on_battle_finished(result: String) -> void:
 func start_run() -> void:
 	run = RunState.create(int(_args.get("seed", randi() % 1000000)))
 	print("[Run] started, seed %d" % run.seed)
-	match String(_args.get("run-view", "")):
-		"reward":
-			run.pending = [0, 0]
-			run.finish_fight("victory", 0.6)
-			show_run_reward()
-			return
-		"end":
-			run.outcome = "lost"
-			show_run_end()
-			return
-	show_run_map()
+	var v := String(_args.get("run-view", ""))
+	if v == "reward":
+		run.integrity = 0.6
+		run._roll_offers()
+		show_run_reward()
+	elif v == "end":
+		run.outcome = "lost"
+		show_run_end()
+	else:
+		show_map(true)
+		if v != "" and v != "map":
+			# system, or a region id: open the map there (screenshots).
+			(_current as MapView).open_at(v)
+			if _args.has("run-act"):
+				(_current as MapView).act()
 
 
-func show_run_map() -> void:
+## The solar map (docs/map.md). `intro`: open on the whole system and fly down to the flagship.
+func show_map(intro := false) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var m := RunMap.new()
+	var m := MapView.new()
 	m.run = run
-	m.node_chosen.connect(_on_run_node)
-	m.back_requested.connect(func() -> void:
+	m.intro = intro
+	m.fight_requested.connect(_on_run_fight)
+	m.leave_requested.connect(func() -> void:
 		run = null
 		show_main_menu())
 	_swap(m)
 	if _args.has("run-autoplay"):
-		var reach := run.reachable()
-		if not reach.is_empty():
-			get_tree().create_timer(0.5).timeout.connect(_on_run_node.bind(int(reach[0][0]), int(reach[0][1])))
+		var t := Timer.new()
+		t.wait_time = 0.25
+		t.autostart = true
+		t.timeout.connect(_autoplay_map.bind(m))
+		m.add_child(t)
 
 
-func _on_run_node(c: int, i: int) -> void:
-	if String(run.node(c, i)["type"]) == "repair":
-		run.visit_repair(c, i)
-		show_run_map()
+## --run-autoplay: goes for the next guarded place through the map's own controls, repairing at the
+## region's station when badly damaged and moving on to the next region once this one is cleared.
+func _autoplay_map(m: MapView) -> void:
+	if run == null or m != _current or m.busy():
 		return
-	var cfg := run.begin_fight(c, i)
+	if run.fights_won >= int(_args.get("run-fights", "6")):
+		print("[Run] autoplay done: day %.1f, region %s, fights won %d" % [run.hours / 24.0, run.region, run.fights_won])
+		get_tree().quit()
+		return
+	var goal := ""
+	for p: Dictionary in run.map.places[run.region]:
+		if goal == "" and SolarMap.guarded(p):
+			goal = p["id"]
+	if run.integrity < 0.5:
+		goal = run.map.arrival(run.region)
+	if goal == "":
+		var ids: Array = SolarMap.REGIONS.map(func(r: Dictionary) -> String: return r["id"])
+		m.show_region(ids[(ids.find(run.region) + 1) % ids.size()])
+		print("[Run] hour %d: transfer to %s, %s" % [run.hours, m._view, SolarMap.fmt_hours(run.hours_to_region(m._view))])
+		m._layer = 1.0
+	else:
+		m.select(goal)
+		print("[Run] hour %d: %s / %s, integrity %d%%" % [run.hours, run.region, run.map.place(run.region, goal)["name"], roundi(run.integrity * 100.0)])
+	m.act()
+
+
+func _on_run_fight() -> void:
+	var cfg := run.begin_fight()
 	start_battle(cfg)
 	var b := _current as Battle
 	# Watching the replay leaves the battle without `finished`: settle the fight first.
@@ -273,7 +305,7 @@ func _on_run_node(c: int, i: int) -> void:
 
 ## Records the fight's result in the run (once).
 func _settle_run_fight(b: Battle) -> void:
-	if run == null or run.pending.is_empty() or not is_instance_valid(b) or b.replay != null:
+	if run == null or run.pending == "" or not is_instance_valid(b) or b.replay != null:
 		return
 	var left := b.player.integrity / b.player.hull.max_integrity if b.player.alive else 0.0
 	run.finish_fight(b.result, left)
@@ -289,7 +321,7 @@ func _run_fight_over(b: Battle) -> void:
 	elif not run.offers.is_empty():
 		show_run_reward()
 	else:
-		show_run_map()
+		show_map()
 
 
 func show_run_reward() -> void:
@@ -298,7 +330,7 @@ func show_run_reward() -> void:
 	v.run = run
 	v.picked.connect(func(i: int) -> void:
 		run.take_offer(i)
-		show_run_map())
+		show_map())
 	_swap(v)
 	if _args.has("run-autoplay"):
 		print("[Run] offers: %s" % ", ".join(run.offers.map(func(o: Dictionary) -> String: return RewardView.offer_title(o))))

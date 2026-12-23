@@ -9,7 +9,7 @@
 | [fight_log.md](fight_log.md) | Per-battle fight logs and replays for tuning the AI, and the report tool |
 | [frontline.md](frontline.md) | Design: the duel as a battle in the gap between the ships (missiles, interceptors, flak, drones, mines, decoys); build order |
 | [main_menu.md](main_menu.md) | Title screen: NEW GAME (a run), LOAD GAME (greyed out), SKIRMISH |
-| [run.md](run.md) | The run: a chart of duels with rising skill, rewards after each win, Integrity carried over (first playable loop) |
+| [run.md](run.md) | The run: the solar map, duels at guarded places, rewards after each win, Integrity carried over |
 | [combat.md](combat.md) | Battle loop, frame order, start/end conditions |
 | [ships.md](ships.md) | Ship physics: main drive, rotation, destruction/wrecks, nose tracking, propellant (unlimited); heat removed 2026-12-08 |
 | [glass_cannon.md](glass_cannon.md) | Design: fragile ships, defense by not being hit (survivability onion), APS removed |
@@ -30,5 +30,5 @@
 | [data.md](data.md) | Resource formats and how to add weapons/hulls/enemies |
 | [debugging.md](debugging.md) | CLI flags, headless tests, screenshots |
 | [marketing.md](marketing.md) | Promotion: tone, recording and rendering clips, vertical Shorts (`tools/make_short.py`) |
-| [map.md](map.md) | Locked direction for the map layer (not built) |
+| [map.md](map.md) | The map layer: what is built (system and region views, travel, clock) and the full vision |
 | [roadmap.md](roadmap.md) | What's next, open questions, known issues |

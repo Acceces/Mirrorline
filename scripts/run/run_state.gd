@@ -1,23 +1,17 @@
 class_name RunState
 extends RefCounted
-## A run (docs/run.md, 2026-12-23, user): the first playable loop around the duels, a stand-in for
-## the map layer in docs/map.md. A chart of COLUMNS columns of nodes, fought left to right: each
-## node is a duel (skill rising column by column, personality rolled) or a repair dock, the last
-## column a single Ace. The ship starts plain and grows by one reward per win; Integrity carries
-## over between fights as a share of the maximum. A lost (or aborted) fight ends the run.
-## Everything is rolled from `seed` (this object's own RNG, never Battle.rng).
+## A run (docs/run.md): the flagship on the solar map (SolarMap, docs/map.md), the clock, the ship
+## that flies the duels and what it has won. The flagship travels between places inside a region
+## and transfers between regions; a guarded place is a duel, whose win gives a pick of rewards;
+## stations repair. Integrity carries over between duels as a share of the maximum. A lost (or
+## aborted) duel ends the run. Everything is rolled from `seed` (this object's own RNG, never
+## Battle.rng). (Until 2026-12-24 the run was a six-column chart of duels ending in a boss.)
 
-## Skill per column; the last column is the boss.
-const SKILLS := ["rookie", "regular", "regular", "veteran", "elite", "ace"]
-## The opponent's gear count per column (the player starts with START_GEAR and wins more).
-const ENEMY_GEAR := [2, 2, 3, 3, 4, 4]
-const COLUMNS := 6
-const NODES_PER_COLUMN := 3
-## Columns that get one repair dock in place of a duel.
-const REPAIR_COLUMNS := [2, 4]
+## Hours a station needs to restore the whole of Integrity (less for less).
+const REPAIR_HOURS := 48.0
 ## Gear the ship starts with (of Hull.gear_slots); the rest are won.
 const START_GEAR := ["interceptors", "flares"]
-## Integrity a repair reward restores (share of the maximum); a dock restores all of it.
+## Integrity a repair reward restores (share of the maximum); a station restores all of it.
 const REPAIR_REWARD := 0.5
 const OFFERS := 3
 
@@ -28,20 +22,19 @@ var rng := RandomNumberGenerator.new()
 var ship: Dictionary = {}
 ## Integrity as a share of the maximum (0-1), carried between fights.
 var integrity := 1.0
-## columns[c] = Array of nodes {"type": "fight" | "repair", "skill", "personality", "links": [i in c + 1]}
-var columns: Array = []
-## Where the ship is: column and node index (-1 = the start, before column 0).
-var col := -1
-var row := 0
+var map: SolarMap
+## Hours since the run started.
+var hours := 0.0
+## Where the flagship is: region and place ids.
+var region := SolarMap.START
+var place := ""
 var fights_won := 0
 ## Ended: "" running, "won" or "lost".
 var outcome := ""
-## The node being fought ([column, row]); set by begin_fight, cleared when it resolves.
-var pending: Array = []
+## The place being fought over (its id in `region`); set by begin_fight, cleared when it resolves.
+var pending := ""
 ## Rewards on offer after a win ([] none): {"kind": "gear" | "module" | "repair", "id"}.
 var offers: Array = []
-## Nodes passed through, [column, row] each (the chart draws the route).
-var path: Array = []
 
 
 static func create(p_seed: int) -> RunState:
@@ -53,95 +46,74 @@ static func create(p_seed: int) -> RunState:
 		"pd_modes": SkirmishMenu.default_pd(hull, hull.default_loadout),
 		"modules": ModuleDef.DEFAULTS.duplicate(true), "abilities": START_GEAR.duplicate(),
 		"armour_thickness": 0}
-	r._generate()
+	r.map = SolarMap.create(r.rng)
+	r.place = r.map.arrival(r.region)
 	return r
 
 
-func _generate() -> void:
-	var pers: Array = GameDB.personalities.keys()
-	pers.sort()
-	columns.clear()
-	for c in COLUMNS:
-		var n := 1 if c == COLUMNS - 1 else NODES_PER_COLUMN
-		var nodes: Array = []
-		var dock := rng.randi() % n if REPAIR_COLUMNS.has(c) else -1
-		for i in n:
-			var node := {"type": "repair" if i == dock else "fight", "skill": SKILLS[c],
-				"personality": pers[rng.randi() % pers.size()], "links": []}
-			nodes.append(node)
-		columns.append(nodes)
-	# Links: each node reaches the nodes beside it in the next column (or the single boss).
-	for c in COLUMNS - 1:
-		var next: int = (columns[c + 1] as Array).size()
-		for i in (columns[c] as Array).size():
-			var links: Array = []
-			for j in next:
-				if next == 1 or absi(j - i) <= 1:
-					links.append(j)
-			columns[c][i]["links"] = links
+func here() -> Dictionary:
+	return map.place(region, place)
 
 
-## Nodes the ship can go to next, as [column, row] pairs.
-func reachable() -> Array:
-	var out: Array = []
-	if outcome != "" or col >= COLUMNS - 1:
-		return out
-	if col < 0:
-		for i in (columns[0] as Array).size():
-			out.append([0, i])
-		return out
-	for j: int in columns[col][row]["links"]:
-		out.append([col + 1, j])
-	return out
+## Hours to a place in the current region, and to another region.
+func hours_to_place(id: String) -> float:
+	return map.travel_hours(region, place, id, hours)
 
 
-func node(c: int, i: int) -> Dictionary:
-	return columns[c][i]
+func hours_to_region(id: String) -> float:
+	return map.transfer_hours(region, id, hours)
 
 
-func is_boss(c: int) -> bool:
-	return c == COLUMNS - 1
+func repair_hours() -> float:
+	return ceilf((1.0 - integrity) * REPAIR_HOURS)
 
 
-## Moves to a repair dock: Integrity back to full, no fight.
-func visit_repair(c: int, i: int) -> void:
-	col = c
-	row = i
-	path.append([c, i])
+func can_repair() -> bool:
+	return here().get("type", "") == "station" and integrity < 0.995
+
+
+## The moves themselves. The view animates the clock from before to after, then calls these.
+func arrive_place(id: String, at_hours: float) -> void:
+	hours = at_hours
+	place = id
+
+
+func arrive_region(id: String, at_hours: float) -> void:
+	hours = at_hours
+	region = id
+	place = map.arrival(id)
+
+
+func finish_repair(at_hours: float) -> void:
+	hours = at_hours
 	integrity = 1.0
 
 
-## The battle config for the duel at [c, i] (Main starts it; finish_fight resolves it).
-func begin_fight(c: int, i: int) -> Dictionary:
-	pending = [c, i]
-	var n := node(c, i)
+## The battle config for the duel at the flagship's place (Main starts it; finish_fight resolves it).
+func begin_fight() -> Dictionary:
+	pending = place
+	var p := here()
 	var cfg := ship.duplicate(true)
-	cfg["opponents"] = [{"skill": String(n["skill"]), "personality": String(n["personality"]), "gear": ENEMY_GEAR[c]}]
-	cfg["seed"] = hash([seed, "fight", c, i]) & 0x7fffffff
+	cfg["opponents"] = [{"skill": String(p["skill"]), "personality": String(p["personality"]), "gear": int(p["gear"])}]
+	cfg["seed"] = hash([seed, "fight", region, place]) & 0x7fffffff
 	cfg["start_integrity"] = integrity
 	cfg["run"] = true
 	return cfg
 
 
 ## The duel at `pending` ended: `result` from Battle ("victory" / "defeat" / "aborted") and the
-## Integrity share left. A win moves the ship there and rolls the reward offers.
+## Integrity share left. A win clears the place and rolls the reward offers.
 func finish_fight(result: String, integrity_left: float) -> void:
-	if pending.is_empty():
+	if pending == "":
 		return
-	var c: int = pending[0]
-	var i: int = pending[1]
-	pending = []
+	var p := map.place(region, pending)
+	pending = ""
 	if result != "victory":
 		outcome = "lost"
 		return
-	col = c
-	row = i
-	path.append([c, i])
+	p["cleared"] = true
 	fights_won += 1
 	integrity = clampf(integrity_left, 0.0, 1.0)
-	if is_boss(c):
-		outcome = "won"
-		return
 	_roll_offers()
 
 

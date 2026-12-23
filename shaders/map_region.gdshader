@@ -1,0 +1,216 @@
+shader_type canvas_item;
+// A region's backdrop (MapView, docs/map.md "Look"): its planet in the middle of
+// its orbits, lit hard from one side, with relief, clouds or bands, a glowing edge of air and
+// Saturn's rings, over faint dust in the orbital plane. Rendered once per region
+// and window size into a texture, so the surface can carry real detail. Linear HDR out.
+#include "res://shaders/map_noise.gdshaderinc"
+
+uniform int kind = 0; // 0 rock, 1 ocean world, 2 cloud, 3 banded giant, 4 ice giant, 5 desert, 6 the Sun
+uniform vec3 col_a : source_color = vec3(0.5);
+uniform vec3 col_b : source_color = vec3(0.25);
+uniform float seed = 0.0;
+uniform float air = 1.0;
+uniform vec2 center = vec2(0.0, -1.3); // in half screen heights from the middle, y up
+uniform float radius = 1.7;
+uniform float aspect = 1.78;
+uniform vec2 pixel = vec2(0.0004, 0.0007); // one pixel in UV
+uniform vec3 sun = vec3(0.6, 0.65, 0.25);
+uniform bool rings = false;
+uniform float sunlight = 1.0; // how strongly the Sun reaches this region (Earth 1)
+
+uniform vec3 plane_n = vec3(0.0, 0.64, 0.77); // the orbital plane's normal, seen from the camera
+
+float height(vec3 p) {
+	if (kind == 0) {
+		return craters(p * 2.6 + seed, 0.35) * 0.030 + craters(p * 7.0 + seed, 0.5) * 0.013 + craters(p * 19.0 + seed, 0.55) * 0.0050
+			+ craters(p * 47.0 + seed, 0.5) * 0.0019 + fbm(p * 5.0 + seed, 8) * 0.045;
+	} else if (kind == 5) {
+		float ridge = 1.0 - abs(2.0 * fbm(p * 3.2 + seed, 7) - 1.0);
+		return craters(p * 6.0 + seed, 0.28) * 0.012 + craters(p * 17.0 + seed, 0.4) * 0.0045 + ridge * 0.035 + fbm(p * 14.0, 6) * 0.014;
+	} else if (kind == 1) {
+		float l = fbm(p * 1.9 + seed, 9);
+		return smoothstep(0.500, 0.56, l) * (0.006 + fbm(p * 9.0 + seed, 6) * 0.010);
+	}
+	return 0.0;
+}
+
+float cloud(vec3 p) {
+	vec3 q = p * vec3(2.2, 4.2, 2.2) + seed + 20.0;
+	q += (vec3(fbm(q, 4), fbm(q + 4.1, 4), fbm(q + 8.3, 4)) - 0.47) * 2.4;
+	return smoothstep(0.47, 0.74, fbm(q * 1.2, 8));
+}
+
+vec3 albedo(vec3 p, float h) {
+	if (kind == 1) {
+		float l = fbm(p * 1.9 + seed, 9);
+		vec3 land = mix(col_b, col_b * vec3(0.55, 0.68, 0.5), fbm(p * 6.0 + 2.0, 6));
+		vec3 c = mix(col_a * mix(0.45, 1.0, smoothstep(0.42, 0.505, l)), land, smoothstep(0.503, 0.508, l));
+		return c;
+	} else if (kind == 2) {
+		vec3 q = vec3(p.x, p.y * 2.6, p.z) * 1.7 + seed;
+		q += (vec3(fbm(q, 5), fbm(q + 3.0, 5), fbm(q + 6.0, 5)) - 0.47) * 2.2;
+		return mix(col_b, col_a, smoothstep(0.25, 0.7, fbm(q, 8)));
+	} else if (kind == 3) {
+		// Bands sheared by turbulence, with finer streaks and the odd storm.
+		float lat = p.y;
+		vec3 w = p * vec3(5.0, 15.0, 5.0) + seed;
+		float warp = (fbm(w + fbm(w * 1.4, 5) * 2.0, 7) - 0.47);
+		lat += warp * 0.045;
+		float band = noise(vec3(0.5, lat * 15.0 + seed, 0.5)) * 0.6 + noise(vec3(3.5, lat * 41.0 + seed, 0.5)) * 0.4;
+		vec3 c = mix(col_b * 0.75, col_a, smoothstep(0.28, 0.66, band));
+		float streak = fbm(vec3(p.x * 6.0, lat * 85.0, p.z * 6.0) + seed, 6);
+		c *= 0.72 + 0.56 * streak;
+		return c;
+	} else if (kind == 4) {
+		float lat = p.y + (fbm(p * vec3(2.0, 7.0, 2.0) + seed, 6) - 0.47) * 0.12;
+		vec3 c = mix(col_b, col_a, 0.35 + 0.65 * noise(vec3(1.0, lat * 5.0 + seed, 0.0)));
+		return c * (0.9 + 0.22 * fbm(vec3(p.x * 4.0, lat * 45.0, p.z * 4.0), 6));
+	}
+	float m = fbm(p * 2.3 + seed + 5.0, 8);
+	vec3 c = mix(col_b, col_a, smoothstep(0.32, 0.62, m));
+	c *= 0.62 + 0.76 * fbm(p * 21.0 + seed, 6);
+	// Bright veins and fresh ground.
+	float v = 1.0 - abs(2.0 * fbm(p * 5.5 + seed + 9.0, 7) - 0.95);
+	return c * (1.0 + 0.55 * smoothstep(0.90, 1.0, v)) + clamp(h, 0.0, 0.03) * 1.6;
+}
+
+// Ring brightness and cover at `r` planet radii.
+vec2 ring(float r) {
+	float on = smoothstep(1.24, 1.27, r) * smoothstep(2.27, 2.24, r) * (1.0 - smoothstep(1.94, 1.95, r) * smoothstep(2.03, 2.02, r));
+	float fine = 0.55 + 0.45 * noise(vec3(r * 60.0, 1.0, 2.0)) * (0.6 + 0.8 * noise(vec3(r * 210.0, 4.0, 2.0)));
+	float cover = on * fine * mix(0.35, 0.95, smoothstep(1.45, 1.6, r)) * mix(1.0, 0.7, step(1.98, r));
+	return vec2(fine, cover);
+}
+
+// The Sun itself: boiling granules, spots, a darker limb, and the corona streaming into warm dust.
+vec3 star(vec2 at, vec2 q, float r) {
+	vec3 warm = vec3(1.0, 0.56, 0.26);
+	vec2 dir = q / max(r, 0.001);
+	float k = max(r - 1.0, 0.0);
+	float rays = fbm(vec3(dir * 3.2, seed + k * 0.5), 6);
+	float fine = fbm(vec3(dir * 11.0, seed + 5.0 + k * 0.9), 5);
+	vec3 col = vec3(0.0016, 0.0026, 0.0040);
+	col += warm * (0.55 * exp(-k * 9.0) + 0.42 * exp(-k * 2.6) * pow(rays * 1.5, 2.2) * (0.6 + 0.8 * fine) + 0.055 * exp(-k * 0.85));
+	vec2 pl = vec2(q.x, q.y / plane_n.z) * radius;
+	col += warm * 0.05 * exp(-length(pl) * 1.5) * (0.3 + 1.2 * fbm(vec3(pl * 2.4, seed), 6));
+	if (r < 1.0) {
+		float zs = sqrt(1.0 - r * r);
+		vec3 p = vec3(q, zs);
+		vec3 w = p * 5.0 + seed;
+		w += (vec3(fbm(w, 5), fbm(w + 3.3, 5), fbm(w + 6.6, 5)) - 0.47) * 1.6;
+		float big = fbm(w, 7);
+		float cells = 1.0 - abs(2.0 * fbm(p * 26.0 + w * 0.6, 5) - 0.95);
+		float heat = smoothstep(0.28, 0.68, big) * 0.6 + cells * 0.45;
+		// Spots, in a belt either side of the equator.
+		float lat = abs(dot(p, plane_n));
+		float spot = smoothstep(0.665, 0.72, fbm(p * 6.5 + seed + 30.0, 5)) * smoothstep(0.65, 0.35, lat);
+		vec3 c = mix(vec3(0.62, 0.105, 0.012), vec3(1.25, 0.50, 0.13), clamp(heat * heat * 1.25, 0.0, 1.0));
+		c = mix(c, vec3(1.9, 1.20, 0.58), smoothstep(0.80, 1.08, heat));
+		c *= mix(1.0, 0.12, spot) * mix(0.34, 1.0, pow(zs, 0.6));
+		col = c * 0.92 + warm * 0.55 * pow(1.0 - zs, 5.0);
+	}
+	return col;
+}
+
+vec3 shade(vec2 at) {
+	vec2 q = (at - center) / radius;
+	float r = length(q);
+	if (kind == 6) {
+		return star(at, q, r);
+	}
+	vec3 l = normalize(sun);
+	vec3 tint = mix(col_a, vec3(0.55, 0.75, 0.85), 0.55);
+
+	// Space: deep blue-green, a little light from the Sun's side, sparse stars.
+	vec2 pl = vec2(q.x, q.y / plane_n.z) * radius; // where the orbital plane is under this pixel
+	vec3 col = vec3(0.0012, 0.0028, 0.0050) + vec3(0.0045, 0.0075, 0.0085) * sunlight * exp(-length(at - l.xy * 2.0) * 1.1);
+	// Dust in the orbital plane: faint bands and drifts, brighter on the lit side.
+	float pr = length(pl);
+	float dust = (0.35 + 0.65 * noise(vec3(pr * 13.0, seed, 1.0))) * (0.3 + 1.1 * fbm(vec3(pl * 2.6, seed), 6));
+	float side = 0.5 + 0.5 * dot(normalize(pl + 0.0001), normalize(l.xy));
+	col += mix(tint, vec3(0.30, 0.50, 0.62), 0.55) * dust * (0.010 + 0.034 * side) * sunlight * smoothstep(radius * 0.9, radius * 1.5, pr) * exp(-pr * 1.7) * 1.8;
+	col += vec3(0.010, 0.024, 0.036) * pow(fbm(vec3(at * 1.1, seed + 4.0), 7), 3.5) * 0.9;
+	vec2 cell = floor(at * 46.0);
+	vec3 h = hash3(vec3(cell, seed + 2.0));
+	if (h.x > 0.965) {
+		float sd = length(at * 46.0 - cell - 0.2 - 0.6 * h.yz);
+		col += vec3(0.75, 0.88, 1.0) * smoothstep(0.055, 0.0, sd) * (0.05 + 0.7 * pow(h.y, 6.0));
+	}
+
+	// The air glowing past the edge on the lit side.
+	float edge_lit = smoothstep(-0.25, 0.75, dot(vec3(q / max(r, 0.001), 0.0), l));
+	{
+		float k = max(r - 1.0, 0.0) * radius;
+		col += mix(tint, vec3(0.45, 0.70, 0.78), 0.4) * edge_lit * edge_lit * air * sunlight * (0.55 * exp(-k * 60.0) + 0.12 * exp(-k * 16.0) + 0.022 * exp(-k * 4.5));
+	}
+
+	float zs = r < 1.0 ? sqrt(1.0 - r * r) : -9.0;
+	if (r < 1.0) {
+		vec3 n = vec3(q, zs);
+		// Poles near the orbits' axis, leaning a little (exactly on it with rings).
+		vec3 ay = normalize(plane_n + (rings ? vec3(0.0) : vec3(0.22, 0.12, -0.25)));
+		vec3 ax = normalize(cross(ay, vec3(0.0, 0.0, 1.0)));
+		mat3 tilt = mat3(ax, ay, cross(ax, ay));
+		vec3 p = normalize(n * tilt);
+		vec3 nn = n;
+		float ht = 0.0;
+		if (kind == 0 || kind == 1 || kind == 5) {
+			ht = height(p);
+			float e = 0.0016;
+			vec3 tx = normalize(cross(vec3(0.0, 1.0, 0.0), n));
+			vec3 ty = cross(n, tx);
+			float hx = height(normalize((n + tx * e) * tilt));
+			float hy = height(normalize((n + ty * e) * tilt));
+			nn = normalize(n - (tx * (hx - ht) + ty * (hy - ht)) / e * (kind == 0 ? 1.5 : 0.85));
+		}
+		vec3 c = albedo(p, ht);
+		float day = dot(n, l);
+		float light = clamp(dot(nn, l), 0.0, 1.0) * smoothstep(-0.05, 0.12, day);
+		if (kind == 1) {
+			// Clouds, and the shadows they throw.
+			float sh = cloud(normalize((n + l * 0.012) * tilt));
+			float cl = cloud(p);
+			light *= 1.0 - 0.55 * sh * (1.0 - cl);
+			c = mix(c, vec3(0.72, 0.78, 0.82), cl * 0.92);
+			vec3 hv = normalize(l + vec3(0.0, 0.0, 1.0));
+			float sea = 1.0 - smoothstep(0.500, 0.506, fbm(p * 1.9 + seed, 9));
+			c += vec3(0.5, 0.6, 0.65) * pow(max(dot(n, hv), 0.0), 60.0) * sea * (1.0 - cl) * 0.6;
+		}
+		if (rings) {
+			float k = -dot(n, plane_n) / dot(l, plane_n);
+			if (k > 0.0) {
+				light *= 1.0 - 0.8 * ring(length(n + l * k)).y;
+			}
+		}
+		vec3 surf = c * (light * sunlight * vec3(0.84, 0.82, 0.78) + vec3(0.020, 0.034, 0.046) * mix(0.45, 1.0, min(sunlight, 1.0)) * (0.4 + 0.6 * n.z));
+		// Air over the ground: thicker towards the edge, only where the Sun reaches it.
+		float limb = pow(1.0 - zs, 3.4);
+		float reach = smoothstep(-0.12, 0.65, day);
+		surf += tint * sunlight * reach * (limb * air * 0.85 + 0.018 * air) * (1.0 - 0.5 * limb);
+		float aa = 1.0;
+		col = mix(col, surf, aa);
+	}
+	if (rings) {
+		float z = -(plane_n.x * q.x + plane_n.y * q.y) / plane_n.z;
+		vec3 rp = vec3(q, z);
+		vec2 g = ring(length(rp));
+		if (g.y > 0.0 && z > zs) {
+			float along = dot(rp, l);
+			float off = length(rp - l * along);
+			float shade = along < 0.0 ? smoothstep(0.96, 1.02, off) : 1.0;
+			vec3 rc = mix(col_b, col_a, g.x) * (0.95 * shade * sunlight + 0.02);
+			col = mix(col, rc, g.y * 0.92);
+		}
+	}
+	return col;
+}
+
+void fragment() {
+	// Four samples a pixel: relief and edges this fine would crawl otherwise.
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 4; i++) {
+		vec2 uv = UV + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 0.5 * pixel;
+		sum += shade(vec2((uv.x * 2.0 - 1.0) * aspect, 1.0 - uv.y * 2.0));
+	}
+	COLOR = vec4(sum * 0.25, 1.0);
+}

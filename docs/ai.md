@@ -464,4 +464,4 @@ The plating notes above are history.
 
 ## Run opponents (2026-12-23, `run.md`)
 An opponent entry may carry `"gear": N`: its rolled gear is cut to the first N
-(`Battle._spawn_enemies`). Runs use 2, 2, 3, 3, 4, 4 by column; the kit roll itself is unchanged.
+(`Battle._spawn_enemies`). Runs use 2-4 by region (`SolarMap.REGIONS`; by chart column until 2026-12-24); the kit roll itself is unchanged.

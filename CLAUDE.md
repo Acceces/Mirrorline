@@ -12,8 +12,8 @@ A Godot 4.7 roguelike with hard sci-fi space combat (The Expanse, Children of a 
 Nebulous: Fleet Command as references) played at Armored Core pace.
 Three layers are planned: **3D battles**, a **2D map** between battles (hybrid orbital chart,
 see `docs/map.md`) and **meta progression**. The combat layer exists, driven by a skirmish test
-bench, and since 2026-12-23 a first playable **run** (`docs/run.md`: NEW GAME, a chart of duels
-with rewards) stands in for the map layer.
+bench, and since 2026-12-24 the map's first step: NEW GAME starts a **run** (`docs/run.md`) on a 3D
+solar map (`docs/map.md` "Built: first step"), without economy, factions or saving yet.
 
 ## Run it
 ```bash
@@ -30,14 +30,15 @@ so the global class cache is rebuilt (otherwise headless runs fail to resolve cl
 | Path | Contents |
 |---|---|
 | `scenes/main.tscn` | Only scene. Everything else is built in code. |
-| `scripts/main.gd` | Top-level flow (skirmish <-> battle, run: chart -> battle -> reward), debug CLI flags |
-| `scripts/run/` | `RunState` (the run: chart, ship, rewards; `docs/run.md`) |
+| `scripts/main.gd` | Top-level flow (skirmish <-> battle, run: map -> battle -> reward), debug CLI flags |
+| `scripts/run/` | `RunState` (the run: ship, clock, rewards; `docs/run.md`), `SolarMap` (regions, places, travel times; `docs/map.md`) |
 | `scripts/autoload/` | `GameDB` (loads data by id), `Controls` (all input bindings) |
 | `scripts/data/` | Resource classes: `WeaponDef`, `HullDef`, `ModuleDef`, `SkillLevel`, `Personality`, `PilotProfile` |
 | `scripts/battle/` | `Battle` (manager), `Ship`, `Ability`, `Decoy`, `TechView` (replay technical mode), `FightLog` (per-battle log, `docs/fight_log.md`), `WeaponMount`, `Projectile`, `FireControl`, `PlayerController`, `AIController`, `BattleCamera`, `DustField`, `LensFlares`, `CameraGrade`, `ShipModelBuilder`, `WreckCutter` (jagged wreck tears), `Fx` |
-| `scripts/ui/` | `UiStyle` (tokens, theme, draw helpers), `Tooltips` + `TooltipView`, `ConsolePanel`/`ConsoleCard`/`ConsoleSection`, `HudPanel`, `ScreenTransition`, `InfoText`, `BattleHUD`, `TargetingWindow`, `SkirmishMenu`, `RunMap`, `RewardView`, `RunEndView` |
+| `scripts/ui/` | `UiStyle` (tokens, theme, draw helpers), `Tooltips` + `TooltipView`, `ConsolePanel`/`ConsoleCard`/`ConsoleSection`, `HudPanel`, `ScreenTransition`, `InfoText`, `BattleHUD`, `TargetingWindow`, `SkirmishMenu`, `MapView` + `MapModels` (the solar map), `RewardView`, `RunEndView` |
 | `assets/fonts/` | Quantico (SIL OFL), the project font |
 | `shaders/starfield.gdshader` | Procedural sky |
+| `shaders/planet.gdshader`, `map_*.gdshader` | The map: small planets and moons, and its backdrops rendered once (`docs/map.md` "Look") |
 | `data/weapons|hulls|modules|skills|personalities|pilots/*.tres` | All tunable content |
 | `docs/` | Feature documentation (index: `docs/README.md`) |
 
@@ -77,7 +78,7 @@ Integrity (fragile, glass cannon), point defense, no heat (removed 2026-12-08), 
 auto-fire (railgun included), all battle readouts in the overlay around the target (`docs/hud.md`; telescope removed), Expanse-style long-lens camera, AI, HUD.
 UI restyled to the Field Console style with structured tooltips and transitions.
 Weapons auto-fire by hit odds; spinal guns fire while LMB is held (the railgun charges; LMB also faces the target; double-click locks facing); RMB = match velocity (hold or double-click to lock) (fire groups removed 2026-12-07).
-Sound effects since 2026-12-08 (`docs/audio.md`: Freesound CC0 + synthesised, built by `tools/sfx_build.py`). A first run (`docs/run.md`, 2026-12-23): chart of duels, rewards, Integrity carried over. Not built yet: system damage, utility slot, map, meta progression, saving, music. See `docs/roadmap.md`.
+Sound effects since 2026-12-08 (`docs/audio.md`: Freesound CC0 + synthesised, built by `tools/sfx_build.py`). A run on the solar map (`docs/run.md`, `docs/map.md`, 2026-12-24): travel, clock, duels, rewards, repairs. Not built yet: system damage, utility slot, map economy / factions / hunters, meta progression, saving, music. See `docs/roadmap.md`.
 
 ## Determinism (replays depend on it)
 Battles are re-simulated for replays (`docs/replay.md`). Gameplay randomness must use

@@ -1,6 +1,11 @@
 # Roadmap, open questions, known issues
 
-## Run, the first playable loop (2026-12-23)
+## Solar map, first step (2026-12-24)
+Built (`map.md` "Built: first step"): system chart and region views in 3D, travel, transfers, the
+clock, repairs, duels at guarded places. Next, by the vision: transfer costs and resources, then
+factions, the hunter timer and saving.
+
+## Run, the first playable loop (2026-12-23; its chart replaced by the map 2026-12-24)
 Built (`run.md`): NEW GAME starts a 6-column chart of duels (Rookie to an Ace boss, repair docks),
 a reward pick after each win, Integrity carried over, a loss ends the run. Next: play runs and see
 which gear and modules get picked; then run length, gear swaps when slots are full, saving, and

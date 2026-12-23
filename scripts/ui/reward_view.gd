@@ -8,6 +8,7 @@ signal picked(i: int)
 
 const CARD_SIZE := Vector2(300, 190)
 const GAP := 20.0
+const GROUP_NAMES := {"engine": "Engine", "core": "Core", "damage_control": "Damage control", "charge_rack": "Charge rack"}
 
 var run: RunState
 var _cards: Array[Button] = []
@@ -36,7 +37,7 @@ func _offer_kind(o: Dictionary) -> String:
 			return "Gear"
 		"module":
 			var m := GameDB.get_module(String(o["id"]))
-			return String(RunMap.GROUP_NAMES.get(m.group, m.group)) if m else "Module"
+			return String(GROUP_NAMES.get(m.group, m.group)) if m else "Module"
 	return "Ship"
 
 

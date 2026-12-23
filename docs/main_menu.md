@@ -23,7 +23,7 @@ Field Console style (`ui_style.md`).
 `show_main_menu()` → SKIRMISH → `show_skirmish()` ⇄ battle. The skirmish screen's
 Esc returns here (the `< MAIN MENU (ESC)` ribbon button was removed with the ribbon, 2026-12-08), keeping the current loadout,
 groups and opposition in `Main.config`. NEW GAME starts a run (`run.md`, 2026-12-23):
-`start_run()` → chart ⇄ duels and rewards → run end → back here. LOAD GAME waits for saves.
+`start_run()` → solar map ⇄ duels and rewards → run end → back here. LOAD GAME waits for saves.
 
 ## View switching (`Main._swap`, fixed 2026-12-07)
 Every view change (main menu, skirmish, battle, replay) goes through `Main._swap` behind the tile
