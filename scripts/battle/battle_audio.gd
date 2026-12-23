@@ -93,8 +93,11 @@ func sensors() -> bool:
     return not (battle.replay != null and battle.camera.freecam)
 
 
+## Also muted once the battle is queued for deletion: it still runs its last frame after the scene
+## change's midpoint, and sounds it started then outlived the battle (2026-12-23, user: battle
+## sounds spilled into the loadout screen).
 func muted() -> bool:
-    return Sfx.leaving or battle.replay_check or battle.seeking or battle.paused or (battle.replay != null and (battle.replay_paused or battle.replay_speed > 3.0))
+    return Sfx.leaving or battle.is_queued_for_deletion() or battle.replay_check or battle.seeking or battle.paused or (battle.replay != null and (battle.replay_paused or battle.replay_speed > 3.0))
 
 
 func _process(delta: float) -> void:
@@ -181,13 +184,17 @@ func _process(delta: float) -> void:
                 Sfx.play("rail_warning", "Ui", -8.0, 1.0, 0.0)
             _prev[key] = on
     _flyby(v, sens and alive)
-    # Abilities ready again, charges back.
+    # Gear ready again (one sound a frame however many), a pool charge back (2026-12-23: one
+    # pool for all gear, docs/abilities.md).
+    var ready_snd := false
+    var ch := floori(v.charge_pool)
+    if sens and _prev.has("pool") and ch > int(_prev["pool"]):
+        Sfx.play("charge_tick", "Ui", -10.0, 1.0, 0.0)
+    _prev["pool"] = ch
     for i in v.abilities.size():
         var a := v.abilities[i]
         var rk := "ready|%d" % i
-        var ck := "charges|%d" % i
         var ready := a.ready()
-        var ch := int(a.charges)
         # Own ability used: the plain HUD blip (2026-12-09, user; the enemy's uses blip heavier, from
         # the HUD), once per activation (Ability.uses): spammed flares blip every time (they blipped
         # only once per 2 s until the user noticed), held interceptors once per launch.
@@ -196,13 +203,10 @@ func _process(delta: float) -> void:
             for n in mini(a.uses - int(_prev[uk]), 3):
                 _ability_blip()
         _prev[uk] = a.uses
-        if sens and _prev.has(rk):
-            if ready and not bool(_prev[rk]):
-                Sfx.play("ability_ready", "Ui", -14.0, 1.0, 0.0)
-            elif a.charges >= 0.0 and ch > int(_prev[ck]):
-                Sfx.play("charge_tick", "Ui", -10.0, 1.0, 0.0)
+        if sens and _prev.has(rk) and ready and not bool(_prev[rk]) and not ready_snd:
+            ready_snd = true
+            Sfx.play("ability_ready", "Ui", -14.0, 1.0, 0.0)
         _prev[rk] = ready
-        _prev[ck] = ch
 
 
 ## Close pass (FLYBY_*): the drone follows the nearest enemy's distance and closing speed; the

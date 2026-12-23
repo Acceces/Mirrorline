@@ -278,6 +278,23 @@ func fade_scene() -> void:
     _scene_tween.tween_method(func(k: float) -> void: AudioServer.set_bus_volume_db(game, linear_to_db(maxf(k, 0.001))), 0.0, 1.0, 0.2)
 
 
+## The transition's midpoint, just before the new scene goes in: whatever plays on the game buses
+## now belongs to the old scene, including sounds started after fade_scene's snapshot, so the
+## fade stops it too (2026-12-23, user: battle sounds spilled into the loadout screen). With no
+## fade running, it stops at once.
+func claim_old_scene() -> void:
+    if _silent:
+        return
+    var running := _scene_tween != null and _scene_tween.is_running()
+    for c in get_children():
+        if c is AudioStreamPlayer and (c as AudioStreamPlayer).playing and GAME_BUSES.has(String((c as AudioStreamPlayer).bus)):
+            if running:
+                if not _fade_old.has(c):
+                    _fade_old.append(c)
+            else:
+                (c as AudioStreamPlayer).stop()
+
+
 ## The new scene is in (the transition's midpoint): its sound may play again.
 func scene_changed() -> void:
     leaving = false

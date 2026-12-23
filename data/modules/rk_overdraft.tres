@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ModuleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/module_def.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+id = "rk_overdraft"
+display_name = "Overdraft"
+short_name = "OVERDRAFT"
+group = "charge_rack"
+description = "Lets gear spend charges the pool doesn't have."
+pros = PackedStringArray("Gear can take the charge pool down to -4")
+cons = PackedStringArray("No gear while the pool is below 0", "0.5x charge recharge while below 0")
+rk_mode = "overdraft"
+rk_debt = 4
+rk_debt_recharge = 0.5

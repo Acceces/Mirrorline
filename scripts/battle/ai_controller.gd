@@ -706,8 +706,8 @@ func _evaluate_threats_tactical(dir_to_target: Vector3) -> void:
 			var nose_perp := ship.forward() - los * ship.forward().dot(los)
 			var dangerous := ship.integrity <= ship.hull.max_integrity * PRETURN_BELOW
 			var tob := ship.ability("thruster_overburn")
-			var tob_ready := tob != null and tob.charges >= 1.0
-			if (k == null or k.charges < 1.0) and not tob_ready and _engine_dodge() != "rcs" and nose_perp.length() < 0.5 \
+			var tob_ready := tob != null and tob.affordable()
+			if (k == null or not k.affordable()) and not tob_ready and _engine_dodge() != "rcs" and nose_perp.length() < 0.5 \
 					and dangerous and not _own_shot_within(s, to_fire + 1.0):
 				var side := FireControl.perpendicular(los).rotated(los, rng.randf() * TAU)
 				_rail_preturn = (los * 0.57 + side * 0.82).normalized()
@@ -767,7 +767,7 @@ func _start_rail_dodge() -> void:
 	# before the shot. Reactive Plating when no Kick will take the shot away after it leaves.
 	_request("thruster_overburn")
 	var kk := ship.ability("kick")
-	if (kk == null or kk.charges < 1.0) and _plating_spare():
+	if (kk == null or not kk.affordable()) and _plating_spare():
 		_request("reactive_plating")
 	var style := _engine_dodge()
 	# Sideways drift across the line of fire (relative to the shooter, 2026-12-19, fight logs: a
@@ -839,7 +839,7 @@ func _use_abilities(t: Ship) -> void:
 		# whole spread. The last charge is kept for a real wave (FLARE_WAVE missiles) unless hurt.
 		var wave := _imminent_missiles(3.0)
 		var fl := ship.ability("flares")
-		var last := fl != null and fl.charges >= 0.0 and fl.charges < 2.0
+		var last := fl != null and fl.pool < float(fl.cost()) * 2.0  # one flare left in the pool
 		# One deployment per wave (2026-12-18, fight logs: with 0.15 s between charges the AI fired
 		# 3-4 flares in the first second of a swarm and met the next swarm with none): while its
 		# flares burn, only missiles that weren't inbound at the last deployment count.
@@ -885,7 +885,7 @@ func _use_abilities(t: Ship) -> void:
 		var to_t := t.global_position - ship.global_position
 		var closing := (ship.velocity - t.velocity).dot(to_t.normalized())
 		var kk := ship.ability("kick")
-		var spare_kick := kk != null and kk.ready() and kk.charges >= 2.0
+		var spare_kick := kk != null and kk.ready() and kk.pool >= float(kk.cost()) * 2.0  # a second Kick left
 		# Only near its range (2026-12-18, fight logs: a Brawler charging in from 33 km spent both
 		# Kick charges braking in the first 2.4 s, before the first railgun shot).
 		if spare_kick and closing > pilot.max_closing + 200.0 and to_t.length() < pilot.range_max * 1.5:
@@ -895,7 +895,8 @@ func _use_abilities(t: Ship) -> void:
 			# without turning the nose (and the gun) away.
 			_kick(-to_t.normalized())
 		var shifting := intent == "CLOSE" or intent == "OPEN"
-		if ship.main_drive and (_dodge_burn_nose or to_t.length() > 20000.0 or shifting) and rng.randf() < 0.3 + pilot.aggression * 0.5:
+		if ship.main_drive and (_dodge_burn_nose or to_t.length() > 20000.0 or shifting) and rng.randf() < 0.3 + pilot.aggression * 0.5 \
+				and _can_spend("overburn", hurt):
 			_request("overburn")
 	# Flares only decoy missiles already in flight when they go up: older pilots wait them out,
 	# tactical ones swarm straight into spent flares.
@@ -911,7 +912,7 @@ func _use_abilities(t: Ship) -> void:
 		var close_band := pilot.range_loyalty >= LOYAL and pilot.range_max <= CLOSE_BAND_MAX and d_t <= pilot.range_max
 		var opening := _swarm_opening(t) or (not ship.is_player and ((d_t < 12000.0 and closing_t > 300.0) or _target_rail_eta(t) > 3.0 or close_band))
 		var bored := battle.elapsed - _swarm_last_chance > _swarm_patience
-		if (opening and rng.randf() < pilot.aggression * 0.5) or bored:
+		if ((opening and rng.randf() < pilot.aggression * 0.5) or bored) and _can_spend("swarm", false):
 			_request("swarm")
 			_swarm_last_chance = battle.elapsed
 			_swarm_patience = rng.randf_range(_swarm_wait().x, _swarm_wait().y)
@@ -919,14 +920,9 @@ func _use_abilities(t: Ship) -> void:
 
 ## The target can't stop a swarm well right now: interceptors nearly out, or flares on cooldown.
 func _swarm_opening(t: Ship) -> bool:
-	# Interceptor charges summed over its cell slots (it may carry two racks, or none).
-	var ints := 0.0
-	var has_ints := false
-	for a: Ability in t.abilities:
-		if a.id == "interceptors":
-			has_ints = true
-			ints += a.charges
-	if has_ints and ints < 2.0:
+	# Fewer than two interceptor launches left in its charge pool (it may carry none).
+	var it := t.ability("interceptors")
+	if it != null and it.pool < float(it.cost()) * 2.0:
 		return true
 	for a: Ability in t.abilities:
 		if a.id == "flares" and not a.ready() and (pilot.tactics or not a.active()):
@@ -963,7 +959,7 @@ func _kick_missiles() -> void:
 					and q.global_position.distance_to(ship.global_position) <= Ability.BOOST_LOCK_BREAK_RANGE:
 				wave += 1
 		var heavy := p.def.damage >= 40.0 or ship.integrity < ship.hull.max_integrity * 0.5 or wave >= KICK_WAVE
-		if k.charges >= 2.0 or heavy:
+		if k.pool >= float(k.cost()) * 2.0 or heavy:
 			_kick(FireControl.perpendicular(to_p.normalized()).rotated(to_p.normalized(), rng.randf() * TAU))
 			return
 
@@ -985,14 +981,14 @@ func _pd_guns() -> int:
 	return n
 
 
-## The target's Kick charges ready to use: -1 when it has no Kick, else whole charges (0 = empty).
+## The Kicks the target's charge pool holds: -1 when it has no Kick, else whole Kicks (0 = none).
 func _target_kick(t: Ship) -> int:
 	if t == null:
 		return -1
 	var k := t.ability("kick")
 	if k == null:
 		return -1
-	return int(k.charges)
+	return int(k.pool / float(k.cost()))
 
 
 ## Seconds before an enemy railgun shot the armed dodge starts (see _evaluate_threats_tactical).
@@ -1047,14 +1043,14 @@ func _plating_spare() -> bool:
 	var pl := ship.ability("reactive_plating")
 	if pl == null:
 		return false
-	if pl.charges >= 2.0 or ship.integrity <= ship.hull.max_integrity * PRETURN_BELOW:
+	if pl.pool >= float(pl.cost()) * 2.0 or ship.integrity <= ship.hull.max_integrity * PRETURN_BELOW:
 		return true
 	var t := ship.target
 	if t == null or not t.alive:
 		return true
-	for a in t.abilities:
-		if a.id == "swarm" and a.cooldown_left < SWARM_SOON:
-			return false
+	var sw := t.ability("swarm")
+	if sw != null and t.charge_pool + SWARM_SOON * t.pool_rate() >= float(sw.cost()):
+		return false
 	return true
 const SWARM_SOON := 6.0
 ## A range-loyal personality whose band ends inside this (m) fights close (swarms in its band).
@@ -1161,6 +1157,20 @@ func _kick(dir: Vector3) -> void:
 	if ship.ability("kick") != null and ship.ability("kick").ready():
 		ship.boost_dir = dir
 		_request("kick")
+
+
+## Charges kept back when spending on attack or movement gear (Swarm, Engine Overburn): enough
+## for a Flares or a Kick (2026-12-23, with the shared charge pool; 2, then 3, as Flares went to 3
+## and 4 the same day).
+const POOL_RESERVE := 4.0
+
+
+## `ability_id` is fitted, ready, and leaves POOL_RESERVE in the pool (none kept when `hurt`).
+func _can_spend(ability_id: String, hurt: bool) -> bool:
+	var a := ship.ability(ability_id)
+	if a == null or not a.ready():
+		return false
+	return hurt or a.pool - float(a.cost()) >= POOL_RESERVE
 
 
 func _request(ability_id: String) -> void:

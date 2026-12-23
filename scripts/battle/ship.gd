@@ -117,21 +117,23 @@ const XRAY_STRENGTH := 0.55
 ## Modules fitted (docs/modules.md); `engine` is the engine module (drives look, sound and AI dodge).
 ## (Armour types and Ablative's `ablated` were removed 2026-12-19; armour is `armour_step` only.)
 var engine: ModuleDef
-## Damage control and charge rack modules (docs/modules.md; the rack is applied by Ability.list_for).
+## Damage control and charge rack modules (docs/modules.md; the rack redone on the charge pool
+## 2026-12-23).
 var damage_control: ModuleDef
 var charge_rack: ModuleDef
+## Cycle rack: seconds (at the pool's recharge rate) since the last gear use.
+var rack_idle := 0.0
 ## Core (docs/modules.md "Core", 2026-12-20; set replaced 2026-12-22): the fitted core;
-## `core_charge` is Surge's build-up (0..1); `core_damage` the damage dealt counted toward
-## Feedback's next gear charge.
+## `core_charge` is Surge's build-up (0..1); `core_counters` the enemy missiles defeated toward
+## Riposte's next charge.
 var core: ModuleDef
 var core_charge := 0.0
-var core_damage := 0.0
+var core_counters := 0
 ## Engine rules (docs/modules.md "Engines", 2026-12-22): Torch's spool (0..1).
 var engine_spool := 0.0
-## Charge rack rules (docs/modules.md "Charge rack", 2026-12-22): Shared's pool of charges, and the
-## s since the last charge gear use (Cycle refills every charge after rk_cycle_time of it).
-var rack_pool := 0.0
-var rack_idle := 0.0
+## Charge pool (docs/abilities.md, 2026-12-23, user): one pool for all gear, Ability.POOL_MAX
+## charges (Riposte refunds may take it past that), one back every Ability.POOL_RECHARGE s.
+var charge_pool := 0.0
 ## Seconds since the last hit (repair drones wait for a quiet spell); battle time of the emergency
 ## patch (-1 = not used yet) and whether repairs are running now (HUD event lines).
 var since_hit := 999.0
@@ -189,7 +191,7 @@ func setup(p_battle: Battle, p_hull: HullDef, loadout: Dictionary, pd_modes: Dic
 	team = p_team
 	display_name = p_name
 	integrity = hull.max_integrity
-	rack_pool = float(charge_rack.rk_pool) if charge_rack != null and charge_rack.rk_mode == "shared" else 0.0
+	charge_pool = float(Ability.POOL_MAX)
 	core_charge = 0.0  # Surge starts empty (docs/modules.md "Core")
 	for hp: Dictionary in hull.hardpoints:
 		var wid: String = String(loadout.get(hp["id"], ""))
@@ -273,7 +275,15 @@ func _update_abilities(dt: float) -> void:
 	var rate := recharge_mult()
 	for a in abilities:
 		a.tick(dt, rate)
-	_update_rack(dt, rate)
+	var mode := rack_mode()
+	if mode == "cycle":
+		# No trickle; the whole pool back rk_cycle_time s after the last use (extra kept).
+		rack_idle += dt * pool_rate() * Ability.POOL_RECHARGE
+		if rack_idle >= charge_rack.rk_cycle_time:
+			charge_pool = maxf(charge_pool, float(Ability.POOL_MAX))
+	elif charge_pool < float(Ability.POOL_MAX):
+		charge_pool = minf(charge_pool + dt * pool_rate(), float(Ability.POOL_MAX))
+	mirror_pool()
 	if _flare_spray_left > 0.0:
 		_flare_spray_left -= dt
 		_flare_spray_t -= dt
@@ -312,8 +322,9 @@ func _update_abilities(dt: float) -> void:
 			if a.id == "overburn" and (overburn_left > 0.0 or drive_cold_left > 0.0):
 				continue
 			a.start()
-			if a.charges >= 0.0:
-				_rack_spent()
+			charge_pool -= float(a.cost())
+			rack_idle = 0.0
+			mirror_pool()
 			var used: Dictionary = battle._team_stats(team)["abilities"]
 			used[a.id] = int(used.get(a.id, 0)) + 1
 			if battle.fight_log:
@@ -324,10 +335,13 @@ func _update_abilities(dt: float) -> void:
 					_flare_spray_left = Ability.FLARE_SPRAY_TIME
 					_flare_spray_t = Ability.FLARE_SPRAY_STEP
 				"interceptors":
-					# One interceptor per use (2026-12-09, user; was a salvo at every unclaimed
-					# missile since 2026-12-08): a press launches one, holding the key launches
-					# one every 0.3 s (its cooldown) while missiles are inbound.
-					battle.launch_interceptor(self, threat)
+					# Ability.INTERCEPTOR_SALVO (3) per use since 2026-12-23 (user), each at the
+					# nearest unclaimed missile; with fewer missiles inbound the rest double up on
+					# the first. (One per use 2026-12-09 to 2026-12-23; a salvo at every unclaimed
+					# missile before.) Holding the key keeps launching while missiles are inbound.
+					for k in Ability.INTERCEPTOR_SALVO:
+						var tk := battle.interceptor_target(self) if k > 0 else threat
+						battle.launch_interceptor(self, tk if tk != null else threat, k == 0)
 				"swarm":
 					# A second swarm slot fired mid-ripple adds to it (2026-12-09: two cell slots).
 					if _swarm_left <= 0:
@@ -451,7 +465,7 @@ func _update_translation(dt: float) -> void:
 	global_position += velocity * dt
 
 
-# ------------------------------------------------------------------ engine and rack rules
+# ------------------------------------------------------------------ engine rules
 
 ## Engine rules (docs/modules.md "Engines", 2026-12-22): Torch's spool builds while the main drive
 ## burns (not Pulse) and falls back off it.
@@ -478,48 +492,49 @@ func rcs_only() -> bool:
 	return engine != null and engine.rcs_only
 
 
-## Charge rack rules (docs/modules.md "Charge rack", 2026-12-22): Shared refills its pool and keeps
-## every charge gear showing it; Cycle refills every charge at once after a quiet spell.
-func _update_rack(dt: float, rate: float) -> void:
-	if charge_rack == null:
-		return
-	match charge_rack.rk_mode:
-		"shared":
-			if rack_pool < float(charge_rack.rk_pool):
-				rack_pool = minf(rack_pool + dt * rate / maxf(charge_rack.rk_pool_recharge, 0.05), float(charge_rack.rk_pool))
-			for a in abilities:
-				if a.charges >= 0.0:
-					a.charges = rack_pool
-		"cycle":
-			rack_idle += dt * rate
-			var full := rack_idle >= charge_rack.rk_cycle_time
-			for a in abilities:
-				if a.charges < 0.0:
-					continue
-				if full:
-					a.charges = maxf(a.charges, float(a.max_charges()))  # keeps Feedback's extra charges
-				a.refill_in = -1.0 if a.charges >= float(a.max_charges()) else maxf(charge_rack.rk_cycle_time - rack_idle, 0.0) / maxf(rate, 0.01)
+## Charges per second the pool gains: one per Ability.POOL_RECHARGE s, x the core's recharge
+## (Glass untouched) and Riposte's slower charge recharge (core_gear_recharge; cooldowns keep
+## recharge_mult only).
+## Overdraft: x rk_debt_recharge while the pool is below 0.
+func pool_rate() -> float:
+	var r := recharge_mult() * (core.core_gear_recharge if core != null else 1.0) / Ability.POOL_RECHARGE
+	if charge_pool < 0.0 and rack_mode() == "overdraft":
+		r *= charge_rack.rk_debt_recharge
+	return r
 
 
-## A charge was spent (after Ability.start): Shared takes it from the pool, Cycle restarts its timer.
-func _rack_spent() -> void:
-	if charge_rack == null:
-		return
-	match charge_rack.rk_mode:
-		"shared":
-			rack_pool = maxf(rack_pool - 1.0, 0.0)
-			for a in abilities:
-				if a.charges >= 0.0:
-					a.charges = rack_pool
-		"cycle":
-			rack_idle = 0.0
+func rack_mode() -> String:
+	return charge_rack.rk_mode if charge_rack != null else ""
+
+
+## Seconds until the pool can pay `cost` (0 = now): Cycle waits for its refill; Overdraft for the
+## pool to climb back to 0, at its slower rate, then pays from debt (HUD).
+func seconds_to_afford(cost: int) -> float:
+	var debt := float(charge_rack.rk_debt) if rack_mode() == "overdraft" else 0.0
+	if charge_pool >= 0.0 and charge_pool - float(cost) >= -debt:
+		return 0.0
+	var base := recharge_mult() * (core.core_gear_recharge if core != null else 1.0)
+	if rack_mode() == "cycle":
+		return maxf(charge_rack.rk_cycle_time - rack_idle, 0.0) / maxf(base, 0.001)
+	if debt > 0.0 and charge_pool < 0.0:
+		# Up to 0 at the debt rate; at 0 anything within the debt is affordable.
+		return -charge_pool / maxf(base * charge_rack.rk_debt_recharge / Ability.POOL_RECHARGE, 0.001)
+	return (float(cost) - charge_pool) / maxf(base / Ability.POOL_RECHARGE, 0.001)
+
+
+## Every gear reads the pool through Ability.pool (ready(), the HUD), and the debt it may run.
+func mirror_pool() -> void:
+	var debt := float(charge_rack.rk_debt) if rack_mode() == "overdraft" else 0.0
+	for a in abilities:
+		a.pool = charge_pool
+		a.debt = debt
 
 
 # ------------------------------------------------------------------ core
 
 ## Core rules (docs/modules.md "Core"): Surge builds while coasting and burns off while burning
-## (a Pulse drive's next pulse spends it all, _update_translation). Feedback runs from the damage
-## hook (on_damage_dealt).
+## (a Pulse drive's next pulse spends it all, _update_translation). Riposte runs from the missile
+## hooks (on_missile_defeated).
 func _update_core(dt: float) -> void:
 	if core == null or core.core_kind != "surge":
 		return
@@ -561,35 +576,25 @@ func _glass_mult() -> float:
 	return core.core_untouched if glass_intact() else 1.0
 
 
-## Damage dealt by this ship's rounds (Projectile._check_hits): Feedback counts it toward gear
-## charges (2026-12-22, user: took Glass's rule, Glass removed; it counted damage taken before).
-func on_damage_dealt(amount: float) -> void:
-	if core != null and core.core_kind == "feedback" and alive:
-		_core_count(amount)
-
-
-## Feedback: every core_refund_every damage dealt gives 1 charge back to all charge gear.
-func _core_count(amount: float) -> void:
-	core_damage += amount
-	var every := maxf(core.core_refund_every, 1.0)
-	while core_damage >= every:
-		core_damage -= every
+## An enemy missile this ship defeated: shot down by its point defense or an interceptor
+## (Projectile._check_hits), or pulled onto its flares (Battle.deploy_flares). Riposte counts it
+## (2026-12-23, user; replaced Feedback's damage count). Interceptors can't feed themselves: a
+## kill spends a charge and a refund needs core_refund_every kills.
+func on_missile_defeated() -> void:
+	if core == null or core.core_kind != "riposte" or not alive:
+		return
+	core_counters += 1
+	if core_counters >= int(maxf(core.core_refund_every, 1.0)):
+		core_counters = 0
 		_refund_charge()
 
 
-## One charge back to every charge gear (a Shared rack's pool once). It may go past the gear's
-## capacity, up to core_overcharge x it (2026-12-22, user: Feedback's charges build up).
+## One charge back into the pool. It may go past Ability.POOL_MAX, up to core_overcharge x it
+## (2026-12-22, user: Feedback's, now Riposte's, charges build up); recharge never adds past it.
 func _refund_charge() -> void:
 	var over := maxf(core.core_overcharge, 1.0) if core != null else 1.0
-	if charge_rack != null and charge_rack.rk_mode == "shared":
-		rack_pool = minf(rack_pool + 1.0, float(charge_rack.rk_pool) * over)
-		for a in abilities:
-			if a.charges >= 0.0:
-				a.charges = rack_pool
-		return
-	for a in abilities:
-		if a.charges >= 0.0:
-			a.charges = minf(a.charges + 1.0, maxf(float(a.max_charges()) * over, a.charges))
+	charge_pool = minf(charge_pool + 1.0, maxf(float(Ability.POOL_MAX) * over, charge_pool))
+	mirror_pool()
 
 
 ## Turn rate and turn acceleration multiplier: Thruster Overburn drives the turn harder too

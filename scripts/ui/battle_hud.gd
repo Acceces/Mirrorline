@@ -62,6 +62,9 @@ var _warn_state: Dictionary = {}
 var _event_seen: Dictionary = {}
 ## Last seen values (key -> {v, t0 msec}) for change flashes on Integrity and ability chips.
 var _change_seen: Dictionary = {}
+## Module line events (refund, drain, Glass broken, patch fired, repairs started): key ->
+## {"v": last value, "t0": msec of the last event, "col": its flash colour}.
+var _mod_seen: Dictionary = {}
 var _last_target: Ship
 var _target_anim := 1.0
 
@@ -805,9 +808,12 @@ const HALF_W := 300.0
 const CHIP_W := 68.0
 const CHIP_H := 22.0
 ## Distance from the ring-side edge to the chip column (clears the name and Integrity number).
-const CHIP_GAP := 96.0
+const CHIP_GAP := 114.0  ## 96 until 2026-12-23: room for the module lines (FEEDBACK)
 ## Seconds a new warning's accent flash takes to fade.
 const WARN_FLASH_TIME := 0.7
+const MODULE_LINE_H := 14.0  ## module line spacing under the Integrity number
+const MODULE_VAL_W := 28.0  ## the value column next to the ring (pips or a word)
+const MODULE_FLASH_TIME := 0.9
 ## Seconds the key hint shows at the start of a battle.
 
 
@@ -940,8 +946,18 @@ func _draw_half(c: Control, ctr: Vector2, s: Ship, side: float) -> void:
 	# (key numbers only on your side). User layout, 2026-12-07.
 	var cx := (edge - CHIP_GAP - CHIP_W) if mine else (edge + CHIP_GAP)
 	var cy := ctr.y - 44.0
+	# Module lines (2026-12-23, user): lasting module state as plain text under the Integrity
+	# number, by the ring (a boxed stack above the gear column read as more gear and was hard to
+	# read mid-fight, same day). Top to bottom: core, engine, damage control.
+	var my := ctr.y + 12.0
+	for row: Array in _module_rows(s, mine):
+		_module_line(c, edge, my, row, mine)
+		my += MODULE_LINE_H
+	# The charge pool all gear draws from (2026-12-23, user), right above the gear column.
+	if not s.abilities.is_empty():
+		_pool_row(c, Rect2(cx, cy - 13.0, CHIP_W, 8.0), s, mine)
 	for i in s.abilities.size():
-		_ability_chip(c, Rect2(cx, cy, CHIP_W, CHIP_H), s.abilities[i], (Controls.action_text("ability_%d" % (i + 1)) + " ") if mine else "", mine)
+		_ability_chip(c, Rect2(cx, cy, CHIP_W, CHIP_H), s.abilities[i], (Controls.action_text("ability_%d" % (i + 1)) + " ") if mine else "", mine, s)
 		cy += CHIP_H + 4.0
 
 
@@ -989,26 +1005,7 @@ func _half_events(s: Ship, mine: bool) -> Array:
 		var nm := m.def.display_name
 		if m.charging:
 			out.append(["%s  %s" % [nm, st], UiStyle.ACCENT_TEXT if mine else UiStyle.HOSTILE, m.id + "|charge", m.charge / maxf(m.def.charge_time, 0.001)])
-	# Damage control (docs/modules.md), both halves: repairs running, and the emergency patch for
-	# 2 s after it fires. Green on yours, amber on the target's (its recovery is a threat).
-	var dc_col := UiStyle.GOOD if mine else UiStyle.WARNING
-	if s.repairing:
-		out.append(["Repairing", dc_col, "dc|repair"])
-	if s.patch_time >= 0.0 and battle.elapsed - s.patch_time < 2.0:
-		out.append(["Emergency patch", dc_col, "dc|patch"])
-	# Core (docs/modules.md "Core"), both halves: Surge's build-up, and Feedback's damage dealt
-	# toward the next gear charge, each with pips (no percentages in the battle HUD).
-	if s.core != null:
-		var good := UiStyle.GOOD if mine else UiStyle.WARNING
-		match s.core.core_kind:
-			"surge":
-				if s.core_charge > 0.05:
-					out.append(["Surge", good, "core|surge", s.core_charge])
-			"glass":
-				if s.glass_intact():
-					out.append(["Glass intact", good, "core|glass"])
-			"feedback":
-				out.append([s.core.display_name, good, "core|refund", s.core_damage / maxf(s.core.core_refund_every, 1.0)])
+	# (Core and damage control readouts moved to the module rows above the gear column, 2026-12-23.)
 	# Overburn's cold drive (Boosters), both halves: no main drive until the pips run out.
 	if s.drive_cold_left > 0.0:
 		out.append(["Drive cold", UiStyle.WARNING if mine else UiStyle.GOOD, "boost|cold", 1.0 - s.drive_cold_left / Ability.OVERBURN_COLD])
@@ -1023,69 +1020,178 @@ func _half_events(s: Ship, mine: bool) -> Array:
 	return out
 
 
-## Compact ability chip: key and short name, state at the right (READY, seconds, or charges),
-## a hairline progress bar. For the target, ready reads as a threat (amber), a cooldown as an
-## opening (green).
-func _ability_chip(c: Control, r: Rect2, a: Ability, key: String, mine: bool) -> void:
+## Module lines of one half: [name, word ("" when pips), pips 0-1 (-1 none), active, flash
+## (0-1), flash colour, optional pip count (PROGRESS_PIPS by default)]. Only modules whose state changes in a fight: Surge, Riposte, Glass,
+## Torch, Repair Drones, Emergency Patch. One readout per line. Active lines in the good colour
+## (green on yours, amber on the target's); idle ones dim instead of vanishing (no jumping lines).
+func _module_rows(s: Ship, mine: bool) -> Array:
+	var out: Array = []
+	var id := s.get_instance_id()
+	var gain := UiStyle.GOOD if mine else UiStyle.WARNING  # good for its owner
+	var loss := UiStyle.HOSTILE if mine else UiStyle.GOOD  # bad for its owner (Glass breaking)
+	if s.core != null:
+		match s.core.core_kind:
+			"surge":
+				out.append(["Surge", "", s.core_charge, s.core_charge > 0.05, 0.0, gain])
+			"riposte":
+				# Missiles defeated toward the next gear charge; a refund (the count wraps) flashes.
+				var ev := _mod_event("%s|riposte" % id, s.core_counters, func(o, n): return n < o, gain)
+				# One pip per missile (3, user 2026-12-23).
+				var need := maxi(int(s.core.core_refund_every), 1)
+				out.append(["Riposte", "", float(s.core_counters) / float(need), true, ev[0], ev[1], need])
+			"glass":
+				var intact := s.glass_intact()
+				var ev := _mod_event("%s|glass" % id, intact, func(o, n): return o and not n, loss)
+				out.append(["Glass", "INTACT" if intact else "BROKEN", -1.0, intact, ev[0], ev[1]])
+	if s.engine != null and s.engine.spool_time > 0.0:
+		# Torch never flashes: it spools up and down with every burn.
+		out.append(["Torch", "", s.engine_spool, s.engine_spool > 0.05, 0.0, gain])
+	var dc := s.damage_control
+	if dc != null and dc.dc_repair_rate > 0.0:
+		var st := "ON"
+		if not s.repairing:
+			if s.integrity >= s.hull.max_integrity * dc.dc_repair_cap - 0.01:
+				st = "CAP"
+			else:
+				st = "%.0fs" % ceilf(maxf(dc.dc_repair_delay - s.since_hit, 0.0))
+		var ev := _mod_event("%s|repair" % id, s.repairing, func(o, n): return n and not o, gain)
+		out.append(["Repair", st, -1.0, s.repairing, ev[0], ev[1]])
+	if dc != null and dc.dc_patch_amount > 0.0:
+		var ready := s.patch_time < 0.0
+		var ev := _mod_event("%s|patch" % id, ready, func(o, n): return o and not n, gain)
+		out.append(["Patch", "RDY" if ready else "USED", -1.0, ready, ev[0], ev[1]])
+	return out
+
+
+## [flash 1 -> 0 over MODULE_FLASH_TIME, colour] for a module event: `fired(old, new)` says
+## whether the value change is the event. The first sighting never fires (no flash at start).
+func _mod_event(key: String, value: Variant, fired: Callable, col: Color) -> Array:
+	var now := Time.get_ticks_msec()
+	if not _mod_seen.has(key):
+		_mod_seen[key] = {"v": value, "t0": -100000, "col": col}
+	var st: Dictionary = _mod_seen[key]
+	if st["v"] != value:
+		if bool(fired.call(st["v"], value)):
+			st["t0"] = now
+			st["col"] = col
+		st["v"] = value
+	var f := clampf(1.0 - float(now - int(st["t0"])) / (MODULE_FLASH_TIME * 1000.0), 0.0, 1.0)
+	return [f * f, st["col"]]
+
+
+## One module line at the inner edge of a half: the value (pips or a word) next to the ring,
+## the name outside it, mirrored on the target's half. Idle lines dim.
+func _module_line(c: Control, edge: float, y: float, row: Array, mine: bool) -> void:
+	var active: bool = row[3]
+	var col: Color = (UiStyle.GOOD if mine else UiStyle.WARNING) if active else UiStyle.TEXT_FAINT
+	var name_col := UiStyle.TEXT_MUTED if active else UiStyle.TEXT_FAINT
+	var f: float = row[4]
+	var name_w := CHIP_GAP - MODULE_VAL_W - 16.0  # up to the gear column
+	var vx := (edge - MODULE_VAL_W) if mine else edge
+	var nx := (vx - 6.0 - name_w) if mine else (edge + MODULE_VAL_W + 6.0)
+	var name_align := HORIZONTAL_ALIGNMENT_RIGHT if mine else HORIZONTAL_ALIGNMENT_LEFT
+	if f > 0.0:
+		var fc: Color = row[5]
+		var tw := UiStyle.label_font().get_string_size(String(row[0]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var bx := (nx + name_w - tw - 4.0) if mine else (vx - 4.0)
+		c.draw_rect(Rect2(bx, y - 10.0, MODULE_VAL_W + 6.0 + tw + 8.0, 14.0), Color(fc, 0.35 * f), true)
+		col = col.lerp(fc.lerp(Color.WHITE, 0.3), f)
+		name_col = name_col.lerp(fc.lerp(Color.WHITE, 0.3), f)
+	_stext(c, Vector2(nx, y), row[0], name_col, 8, true, name_align, name_w)
+	var ratio: float = row[2]
+	if ratio >= 0.0:
+		var n: int = row[6] if row.size() > 6 else PROGRESS_PIPS
+		var px := vx + (MODULE_VAL_W - (n * 6.0 - 3.0)) if mine else vx
+		_progress_pips(c, Vector2(px, y - 9.0), ratio, col, 3.0, 10.0, 6.0, not mine, true, n)
+	else:
+		_stext(c, Vector2(vx, y), row[1], col, 9, true, HORIZONTAL_ALIGNMENT_RIGHT if mine else HORIZONTAL_ALIGNMENT_LEFT, MODULE_VAL_W)
+
+
+## The ship's charge pool (2026-12-23, user; docs/abilities.md): Ability.POOL_MAX slim pips across
+## the gear column's width, filling from the ring side outward (the one refilling from the bottom),
+## charges past the cap (Riposte) as extra pips further out in the accent colour, and the whole
+## count beside them on the outer side. Flashes when it changes by a whole charge.
+func _pool_row(c: Control, r: Rect2, s: Ship, mine: bool) -> void:
+	var cap := Ability.POOL_MAX
+	var pool := s.charge_pool
+	var n := maxi(cap, ceili(pool - 0.001))
+	var step := r.size.x / float(cap)
+	var pw := step - 2.5
+	var col := UiStyle.GOOD if mine else UiStyle.WARNING
+	var over_col := UiStyle.ACCENT_TEXT if mine else UiStyle.HOSTILE
+	var f := _flash_change("pool|%s" % s.get_instance_id(), floori(pool))
+	for i in n:
+		# Slot i counted from the ring side: yours fill right to left, the target's left to right.
+		var x := (r.end.x - (i + 1) * step + 2.5) if mine else (r.position.x + i * step)
+		var pr := Rect2(x, r.position.y, pw, r.size.y)
+		var fill := clampf(pool - float(i), 0.0, 1.0)
+		var pc := over_col if i >= cap else col
+		if pool < 0.0:
+			# Overdraft debt: the owed charges as filled pips in the bad colour from the ring side.
+			fill = clampf(-pool - float(i), 0.0, 1.0)
+			pc = UiStyle.HOSTILE if mine else UiStyle.GOOD
+		if f > 0.0:
+			pc = pc.lerp(UiStyle.ACCENT_TEXT.lerp(Color.WHITE, 0.3), f)
+		if fill >= 1.0:
+			c.draw_rect(pr, pc, true)
+		else:
+			c.draw_rect(pr.grow(-0.5), Color(UiStyle.TEXT_FAINT, 0.9), false, 1.0)
+			if fill > 0.0:
+				c.draw_rect(Rect2(x, r.position.y + r.size.y * (1.0 - fill), pw, r.size.y * fill), Color(pc, 0.45), true)
+	var txt := "%d" % floori(pool)
+	if s.rack_mode() == "cycle" and pool < float(cap):
+		# Cycle rack: seconds to the whole pool's refill.
+		txt = "%ds %s" % [ceili(s.seconds_to_afford(cap)), txt] if mine else "%s %ds" % [txt, ceili(s.seconds_to_afford(cap))]
+	var tx := (r.position.x - 6.0 - 60.0 - maxf(n - cap, 0) * step) if mine else (r.end.x + 6.0 + maxf(n - cap, 0) * step)
+	_stext(c, Vector2(tx, r.end.y + 1.0), txt, UiStyle.HOSTILE if pool < 0.0 and mine else col, 10, false, HORIZONTAL_ALIGNMENT_RIGHT if mine else HORIZONTAL_ALIGNMENT_LEFT, 60.0)
+
+
+## Compact ability chip: key and short name, state at the right (RDY, ON, or seconds until the pool
+## can pay for it), a hairline bar of the pool toward its cost. For the target, ready reads as a
+## threat (amber), unaffordable as an opening (green). Its cost as pips on the outer side.
+func _ability_chip(c: Control, r: Rect2, a: Ability, key: String, mine: bool, s: Ship) -> void:
 	var state := "RDY"
 	var col := UiStyle.GOOD if mine else UiStyle.WARNING
 	var ratio := 1.0
-	if a.charges >= 0.0:
-		# Charges are pips beside the chip (2026-12-07, user mock-up); the chip says RDY when
-		# full, else the seconds to the next charge, and its bar fills with that charge.
-		var whole := int(a.charges)
-		var full := whole >= a.max_charges()
-		var next := (1.0 - (a.charges - float(whole))) * a.recharge_time()
-		if a.refill_in >= 0.0:
-			next = a.refill_in  # Cycle rack: every charge back at once (2026-12-22)
-		state = "RDY" if full else "%.0fs" % ceilf(next)
-		col = (UiStyle.GOOD if whole > 0 else UiStyle.TEXT_MUTED) if mine else (UiStyle.WARNING if whole > 0 else UiStyle.GOOD)
-		ratio = 1.0 if full else a.charges - float(whole)
-	elif a.active():
+	if a.active():
 		state = "ON"
 		col = UiStyle.ACCENT_TEXT if mine else UiStyle.HOSTILE
 		ratio = a.active_left / maxf(float(a.def().get("duration", 1.0)), 0.01)
-	elif not a.ready():
-		state = "%.0fs" % ceilf(a.cooldown_left)
+	elif not a.affordable():
+		# Seconds until the pool can pay for it (Ship.seconds_to_afford: rack rules included).
+		state = "%.0fs" % ceilf(s.seconds_to_afford(a.cost()))
 		col = UiStyle.TEXT_MUTED if mine else UiStyle.GOOD
-		ratio = 1.0 - a.cooldown_left / maxf(float(a.def().get("cooldown", 1.0)), 0.01)
+		ratio = clampf(a.pool / float(a.cost()), 0.0, 1.0)
 	c.draw_rect(r, Color(0.06, 0.065, 0.06, 0.55), true)
 	c.draw_rect(r.grow(-0.5), Color(UiStyle.FRAME, 0.6), false, 1.0)
-	# Flash on a state change (both halves): used, ready again, a charge spent or back.
-	if a != null:
-		var phase := "c%d" % int(a.charges) if a.charges >= 0.0 else ("on" if a.active() else ("rdy" if a.ready() else "cd"))
-		var f := _flash_change("chip|%s|%s|%s" % ["mine" if mine else "target", key, a.id], phase)
-		if f > 0.0:
-			c.draw_rect(r, Color(UiStyle.ACCENT, 0.4 * f), true)
-			c.draw_rect(r.grow(-0.5), Color(UiStyle.ACCENT_TEXT, f), false, 1.0)
-			col = col.lerp(UiStyle.ACCENT_TEXT.lerp(Color.WHITE, 0.3), f)
-	_stext(c, r.position + Vector2(5, 14), key + a.abbr(), UiStyle.TEXT if a.ready() or a.active() else UiStyle.TEXT_MUTED, 8, true, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30.0)
+	# Flash on a state change (both halves): used, affordable again.
+	var phase := "on|%d" % a.uses if a.active() else ("rdy|%d" % a.uses if a.affordable() else "wait")
+	var f := _flash_change("chip|%s|%s|%s" % ["mine" if mine else "target", key, a.id], phase)
+	if f > 0.0:
+		c.draw_rect(r, Color(UiStyle.ACCENT, 0.4 * f), true)
+		c.draw_rect(r.grow(-0.5), Color(UiStyle.ACCENT_TEXT, f), false, 1.0)
+		col = col.lerp(UiStyle.ACCENT_TEXT.lerp(Color.WHITE, 0.3), f)
+	var usable := a.affordable() or a.active()
+	_stext(c, r.position + Vector2(5, 14), key + a.abbr(), UiStyle.TEXT if usable else UiStyle.TEXT_MUTED, 8, true, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30.0)
 	_stext(c, r.position + Vector2(5, 14), state, col, 10, false, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
 	c.draw_rect(Rect2(r.position.x + 1, r.end.y - 2, (r.size.x - 2) * clampf(ratio, 0.0, 1.0), 1), col, true)
-	if a.charges >= 0.0:
-		_charge_pips(c, r, a, mine, col)
+	_cost_pips(c, r, a, mine, col)
 
 
-## Charge pips on the chip's outer side (left of yours, right of the target's, mirrored): slim
-## bars filled per charge held, the one refilling filled from the bottom, the rest outlined.
-## They drain from the outer end toward the chip: left to right on yours, right to left on the
-## target's (user, 2026-12-07).
-func _charge_pips(c: Control, r: Rect2, a: Ability, mine: bool, col: Color) -> void:
-	var cap := a.max_charges()
-	# Charges past capacity (Feedback, 2026-12-22) get extra pips in the accent colour.
-	var n := maxi(cap, int(a.charges))
+## A gear's cost as pips on the chip's outer side (left of yours, right of the target's), the first
+## next to the chip: filled as far as the pool covers it, so a full row means it can go now.
+func _cost_pips(c: Control, r: Rect2, a: Ability, mine: bool, col: Color) -> void:
 	var pw := 4.0
 	var gap := 3.0
 	var ph := r.size.y - 8.0
 	var y := r.position.y + 4.0
-	for i in n:
-		var k := i  # slot from the chip outward: the first charge sits next to the chip
-		var off := 6.0 + k * (pw + gap)
+	for i in a.cost():
+		var off := 6.0 + i * (pw + gap)
 		var x := (r.position.x - off - pw) if mine else (r.end.x + off)
 		var pr := Rect2(x, y, pw, ph)
-		var fill := clampf(a.charges - float(i), 0.0, 1.0)
+		var fill := clampf(a.pool - float(i), 0.0, 1.0)
 		if fill >= 1.0:
-			c.draw_rect(pr, (UiStyle.ACCENT_TEXT if mine else UiStyle.HOSTILE) if i >= cap else col, true)
+			c.draw_rect(pr, col, true)
 		else:
 			c.draw_rect(pr.grow(-0.5), Color(UiStyle.TEXT_FAINT, 0.9), false, 1.0)
 			if fill > 0.0:
@@ -1094,18 +1200,19 @@ func _charge_pips(c: Control, r: Rect2, a: Ability, mine: bool, col: Color) -> v
 
 ## A row of PROGRESS_PIPS slim bars from `pos` (top-left) for a 0-1 progress: full ones filled,
 ## the one filling filled from the bottom, the rest outlined (same look as the charge pips).
-func _progress_pips(c: Control, pos: Vector2, ratio: float, col: Color) -> void:
-	var pw := 3.0
-	var ph := 8.0
-	for i in PROGRESS_PIPS:
-		var pr := Rect2(pos.x + i * 5.0, pos.y, pw, ph)
-		var fill := clampf(ratio * PROGRESS_PIPS - float(i), 0.0, 1.0)
+## `flip` fills from the right (module rows on your side fill from the chip outward).
+## `solid` draws the one filling at full colour too (module lines: easier to read mid-fight).
+func _progress_pips(c: Control, pos: Vector2, ratio: float, col: Color, pw := 3.0, ph := 8.0, step := 5.0, flip := false, solid := false, count := PROGRESS_PIPS) -> void:
+	for i in count:
+		var slot := count - 1 - i if flip else i
+		var pr := Rect2(pos.x + slot * step, pos.y, pw, ph)
+		var fill := clampf(ratio * count - float(i), 0.0, 1.0)
 		if fill >= 1.0:
 			c.draw_rect(pr, col, true)
 		else:
 			c.draw_rect(pr.grow(-0.5), Color(UiStyle.TEXT_FAINT, 0.9), false, 1.0)
 			if fill > 0.0:
-				c.draw_rect(Rect2(pr.position.x, pos.y + ph * (1.0 - fill), pw, ph * fill), Color(col, 0.45), true)
+				c.draw_rect(Rect2(pr.position.x, pos.y + ph * (1.0 - fill), pw, ph * fill), col if solid else Color(col, 0.45), true)
 
 
 ## Text pieces drawn in a row centred on `cx`: [text, colour, caps, size].

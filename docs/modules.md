@@ -1,11 +1,11 @@
 # Ship modules (2026-12-09; framework + Engine group built)
 
 User direction: overhaul ship customisation with **module groups** (engine, armour, damage
-control, charge rack; fire control built and removed 2026-12-15, sensors rejected)
+control, charge rack (redone on the charge pool 2026-12-23); fire control built and removed 2026-12-15, sensors rejected)
 alongside the weapon hardpoints and ability slots. Decisions (user, 2026-12-09):
 1. **Fixed slots**: a set number of slots per group; a slot takes any module of its group.
    **Since 2026-12-15 (user) every ship has the same module slots** (`ModuleDef.SLOTS` /
-   `DEFAULTS`: one each of engine, armour, damage control, charge rack); only hardpoints, cells
+   `DEFAULTS`: one each of core, engine, armour, damage control, charge rack); only hardpoints, cells
    and countermeasures differ per hull.
 2. **Feeds the future campaign**: modules are items found, bought or unlocked between battles
    (`map.md`); the skirmish loadout offers all of them.
@@ -94,7 +94,7 @@ now changes how the ship flies, not only how fast (`ModuleDef` "Engine rules" gr
 
 | Engine | Rule |
 |---|---|
-| Torch | **Spool-up:** main drive x0.5 when a burn starts, building to x1.5 over 5 s of continuous burning (2 s at first; 5 s, user, same day; `spool_*`; base x1.0, so 200-600 m/s², 20-61 G on the Harrow), back to x0.5 over 0.5 s once the burn stops. RCS x1 (the x1.08 bonus removed the same day, user). The plume and burn sound follow the thrust (`drive_throttle` = thrust share of full spool, a third at the start; the burn loop's volume and pitch 0.85x -> 1.1x; same day, user), and the plume's length follows the thrust (x0.5 -> x1.5, width by its square root; same day, user) |
+| Torch | **Spool-up:** main drive x0.5 when a burn starts, building to x1.5 over 5 s of continuous burning (2 s at first; 5 s, user, same day; `spool_*`; base x1.0, so 200-600 m/s², 20-61 G on the Harrow), back to x0.5 over 0.5 s once the burn stops (HUD: the `TORCH` module line, spool pips, 2026-12-23). RCS x1 (the x1.08 bonus removed the same day, user). The plume and burn sound follow the thrust (`drive_throttle` = thrust share of full spool, a third at the start; the burn loop's volume and pitch 0.85x -> 1.1x; same day, user), and the plume's length follows the thrust (x0.5 -> x1.5, width by its square root; same day, user) |
 | ~~Vector~~ (**removed the same day**, user: its sideways burns overlapped Cold-gas's sideways RCS; the gimbal code went with it) | **Gimballed thrust:** the main drive aims up to 45° off the nose toward the held movement keys (`gimbal_deg`, `Ship.thrust_dir`; player's ship only, from the replay-recorded `thrust_input`; the AI doesn't use it yet, its jinks would bend its burns). The plumes swing with it, eased over ~0.15 s (`Ship.GIMBAL_SWING`; snapped at first, smoothed the same day, user). Stats as before |
 | Cold-gas | (**back to a weak main drive the same day**, user: main drive x0.7, then x0.5 (200 m/s², 20 G; user, same day) with its plume, RCS x3.4 (170 m/s², 17 G), the stats it had before; `rcs_only` stays available but unused) Was **RCS only:** no main drive; the drive key pushes forward on the RCS thrusters, as strong as every other direction (RCS x2.4, 120 m/s² = 12 G; `main_accel` x0.3 to match, `rcs_only`). No plume or drive sound; the RCS jets and hiss show the forward push. Profile: `Main drive  RCS only` |
 | Pulse | dashes (unchanged) |
@@ -190,14 +190,15 @@ changes a rule of the whole ship (not one weapon: module rules). Fields: the "Co
 in `Ability.tick`); static stat changes are `hull_multipliers` (shown in the profile). State
 (`core_charge`, `core_scram_left`) is ship script state, so replays and rewinds keep it.
 
-**Core set replaced 2026-12-22** (user): Standard, **Feedback**, **Glass**, **Surge** (Glass first had another rule); Capacitor (was
+**Core set replaced 2026-12-22** (user): Standard, **Feedback** (Riposte since 2026-12-23), **Glass**, **Surge** (Glass first had another rule); Capacitor (was
 Reserve), Split and Volatile removed (their rules are in this doc's history below and in git).
 
 | Core (id) | Rule |
 |---|---|
 | Standard (`core_standard`) | none |
-| Feedback (`core_feedback`, 2026-12-22, user) | every 20 damage this ship **deals** gives 1 charge back to all charge gear (`core_refund_every`; `Projectile._check_hits` -> `Ship.on_damage_dealt`). It counted damage *taken* at first; the same day (user) it took Glass's rule, without Glass's cost. Its charges can **build up past capacity**, to 2x each gear's maximum (`core_overcharge`; a Shared pool to 16; same day, user); trickle recharge never adds past capacity, and a Cycle refill keeps the extra; the HUD shows the extra charges as accent-coloured pips |
-| Glass (`core_glass`, 2026-12-22, user; first version removed the same day, back with a new rule) | **Untouched:** Integrity x0.5 (`hull_multipliers`; Harrow 80); while Integrity is full, main drive, RCS and recharge (hardpoints and gear; tooltip says so since the same day, user) x1.5 (`core_untouched`, `Ship.glass_intact`); any damage turns it off; it would come back at full Integrity, but no damage control reaches full (Repair Drones stop at 70%, Emergency Patch at +40), so in practice the first hit ends it for the fight. (Letting repairs reach full for Glass was started and cancelled the same day, user.) HUD: `Glass intact` on both halves. First version: Integrity x0.5, every 20 damage dealt gave 1 charge back (now Feedback's rule); "plain buffs" were considered and rejected (pillar 5) |
+| **Riposte** (`core_riposte`, 2026-12-23, user; replaced Feedback the same day) | **every 3 enemy missiles this ship defeats** (shot down by its point defense or an interceptor, `Projectile._check_hits`; pulled onto its flares, `Battle.deploy_flares`) gives 1 charge back (`core_refund_every` 3, `Ship.on_missile_defeated`, `Ship.core_counters`); since the charge pool (2026-12-23) the charge goes into the pool, which refunds may take past its 10 up to 20 (`core_overcharge`; recharge never adds past 10; the HUD's pool row shows the extra as accent-coloured pips). Before the pool it went to every charge gear, each up to 2x its maximum. **Cost:** the pool recharges x0.5 (`core_gear_recharge`, `Ship.pool_rate`; cooldowns aren't touched). **No interceptor loop** (user: ships could spam interceptors infinitely): a kill spends 1 charge and a refund needs 3 kills, so interceptors alone always lose charges; refunds only come as fast as the opponent launches missiles. Against an opponent without missiles it is only the cost |
+| ~~Feedback~~ (`core_feedback`, 2026-12-22 to 2026-12-23) | every 20 damage dealt gave 1 charge back to all charge gear (it counted damage taken at first), building up to 2x capacity; a cost was added on 2026-12-23 (every 20 damage taken removed 1 charge; letting that go below 0 was started and reverted the same day). **Replaced by Riposte** (user): rules triggered by Integrity going up or down don't fit a game with a fast time to kill that is won by countering rather than tanking; few hits land, so the count barely plays out and mostly snowballs. Rejected costs: no trickle recharge, overcharge decay, slower hardpoint recharge |
+| Glass (`core_glass`, 2026-12-22, user; first version removed the same day, back with a new rule) | **Untouched:** Integrity x0.5 (`hull_multipliers`; Harrow 80); while Integrity is full, main drive, RCS and recharge (hardpoints and gear; tooltip says so since the same day, user) x1.5 (`core_untouched`, `Ship.glass_intact`); any damage turns it off; it would come back at full Integrity, but no damage control reaches full (Repair Drones stop at 70%, Emergency Patch at +40), so in practice the first hit ends it for the fight. (Letting repairs reach full for Glass was started and cancelled the same day, user.) HUD: the `GLASS` module line on both halves. First version: Integrity x0.5, every 20 damage dealt gave 1 charge back (now Feedback's rule); "plain buffs" were considered and rejected (pillar 5) |
 | Surge (`core_surge`) | main drive x0.7 (`hull_multipliers`); coasting builds a charge to 1 over 2 s (4 s until 2026-12-22, user), burning spends it over 1.5 s; main drive x(1 + 6.143 x charge) (up to x5 overall, user; was x1.857 for x2, x1.43 for x1.7). With Pulse: the first pulse spends the whole surge at once (up to a 5x dash), and holding the drive between pulses doesn't drain it |
 
 A gear charge given back goes to every charge gear (capped at its maximum); with a Shared rack the
@@ -207,17 +208,17 @@ RCS and recharge while charged, 0.7x once drained (0.006 / s idle, 0.04 / s at f
 recharge 0.7x while burning, 1.3x coasting; Volatile: 1.25x thrust, RCS and turning, a hit under 50%
 Integrity cut the drive and RCS for 0.8 s.
 
-- **Visible in play** (`hud.md`): event lines on both halves: `Capacitor` with pips (then
-  `Capacitor drained`), `Surge` with pips while built up (no percentages in the battle HUD), `Recharge fast` / `Recharge slow` for
-  Split, `Core scram` with pips.
-- **AI** (`ai.md`): each personality weights the cores (Brawler and Bulwark Feedback, Dancer Surge or Glass, Jouster Surge, Marksman mostly Standard); the AI doesn't yet play to its core
+- **Visible in play** (`hud.md` "Module lines", 2026-12-23): a line under the Integrity number on both
+  halves (`hud.md` "Module lines"): `SURGE` (pips), `RIPOSTE` (pips toward the next charge;
+  flashes on a refund), `GLASS` (`INTACT` / `BROKEN`); Standard shows none. (Event lines until 2026-12-23.)
+- **AI** (`ai.md`): each personality weights the cores (Brawler and Bulwark Riposte, Dancer Surge or Glass, Jouster Surge, Marksman mostly Standard); the AI doesn't yet play to its core
   (e.g. coasting to build a surge), it just flies with it.
 - Not built: a bigger death blast for Volatile (proposed with it).
 - Checked: compiles; replay + rewind tests MATCH on seed 3 with each core; a debug print showed each
   rule running (Reserve, now Capacitor, draining, Surge building and spending, Split switching, Volatile's boost).
   Balance not measured.
 
-## Damage control and Charge rack (2026-12-15, user)
+## Damage control and Charge rack (2026-12-15, user; rack redone on the charge pool 2026-12-23)
 Both pass the visibility rule: the Integrity number climbs or jumps back; the charge pips show
 how many charges there are and how fast they refill.
 - **Damage control** (`Ship._update_damage_control`, `Ship.take_damage`; `ModuleDef` "Damage
@@ -226,10 +227,24 @@ how many charges there are and how fast they refill.
 |---|---|
 | Repair Drones (`dc_repair`; Repair Crews until 2026-12-20, renamed because crews can't leave their seats in combat, see `lore.md` "Crew"; **default** since 2026-12-15, user; Standard `dc_standard` removed the same day) | after 6 s without a hit (`Ship.since_hit`), Integrity climbs 3 / s up to 70% of max (no Integrity cost since 2026-12-15, user; was x0.85) |
 | Emergency Patch (`dc_patch`) | the first time a hit leaves the ship alive below 30% of max, +40 at once (`Ship.patch_time`, once per battle; no Integrity cost since 2026-12-15, user; was x0.9) |
-  HUD: a `Repairing` event line while repairs run and `Emergency patch` for 2 s after it fires,
-  on both halves (green on yours, amber on the target's); the Integrity number flashes as usual.
-- **Charge rack** (`Ability.charge_bonus` / `recharge_scale`, set by `Ability.list_for` from
-  `Ship.charge_rack`; affects charge abilities only: interceptors, flares):
+  HUD: a module line on both halves (`hud.md` "Module lines", 2026-12-23; event lines before):
+  `REPAIR` `ON` / seconds to start / `CAP`, `PATCH` `RDY` / `USED`; the Integrity number flashes as usual.
+- **Charge rack — redone on the charge pool 2026-12-23** (user; `abilities.md` "Charge pool"): each
+  option is a rule for the ship's one pool. Removed earlier the same day when the pool came in
+  (Shared had become the base rule), then rebuilt from these suggestions (user picked Cycle and
+  Overdraft; Sequencer (a cheaper use right after a different gear), Dynamo (recharge only while the
+  main drive burns) and Split (separate Cells and defence pools) were not picked).
+| Module (id) | Rule |
+|---|---|
+| Standard (`rk_standard`, default) | the pool as is: 10, one back every 4 s |
+| Cycle (`rk_cycle`) | **no trickle recharge**; the whole pool comes back 10 s after the last gear use (`rk_cycle_time`, `Ship.rack_idle`, counted at the pool's recharge rate so cores apply; Riposte's extra is kept). HUD: the pool count shows the seconds to the refill |
+| Overdraft (`rk_overdraft`) | gear may take the pool **down to -4** (`rk_debt`; a use needs the pool at 0 or more and at most 4 in debt after it, `Ability.debt` / `affordable`); **no gear while it is below 0**, and it recharges **x0.5** meanwhile (`rk_debt_recharge`, `Ship.pool_rate`). HUD: debt as filled pips in the bad colour and a negative count |
+  `Ship.seconds_to_afford` gives the gear rows their seconds under each rule. AI weights: Brawler
+  Overdraft 2 / Standard 1, Jouster Cycle 2 / Standard 1, Dancer Standard 2 / Overdraft 1, Bulwark
+  and Marksman Standard 2 / Cycle 1; the AI doesn't plan around the rule (it spends into debt when
+  `ready()` allows). Checked: replay and rewind MATCH with each; a debug print showed Overdraft
+  going to -1.1 and Cycle spending down to 0. Not tuned.
+  The per-gear racks before the pool (history):
 | Module (id) | Effect |
 |---|---|
 | Standard (`rk_standard`) | nothing |

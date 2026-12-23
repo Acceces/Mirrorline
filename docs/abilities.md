@@ -29,6 +29,46 @@ spinal gun is on the lead while it charges. (For a while it auto-fired at hit od
 (was middle mouse; `controls.md`). Fire groups and manual fire were removed the same day.
 AI ships are unchanged (`ai_fire_all`).
 
+## Charge pool (2026-12-23, user)
+**All gear draws from one pool of charges per ship**, and each gear costs a number of charges per
+use. It replaced each charge gear's own charges and recharge and the cooldowns of Missile Swarm and
+Engine Overburn (user: "a shared pool of charges that can be spent on any gear, different gear has
+different charge cost"; it came out of making all gear charge-based, the same day). Every use is
+now a trade: a Swarm can leave too little for the flares against the counter-swarm.
+- **Pool:** `Ability.POOL_MAX` 10 charges, full at the start, one back every `Ability.POOL_RECHARGE`
+  4 s (`Ship.charge_pool`, `Ship.pool_rate`: x the core's recharge, Glass untouched x1.5, Riposte
+  x0.5). Riposte's refunds may take it past 10, up to 20 (`core_overcharge`); recharge never does.
+  Each `Ability.pool` mirrors it (`Ship.mirror_pool`) so `ready()` and the HUD read it.
+- **Costs** (`cost` in `Ability.DEFS`): Thruster Overburn 1, Interceptors 2 (1 at first), Kick 2,
+  Reactive Plating 2, Engine Overburn 3, Flares 4 (1, then 3), Missile Swarm 4 (changes by the
+  user the same day). A use
+  needs the whole cost (`affordable()`).
+- **Interceptors launch a salvo of 3 per use** (`Ability.INTERCEPTOR_SALVO`, user, same day; one per
+  use since 2026-12-09): each at the nearest missile no interceptor claims yet; with fewer inbound,
+  the rest double up on the first. One launch sound per salvo. Interceptors cost 2 since the same
+  day (user), so with Riposte (a charge back per 3 missiles defeated) a full salvo of kills pays
+  back only half its cost (at 1, it paid for itself).
+- **Cooldowns** stay only as the gap between uses (`CHARGE_GAP` 0.15 s; Swarm 1 s, its 0.8 s launch;
+  Thruster Overburn 1.5 s, its burn); Engine Overburn still can't go while it runs or the drive is cold.
+- **Repeats:** a second copy of a gear in another slot adds nothing but a key; the AI's kit no longer
+  repeats gear while another option is left (`Personality.roll_kit`). The player's slots still allow it.
+- **Charge rack modules** were removed with it (Standard, Shared, Cycle; user: "we'll re implement
+  charge racks later") and **redone the same day as pool rules** (`modules.md` "Charge rack"):
+  Standard, Cycle (no trickle, the whole pool back 10 s after the last use), Overdraft (down to -4,
+  no gear and x0.5 recharge below 0).
+- **Loadout tooltips:** each gear notes "Costs N charges"; the GEAR heading's tooltip gives the pool
+  ("10 charges, one back every 4 s"). The rack-written "N charges" / "One charge back every X s"
+  lines below went with the racks.
+- **HUD** (`hud.md`): a pool row above each gear column; each gear row shows RDY / ON / seconds until
+  the pool can pay for it, and its cost as pips. **Sound:** the charge tick plays per pool charge back,
+  the ready sound at most once a frame.
+- **AI** (`ai.md`): the same decisions, read from the pool; Swarm and Engine Overburn keep
+  `AIController.POOL_RESERVE` (4, following Flares' cost; 2 at first) back for a Flares or a Kick unless hurt.
+- **Replays:** `Ship.charge_pool` is a ship variable (rewind snapshots). Checked: replay and rewind
+  MATCH on three seeds.
+Costs and the pool size are first numbers, not tuned. The per-gear charge numbers in the tables
+below are history.
+
 ## Abilities (`scripts/battle/ability.gd`, `Ship.abilities`, `Ship.ability_requests`)
 **Removed 2026-12-08 (user): Jammer, Coolant Ejection and Hardpoint Overclock**, together with
 all heat mechanics (`ships.md`). Three abilities remain (Interceptors, Flares, Missile Swarm),
@@ -36,7 +76,7 @@ exactly one per slot, so the Wildcard's ability roll always gives all three. The
 (jammer hum, overclock whine, coolant vent, overheat alarm) went too. The rows and the Jammer
 section below are kept as history.
 
-**Gear tooltips** (consistency pass, 2026-12-20, user): a charge gear's "N charges" and "One charge
+**Gear tooltips** (consistency pass, 2026-12-20, user; replaced by "Costs N charges" with the charge pool, 2026-12-23): a charge gear's "N charges" and "One charge
 back every X s" lines are written by the skirmish menu from the fitted charge rack (Shared: "Uses the
 rack's 8 shared charges"; Cycle: "All back 10 s after the last use", 2026-12-22) (the same sums as
 `Ability.max_charges` / `recharge_time`); they were fixed texts in `Ability.DEFS`, wrong whenever a
@@ -95,10 +135,10 @@ the swarm) spends nothing.
 
 | Ability | Duration | Cooldown | Effect |
 |---|---|---|---|
-| **Interceptors** (2026-12-07) | — | 5 charges, one back every 9 s, **0.15 s between uses** (`Ability.CHARGE_GAP`, 2026-12-17; 0.3 s from 2026-12-09, none 2026-12-08) | **One per press** (2026-12-09, user): a press launches one interceptor at the nearest incoming missile no interceptor has claimed yet; **holding** the key launches another every 0.15 s (the gap) while missiles are inbound and charges last (`Ship._update_abilities`). The AI launches one per decision (every reaction time) while its interceptor condition holds. (2026-12-08 to 12-09 it was a **salvo**: one press launched at every unclaimed incoming missile at once.) A missile the guns are already shooting at still gets one (only an interceptor's claim blocks another, `Battle.interceptor_target`). An interceptor that reaches its missile (60 m proximity warhead) **always kills it** (2026-12-08; was 65%). It re-targets if its missile is destroyed first |
+| **Interceptors** (2026-12-07; **3 per use, cost 2 from the charge pool since 2026-12-23**) | — | 5 charges, one back every 9 s, **0.15 s between uses** (`Ability.CHARGE_GAP`, 2026-12-17; 0.3 s from 2026-12-09, none 2026-12-08) | **One per press** (2026-12-09, user): a press launches one interceptor at the nearest incoming missile no interceptor has claimed yet; **holding** the key launches another every 0.15 s (the gap) while missiles are inbound and charges last (`Ship._update_abilities`). The AI launches one per decision (every reaction time) while its interceptor condition holds. (2026-12-08 to 12-09 it was a **salvo**: one press launched at every unclaimed incoming missile at once.) A missile the guns are already shooting at still gets one (only an interceptor's claim blocks another, `Battle.interceptor_target`). An interceptor that reaches its missile (60 m proximity warhead) **always kills it** (2026-12-08; was 65%). It re-targets if its missile is destroyed first |
 | **Jammer** (2026-12-07) | 20 s | 50 s | Missiles homing on the ship turn at 15% of their normal rate (see below): a sideways main-drive burn dodges them; holding course or RCS jinks don't |
 | **Missile Swarm** (2026-12-07) | 0.8 s | 35 s | Ripples out **14 small, fast missiles** (12 damage each, `data/weapons/swarm_missile.tres`, hidden) at the target in pairs 0.1 s apart: a burst that saturates APS, interceptors and flak |
-| **Flares** | 5 s | 3 charges, one back every 20 s (0.15 s between uses since 2026-12-17, was 1 s; 2026-12-07, was a 20 s cooldown) | Sprays ~44 decoys (`Decoy`): a burst of 8 on activation (the ones missiles get pulled onto), then 3 every 0.12 s for 1.4 s, fanned mostly backward and sideways at 120-300 m/s with a slight curl. Look (2026-12-07, like real flares): a hot point ~2 px across at any range (no bloom ball; they were far too bright in replays) with a thin fading trail drawn in the launching ship's frame, so the fan of arcs reads. Since 2026-12-08 (user) they burn **orange** (`Decoy.COLOR`) with bloom (glow energy 7, ~3 px point) and a small flickering **lens flare** each (`LensFlares`, strength 0.28, fading with the pellet); the deploy flash is orange too. **Distance fade** (2026-12-08, user: "very distracting when viewed from longer distances": ~44 blooming pellets merged into one glowing cloud far away): by metres per pixel at the pellet (`Decoy.NEAR_PX` 0.2 -> `FAR_PX` 1.0), the glow drops from energy 7 to 3.5 (over the 1.2 bloom threshold: a modest halo; 2 was too faint to tell from projectiles), the point shrinks from ~3 px to ~2 px, the trail dims to 50% and the lens flare drops to 30% (`Decoy.near_k`, `flare_k()`; user: keep "just a little bit of bloom and lens flare" far away). Each missile homing on the ship has a 70% chance to re-target a decoy; it passes it and misses (greys out, self-destructs). Flares no longer block launches at the ship (removed 2026-12-07, user; for a while they stopped every missile launcher and the swarm for 5 s). Interceptors and guns ignore decoyed missiles |
+| **Flares** (**cost 4 from the charge pool since 2026-12-23**) | 5 s | 3 charges, one back every 20 s (0.15 s between uses since 2026-12-17, was 1 s; 2026-12-07, was a 20 s cooldown) | Sprays ~44 decoys (`Decoy`): a burst of 8 on activation (the ones missiles get pulled onto), then 3 every 0.12 s for 1.4 s, fanned mostly backward and sideways at 120-300 m/s with a slight curl. Look (2026-12-07, like real flares): a hot point ~2 px across at any range (no bloom ball; they were far too bright in replays) with a thin fading trail drawn in the launching ship's frame, so the fan of arcs reads. Since 2026-12-08 (user) they burn **orange** (`Decoy.COLOR`) with bloom (glow energy 7, ~3 px point) and a small flickering **lens flare** each (`LensFlares`, strength 0.28, fading with the pellet); the deploy flash is orange too. **Distance fade** (2026-12-08, user: "very distracting when viewed from longer distances": ~44 blooming pellets merged into one glowing cloud far away): by metres per pixel at the pellet (`Decoy.NEAR_PX` 0.2 -> `FAR_PX` 1.0), the glow drops from energy 7 to 3.5 (over the 1.2 bloom threshold: a modest halo; 2 was too faint to tell from projectiles), the point shrinks from ~3 px to ~2 px, the trail dims to 50% and the lens flare drops to 30% (`Decoy.near_k`, `flare_k()`; user: keep "just a little bit of bloom and lens flare" far away). Each missile homing on the ship has a 70% chance to re-target a decoy; it passes it and misses (greys out, self-destructs). Flares no longer block launches at the ship (removed 2026-12-07, user; for a while they stopped every missile launcher and the swarm for 5 s). Interceptors and guns ignore decoyed missiles |
 | **Reactive Plating** (2026-12-17, user; id `reactive_plating`, Countermeasures) | 2 charges, one back every 25 s; armed 3 s; 0.15 s between charges (3 s until 2026-12-18) | Arms explosive plates: for 3 s every hit loses `Ability.REACTIVE_CUT` (70%) after armour until the plates have absorbed `REACTIVE_ABSORB` (60) damage, then they are spent (`Ship.plating_left`, `plating_absorb_left`, `Ship.take_damage`): about two railgun slugs, or most of a swarm wave's first hits; a spent plate can be followed by the second charge at once. **Until 2026-12-18** it answered only the next hit of 30+ damage and was spent by it (user, after the fight logs: a plating kit had no answer to a swarm; four of the user's swarms did 144-185 damage each against one). A white blast and plate fragments at each hit it cuts, scaled by the damage taken off (`Battle.on_plating`). HUD event word "armed". AI: armed with a railgun dodge when no Kick is ready, against a heavy missile under 1.2 s out when no Kick is ready, and against a wave of `PLATING_WAVE` (3) missiles arriving within 1.2 s |
 | **Coolant Ejection** | 1.5 s | 25 s | Removes 70% of heat capacity over 1.5 s (white coolant spray); brings an overheated ship back fast |
 | **Hardpoint Overclock** | 8 s | 30 s | Fire rate and railgun charge speed x1.6 (lasers: damage x1.6); heat per shot x1.5 plus 6% of heat capacity per second |
@@ -120,8 +160,7 @@ the Rival's pilot cells (`Ability.cells_for_pilot`) don't include it. Sound `tor
 
 ## Boosters (2026-12-15, user)
 Strap-on rockets for one hard push, all acting on the ship itself: **no deployables** (user: mines,
-floating plates and other things left in space are useless at this scale and speed). Charge gear
-(Kick) follows the charge rack module. Numbers in `Ability` (`KICK_DV`,
+floating plates and other things left in space are useless at this scale and speed). Kick and Thruster Overburn cost 2 / 1 charges and Engine Overburn 3 from the charge pool (2026-12-23, above). Numbers in `Ability` (`KICK_DV`,
 `OVERBURN_MULT`, `OVERBURN_COLD`); state on `Ship` (`boost_dir`, `overburn_left`,
 `drive_cold_left`, saved in rewind snapshots as ship variables).
 | Gear | Uses | Effect |

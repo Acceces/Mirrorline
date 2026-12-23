@@ -106,10 +106,15 @@ func roll_kit(rng: RandomNumberGenerator, skill: SkillLevel = null) -> Dictionar
 	var gear := {}
 	for cat: String in gear_weights:
 		var got: Array = []
+		# No repeats while another option is left (2026-12-23: all gear draws from one charge
+		# pool, so a second copy of a gear adds nothing).
+		var left: Dictionary = (gear_weights[cat] as Dictionary).duplicate()
 		for i in int(h.ability_slots.get(cat, 0)):
-			var gid := pick(gear_weights[cat], rng)
+			var gid := pick(left, rng)
 			if gid != "":
 				got.append(gid)
+				if left.size() > 1:
+					left.erase(gid)
 		gear[cat] = got
 	# Safe kit (SkillLevel.safe_kit, Elite and Ace): a railgun dodge in the booster slot (re-picked
 	# between Kick and Thruster Overburn by this personality's weights) and an Interceptors rack.

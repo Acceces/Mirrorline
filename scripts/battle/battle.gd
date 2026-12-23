@@ -829,7 +829,8 @@ func _spawn_player() -> void:
 	player.setup(self, hull, config.get("loadout", hull.default_loadout), config.get("pd_modes", {}), PLAYER_TEAM, hull.display_name, Ship.module_list(config.get("modules", {})), int(config.get("armour_thickness", 0)))
 	add_child(player)
 	player.auto_fire = true
-	player.abilities = Ability.list_for(hull, config.get("abilities", {}), player.charge_rack)
+	player.abilities = Ability.list_for(hull, config.get("abilities", {}))
+	player.mirror_pool()
 	player.global_position = Vector3.ZERO
 	player.desired_basis = player.global_basis
 	ships.append(player)
@@ -868,7 +869,8 @@ func _spawn_enemies() -> void:
 		s.name = "Enemy%d" % n
 		var label := "%s-%d" % [pilot.display_name.to_upper(), n]
 		s.setup(self, pers.get_hull(), kit["loadout"], kit["pd_modes"], ENEMY_TEAM, label, Ship.module_list(kit["modules"]), int(kit.get("armour_thickness", 0)))
-		s.abilities = Ability.list_for(pers.get_hull(), kit["abilities"], s.charge_rack)
+		s.abilities = Ability.list_for(pers.get_hull(), kit["abilities"])
+		s.mirror_pool()
 		print("[Battle] %s kit: PD %s | gear %s | modules %s | armour thickness %d" % [label, str(kit["pd_modes"]), str(kit["abilities"]), str(kit["modules"]), int(kit.get("armour_thickness", 0))])
 		add_child(s)
 		var reach := maxf(_engage_range(player), _engage_range(s))
@@ -1063,13 +1065,14 @@ func interceptor_target(ship: Ship) -> Projectile:
 
 
 ## Interceptors ability: one interceptor out of the ship toward `threat` (it claims it).
-func launch_interceptor(ship: Ship, threat: Projectile) -> void:
+## `sound`: the launch sound (once per salvo).
+func launch_interceptor(ship: Ship, threat: Projectile, sound := true) -> void:
 	var def := GameDB.get_weapon("interceptor_missile")
 	var dir := ((threat.global_position - ship.global_position).normalized() + FireControl.random_unit() * 0.3).normalized()
 	var pos := ship.global_position + dir * ship.radius() * 0.6
 	spawn_projectile(def, ship, pos, ship.velocity + dir * def.missile_launch_speed, threat)
 	threat.pd_claims += 1
-	if audio:
+	if audio and sound:
 		audio.ability_used(ship, "interceptors")
 	var st := _team_stats(ship.team)
 	st["shots"][def.id] = int(st["shots"].get(def.id, 0)) + 1
@@ -1105,6 +1108,7 @@ func deploy_flares(ship: Ship) -> void:
 		if p.alive and p.is_missile and not p.missed and p.target == ship:
 			if rng.randf() < Ability.FLARE_DECOY_CHANCE:
 				p.target = made[rng.randi() % made.size()]
+				ship.on_missile_defeated()  # Riposte core
 
 
 ## Throws `n` flares out of the ship's dispensers: fanned mostly backward and to the sides,

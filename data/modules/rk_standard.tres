@@ -8,6 +8,6 @@ id = "rk_standard"
 display_name = "Standard"
 short_name = "STANDARD"
 group = "charge_rack"
-description = "Standard charge rack."
+description = "A standard charge rack with no modifications."
 pros = PackedStringArray()
 cons = PackedStringArray()

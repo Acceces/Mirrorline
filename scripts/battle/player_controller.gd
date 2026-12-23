@@ -131,8 +131,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					ship.ability_requests.append(i)
 				if i < ship.abilities.size() and ship.abilities[i].ready():
 					any_ready = true
-				elif i < ship.abilities.size() and ship.abilities[i].charges >= 1.0:
-					# Charges left, only the short gap between uses (Ability.CHARGE_GAP) running:
+				elif i < ship.abilities.size() and ship.abilities[i].affordable():
+					# Enough charges, only the short gap between uses (Ability.CHARGE_GAP) running:
 					# remember the press so a quick second tap isn't lost (2026-12-17, user).
 					_buffered[i] = PRESS_BUFFER
 					any_ready = true
@@ -170,7 +170,7 @@ func tick(dt: float) -> void:
 	# Buffered presses ask every step until they go off or expire (PRESS_BUFFER).
 	for i: int in _buffered.keys():
 		_buffered[i] = float(_buffered[i]) - dt
-		var gone: bool = i >= ship.abilities.size() or ship.abilities[i].charges < 1.0
+		var gone: bool = i >= ship.abilities.size() or not ship.abilities[i].affordable()
 		if float(_buffered[i]) <= 0.0 or gone:
 			_buffered.erase(i)
 		elif ship.abilities[i].ready():

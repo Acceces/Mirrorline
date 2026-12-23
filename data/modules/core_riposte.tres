@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ModuleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/module_def.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+id = "core_riposte"
+display_name = "Riposte"
+short_name = "RIPOSTE"
+group = "core"
+description = "Turns defeated enemy missiles into gear charges."
+pros = PackedStringArray("Every 3 enemy missiles your point defense, interceptors or flares defeat give 1 charge back", "Can build the charge pool up to 2x")
+cons = PackedStringArray("0.5x charge recharge")
+core_kind = "riposte"
+core_refund_every = 3.0
+core_gear_recharge = 0.5

@@ -229,6 +229,7 @@ func _apply_swap() -> void:
 		return
 	if is_instance_valid(_shown):
 		_shown.queue_free()
+	Sfx.claim_old_scene()
 	add_child(_current)
 	_shown = _current
 	Sfx.scene_changed()

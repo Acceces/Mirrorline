@@ -17,9 +17,11 @@ Opponents are built from two halves, picked separately (skirmish: two pickers, e
   aggression, caution, jinks, firing pickiness, variance (the style is re-rolled per battle as
   before, `PilotProfile.rolled`), and the **kit it assembles**: weights per module group and gear
   category, and a chance per turret of point defense mode. Cores (2026-12-20, `modules.md`
-  "Core"; set replaced 2026-12-22): Brawler Feedback 3 / Standard 1, Marksman Standard 2 / Glass 1 / Feedback 1,
-  Dancer Surge 2 / Glass 2 / Standard 1, Bulwark Feedback 2 / Standard 1, Jouster Surge 3 / Glass 1 / Feedback 1 /
-  Standard 1 (rolled last, so the other module rolls are unchanged). Every hardpoint gets the hull's weapon
+  "Core"; set replaced 2026-12-22): Brawler Riposte 3 / Standard 1, Marksman Standard 2 / Glass 1 / Riposte 1,
+  Dancer Surge 2 / Glass 2 / Standard 1, Bulwark Riposte 2 / Standard 1, Jouster Surge 3 / Glass 1 / Riposte 1 /
+  Standard 1 (rolled last, so the other module rolls are unchanged). Charge racks (2026-12-23, on the
+  charge pool, rolled after the core): Brawler Overdraft 2 / Standard 1, Jouster Cycle 2 / Standard 1,
+  Dancer Standard 2 / Overdraft 1, Bulwark and Marksman Standard 2 / Cycle 1. Every hardpoint gets the hull's weapon
   (one weapon per hardpoint type today), so the kit varies in modules, gear and PD modes.
 
 `Personality.make_pilot(skill)` combines the two into the `PilotProfile` the AI flies (so the AI
@@ -41,7 +43,7 @@ seeded from the battle seed, so a replay meets the same opponent. The kit prints
 |---|---|---|---|
 | Brawler | 2.5-6 km, loyal | aggression 0.9, caution 0.2, closes at 800 m/s, burns early | Pulse or Torch engine (Vector until 2026-12-22), Thick armour, Emergency Patch, Missile Swarm, Overburn; turrets mostly off PD |
 | Marksman | 15-22 km (22-32 until 2026-12-17), loyal | aggression 0.4, caution 0.7, railgun at 90% odds like every personality since 2026-12-17 (was any odds above 3%) | Torch, Repair Drones, Interceptors, Kick; turrets on PD |
-| Dancer | 6-14 km | jinks hard and often (strength 1.0 every 0.8-1.8 s) | Cold-gas (or Pulse; Vector until 2026-12-22), thin armour, Shared rack (Large until 2026-12-22), Kick |
+| Dancer | 6-14 km | jinks hard and often (strength 1.0 every 0.8-1.8 s) | Cold-gas (or Pulse; Vector until 2026-12-22), thin armour, (Shared rack until 2026-12-23, Large before), Kick |
 | **Jouster** (2026-12-17, user: "like my play style") | passes, out to 25 km | **jousts** instead of holding a band (`PilotProfile.joust`, `AIController._joust`): burns at the target until closing at `joust_speed` (3.5 km/s), leaning `JOUST_LEAN` (0.15) to a fresh side each run in so it goes by (~3 km closest) instead of through, coasts nose-on through the pass with guns firing, keeps going out to `joust_out` (25 km), then burns back; aggression 0.85, caution 0.3 | Torch or Pulse, Repair Drones, Interceptors and Missile Swarm, Kick or Overburn; turrets mostly on PD |
 | Bulwark | 8-15 km | aggression 0.5, caution 0.3 (breaks off late), steady | thick armour, Repair Drones, Interceptors; turrets on PD |
 
@@ -431,3 +433,14 @@ no longer saves a ship; it still breaks the railgun's lead.
 ## Debug autopilot
 `--autopilot` flies the player's Harrow with the **average pilot** profile. Balance numbers in
 `duels.md` come from duels against it (`--duel=<id> --autopilot`).
+
+## Charge pool budget (2026-12-23, user; `abilities.md` "Charge pool")
+All gear draws from one pool per ship. The AI's gear decisions read it: "a Kick left" is the pool
+holding a Kick's cost, "two Kicks" twice it (spare backward Kicks, Kicks against single missiles),
+"the last flare" one flare's cost, the plating's "spare charge" twice its cost, a target's
+interceptors "nearly out" under two launches' cost (a swarm opening), and a target's Swarm "ready
+soon" its pool plus `SWARM_SOON` s of recharge covering the Swarm's cost (`_target_kick` counts
+whole Kicks in the target's pool). Swarm and Engine Overburn only go if they leave
+`POOL_RESERVE` (4, following Flares' cost; 2, then 3, earlier the same day) for a Flares or a Kick, unless hurt (Overburn) (`_can_spend`). Kits don't
+repeat a gear while another option is left (`Personality.roll_kit`): a second copy adds nothing
+with one pool. Not tuned or measured.

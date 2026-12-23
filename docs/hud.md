@@ -21,13 +21,38 @@ ring, the target on the right, each half the mirror of the other (`_draw_half(sh
 text only for what needs a decision.
 - **Ring arcs** carry the constant values: per side, Integrity (left = you, right = the target).
   The inner heat arc was removed with heat, 2026-12-08.
+- **Module lines** (2026-12-23, user): lasting module state as plain text lines under each half's
+  Integrity number, by the ring, top to bottom core, engine, damage control (`_module_rows` /
+  `_module_line`). The value sits next to the ring, the full name outside it (8 px caps), mirrored
+  on the target's half; only modules whose state changes in a fight get a line, so a plain
+  loadout shows none. One readout per line: `SURGE`, `RIPOSTE` (enemy missiles defeated toward the next
+  gear charge; 3 pips, one per missile, user 2026-12-23) and `TORCH` (spool) are 5 solid pips; `GLASS` `INTACT` / `BROKEN`; `REPAIR` `ON`,
+  seconds until repairs start, or `CAP` at the 70% cap; `PATCH` `RDY` / `USED`. Active lines in
+  the good colour (green on yours, amber on the target's), idle ones dim rather than vanish (no
+  jumping lines). Lines flash only on events you'd act on (`_mod_event`): a Riposte refund (good
+  colour; Feedback's refund or drain until it was replaced the same day), Glass breaking, the patch firing,
+  repairs starting; Torch never flashes. The gear column moved out to make room (`CHIP_GAP` 96 ->
+  114). First version, the same day: chip-sized boxes with three-letter codes (`FBK`, `TRC`)
+  stacked above the gear column; they read as more gear, the codes were unfamiliar, each row
+  had a number and pips competing, and Torch flashed on every burn (user: hard to read mid-battle).
 - **Each half:** the ship's name (above the top of the ability chip column since 2026-12-17, user: long opponent names like VETERAN BRAWLER-1 ran into the chips); its Integrity as one large number (tinted by health); (the
   engine module readout under it, 2026-12-09, was removed 2026-12-15, user); (APS pips removed with APS, 2026-12-09); an **event list** that appears only when something happens (`_half_events`);
   a **vertical column** of compact **ability chips** just outside the name / Integrity block
   (key 1 on top; event lines start below the last chip, however many there are), 68 px each (key and a three-letter code from
   `Ability.abbr()`: INT, FLR, SWM, JAM, CLT, OVC; then RDY / seconds; a hairline bar; your
   chips carry the 1-3 keys). Narrowed from a 114 px row on user feedback, then stacked vertically.
-  **Charge pips** (2026-12-07, user mock-up; replaced the `n/5` text): charge abilities
+  **Charge pool** (2026-12-23, user; `abilities.md` "Charge pool"): a **pool row** right above each
+  gear column (`_pool_row`): 10 slim pips across the column's width, filling from the ring side
+  outward (the one refilling from the bottom), charges past 10 (Riposte) as extra accent pips
+  further out, and the whole count on the outer side; it flashes when it changes by a whole charge. With an
+  Overdraft rack the debt shows as filled pips in the bad colour and a negative count; with a Cycle
+  rack the count carries the seconds to the refill (`Ship.seconds_to_afford`, which also gives the
+  gear rows their seconds).
+  Each gear row reads `RDY`, `ON` while it runs, or the **seconds until the pool can pay for it**
+  (muted on yours, green on the target's: an opening), its hairline bar the pool toward its cost,
+  and its **cost as pips** on the outer side, filled as far as the pool covers it (`_cost_pips`).
+  The per-gear charge pips below were replaced by it.
+  **Charge pips** (2026-12-07, user mock-up; replaced the `n/5` text; replaced by the cost pips 2026-12-23): charge abilities
   (interceptors, flares) draw one slim bar per charge on the chip's outer side (left of yours,
   right of the target's), filled per charge held, the refilling one filled from the bottom,
   missing ones outlined; they drain from the outer end toward the chip (left to right on
@@ -37,9 +62,8 @@ text only for what needs a decision.
   **progress pips** on the line's outer side (`_progress_pips`, same look as the charge pips;
   replaced the `CHARGING 66%` text 2026-12-15, user: no percentages in the battle HUD). (Reloading / empty lines went with magazines 2026-12-09, overheat lines with heat 2026-12-08.)
   **Both halves:** `Drive cold` with pips while Overburn's drive is cold (amber on yours, green
-  on the target's; 2026-12-15, `abilities.md` Boosters). The core (2026-12-20, `modules.md` "Core"; set replaced 2026-12-22):
-  `Surge` with pips while built up, `Feedback` with pips toward the next gear charge (damage dealt), `Glass intact` while a Glass core's bonus is on (good
-  colours on yours, threat colours on the target's).
+  on the target's; 2026-12-15, `abilities.md` Boosters). (Core and damage-control lines moved to
+  the module rows, below, 2026-12-23.)
   **The target's:** threats in red (railgun charging; an ability active, or `<ability> launched` (`fired` for Kick)
   for 2 s after any activation, so instant ones like interceptors also get a line and its blip:
   every enemy ability use pings, 2026-12-09 user; `Ability.announce_left`), openings in green

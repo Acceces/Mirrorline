@@ -62,6 +62,14 @@ fade), waits 0.15 s for reverb tails, and ramps Game back up over 0.2 s. `Sfx.le
 midpoint) keeps the old `BattleAudio` quiet. Sounds the new scene starts during the fade are
 only quieter for a moment, not stopped.
 
+**Spill fix** (2026-12-23, user: battle sounds sometimes ran on into the loadout screen): the
+old battle still runs one last frame after the midpoint clears `Sfx.leaving`, and one-shots it
+started then (an `autocannon_tail`, measured still playing at full volume 1 s into the loadout)
+weren't in the fade's snapshot. Now `BattleAudio.muted()` is also true once its battle is queued
+for deletion, and `main.gd` calls `Sfx.claim_old_scene()` at the midpoint, just before the new
+scene goes in: everything then playing on the game buses joins the fade's stop list (stopped at
+once if no fade is running). Checked: two battle exits, nothing playing 0.5 s after the switch.
+
 `Sfx` plays nothing in headless runs (tests): the dummy audio driver never mixes, so stopped
 playbacks were never released and showed up as leaked streams at exit.
 

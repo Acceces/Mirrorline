@@ -69,17 +69,21 @@ const DEFAULTS := {"engine": ["torch"], "core": ["core_standard"], "damage_contr
 @export var dc_patch_below := 0.3
 
 @export_group("Core")
-## Core behaviour (docs/modules.md "Core"): "" = Standard (no rule change), "feedback", "glass", "surge"
+## Core behaviour (docs/modules.md "Core"): "" = Standard (no rule change), "riposte", "glass", "surge"
+## ("feedback" until 2026-12-23: replaced by Riposte, user: damage-count rules don't fit)
 ## (2026-12-22, user: replaced Capacitor, Split and Volatile; Glass removed the same day). Ship._update_core and the
 ## damage hooks run it; static stat changes are hull_multipliers.
 @export var core_kind := ""
-## Feedback: every core_refund_every damage this ship deals gives 1 charge back to all charge gear.
+## Riposte (2026-12-23, user): every core_refund_every enemy missiles this ship defeats (point
+## defense, interceptors, flares) gives 1 charge back into the charge pool; the pool recharges
+## x core_gear_recharge otherwise.
 ## Glass ("untouched", 2026-12-22, user): thrust, RCS and recharge x core_untouched while Integrity is
 ## full (Integrity x0.5 by hull_multipliers).
 @export var core_untouched := 1.0
-@export var core_refund_every := 20.0
-## Feedback's charges may build up past a gear's capacity, to core_overcharge x its maximum
-## (2026-12-22, user); a Shared rack's pool the same.
+@export var core_refund_every := 3.0
+@export var core_gear_recharge := 1.0
+## Riposte's charges may build the pool up past its capacity, to core_overcharge x it
+## (2026-12-22, user).
 @export var core_overcharge := 2.0
 ## Surge: charge builds to 1 over core_build_time s of coasting and is spent over core_spend_time s
 ## of burning (or all of it on a Pulse drive's next pulse); main-drive thrust x (1 + core_surge_max x charge).
@@ -87,20 +91,15 @@ const DEFAULTS := {"engine": ["torch"], "core": ["core_standard"], "damage_contr
 @export var core_spend_time := 1.5
 @export var core_surge_max := 0.0
 
-@export_group("Charge rack rules")
-## Charge rack rules (2026-12-22, user; docs/modules.md "Charge rack"): "" = per-gear charges (Standard);
-## "shared": all charge gear draws from one pool of rk_pool charges, one back every rk_pool_recharge
-## s; "cycle": no trickle recharge, every charge back at once rk_cycle_time s after the last use.
-@export var rk_mode := ""
-@export var rk_pool := 8
-@export var rk_pool_recharge := 6.0
-@export var rk_cycle_time := 10.0
-
 @export_group("Charge rack")
-## Charge rack (2026-12-15, user): every charge ability (interceptors, flares) gets this many extra
-## charges (negative = fewer, never below 1) and its recharge time x `rk_recharge`.
-@export var rk_charges := 0
-@export var rk_recharge := 1.0
+## Charge rack (2026-12-23, user; redone on the charge pool, docs/modules.md "Charge rack"): a rule
+## for the ship's charge pool. "" = Standard; "cycle": no trickle recharge, the whole pool refills
+## rk_cycle_time s after the last gear use; "overdraft": gear may take the pool down to -rk_debt,
+## no gear while it is below 0, and it recharges x rk_debt_recharge meanwhile.
+@export var rk_mode := ""
+@export var rk_cycle_time := 10.0
+@export var rk_debt := 0
+@export var rk_debt_recharge := 1.0
 
 ## Armour thickness (2026-12-18, user; docs/modules.md): a 5-step setting, step -2..2 (index =
 ## step + 2). It scales Integrity (x THICKNESS_INTEGRITY; a damage multiplier until the same day,

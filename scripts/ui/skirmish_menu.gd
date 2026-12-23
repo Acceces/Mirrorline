@@ -181,7 +181,7 @@ func _build_ship_panel() -> ConsolePanel:
 	# 2026-12-22 (user: make it clear orange = gear) they sit together under one GEAR heading, in a
 	# group marked by an orange hairline down its left, each category a sub-heading.
 	_gear_section = ConsoleSection.new("Gear")
-	Tooltips.attach(_gear_section, Tooltips.compose("Activated with the number keys. Charge gear refills by the charge rack's rule."))
+	Tooltips.attach(_gear_section, Tooltips.compose("Activated with the number keys. All gear draws from one pool of charges.", [], ["%d charges, one back every %s s" % [Ability.POOL_MAX, InfoText._num(Ability.POOL_RECHARGE)]]))
 	vb.add_child(_gear_section)
 	var gear_box := MarginContainer.new()
 	gear_box.add_theme_constant_override("margin_left", 10)
@@ -784,29 +784,14 @@ func _refresh_all() -> void:
 		else:
 			opt.add_theme_color_override("font_color", UiStyle.TEXT)
 			var d: Dictionary = Ability.DEFS[aid]
-			# Only a real cooldown is worth a line (charge abilities list their recharge instead).
-			var cd_notes: Array = ["Cooldown %s s" % InfoText._num(float(d["cooldown"]))] if not d.has("charges") and float(d["cooldown"]) >= 2.0 else []
+			# Every gear costs charges from the ship's pool (2026-12-23, user; docs/abilities.md).
+			var n := int(d.get("cost", 1))
+			var cd_notes: Array = ["Costs %d charge%s" % [n, "" if n == 1 else "s"]]
 			var pros: Array = Array(d["pros"]).duplicate()
 			var cons: Array = Array(d["cons"]).duplicate()
-			if d.has("charges"):
-				# Charges and recharge with the fitted charge rack (2026-12-20: the fixed texts were
-				# wrong with Large or Quick), the same sums as Ability.max_charges / recharge_time.
-				var rack := GameDB.get_module(String((_current_modules().get("charge_rack", [""]) as Array)[0]))
-				var mode := rack.rk_mode if rack else ""
-				if mode == "shared":
-					# Shared rack (2026-12-22): the pool, not the gear's own charges.
-					pros.push_front("Uses the rack's %d shared charges" % rack.rk_pool)
-				else:
-					var n := maxi(int(d["charges"]) + (rack.rk_charges if rack else 0), 1)
-					pros.push_front("%d charge%s" % [n, "" if n == 1 else "s"])
-					if mode == "cycle":
-						cons.push_front("All back %s s after the last use" % InfoText._num(rack.rk_cycle_time))
-					else:
-						var rt := float(d["recharge"]) * (rack.rk_recharge if rack else 1.0)
-						cons.push_front("One charge back every %s s" % InfoText._num(snappedf(rt, 0.1)))
 			if aid == "swarm":
 				var sw := GameDB.get_weapon("swarm_missile")
-				cd_notes.push_front("%d missiles, damage %s each" % [Ability.SWARM_COUNT, InfoText._num(sw.damage if sw else 0.0)])
+				cd_notes.append("%d missiles, damage %s each" % [Ability.SWARM_COUNT, InfoText._num(sw.damage if sw else 0.0)])
 			Tooltips.attach(opt, Tooltips.compose(String(d["desc"]), pros, cd_notes, cons))
 	_hardpoint_section.set_count("FILLED %d / %d" % [filled, _weapon_opts.size()])
 	for pair: Array in [[_skill_cards, _skill], [_pers_cards, _personality]]:
