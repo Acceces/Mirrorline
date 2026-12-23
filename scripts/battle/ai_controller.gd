@@ -763,12 +763,9 @@ func _start_rail_dodge() -> void:
 	var nose_perp := ship.forward() - los * ship.forward().dot(los)
 	_dodge(los)
 	_dodge_left = _rail_dodge_len
-	# Thruster Overburn (2026-12-17): five times the thrusters through the dodge, which starts just
-	# before the shot. Reactive Plating when no Kick will take the shot away after it leaves.
+	# Thruster Overburn (2026-12-17), five times the thrusters through the dodge. (Reactive Plating,
+	# then the Pulse Laser went here instead when fitted, until both were removed 2026-12-23.)
 	_request("thruster_overburn")
-	var kk := ship.ability("kick")
-	if (kk == null or not kk.affordable()) and _plating_spare():
-		_request("reactive_plating")
 	var style := _engine_dodge()
 	# Sideways drift across the line of fire (relative to the shooter, 2026-12-19, fight logs: a
 	# Dancer's dodges all went the way it was already sliding, built up 2.5-3 km/s sideways and
@@ -859,22 +856,6 @@ func _use_abilities(t: Ship) -> void:
 					_flared[p.uid] = true
 	elif close >= (1 if hurt else pd + 1) and not ship.ability_active("flares") and rng.randf() < pilot.dodge_chance:
 		_request("flares")
-	# Reactive Plating against missiles about to hit (2026-12-17): a heavy one when no Kick is ready
-	# to break its lock, or a wave of PLATING_WAVE (since 2026-12-18 the plating takes 70% off
-	# every hit up to 60 damage, so it answers a swarm too).
-	var kick_ready := ship.ability("kick") != null and ship.ability("kick").ready()
-	if ship.plating_left <= 0.0:
-		var arriving := 0
-		var heavy_in := false
-		for p in battle.missiles:
-			if p.alive and p.is_missile and not p.missed and p.target == ship:
-				var to_p := p.global_position - ship.global_position
-				var closing := (p.velocity - ship.velocity).dot(-to_p.normalized())
-				if closing > 1.0 and to_p.length() / closing < 1.2:
-					arriving += 1
-					heavy_in = heavy_in or p.def.damage >= Ability.REACTIVE_MIN
-		if arriving >= PLATING_WAVE or (heavy_in and not kick_ready and _plating_spare()):
-			_request("reactive_plating")
 	if near_unclaimed > 0 and (near_unclaimed > pd or hurt or rng.randf() < 0.15):
 		_request("interceptors")
 	# Boosters: a backward Kick (away from the target) when closing 200 m/s faster than it ever
@@ -967,8 +948,6 @@ func _kick_missiles() -> void:
 ## Missiles in a wave worth the last flare charge, and inside the lock-break range worth a Kick
 ## (2026-12-17).
 const FLARE_WAVE := 4
-## Missiles arriving within 1.2 s worth arming the Reactive Plating for (2026-12-18).
-const PLATING_WAVE := 3
 const KICK_WAVE := 3
 
 
@@ -1035,24 +1014,6 @@ func _joust(dir: Vector3, rv: Vector3, dist: float) -> Vector3:
 const JOUST_LEAN := 0.15
 
 
-## Reactive Plating may go on a single shot or missile (2026-12-18, fight logs: an AI spent all its
-## plating on early railgun shots and met the player's swarm with none): not while the target's
-## Missile Swarm is ready within SWARM_SOON s unless it keeps a charge for the wave, or it is badly
-## hurt (Integrity at or below PRETURN_BELOW).
-func _plating_spare() -> bool:
-	var pl := ship.ability("reactive_plating")
-	if pl == null:
-		return false
-	if pl.pool >= float(pl.cost()) * 2.0 or ship.integrity <= ship.hull.max_integrity * PRETURN_BELOW:
-		return true
-	var t := ship.target
-	if t == null or not t.alive:
-		return true
-	var sw := t.ability("swarm")
-	if sw != null and t.charge_pool + SWARM_SOON * t.pool_rate() >= float(sw.cost()):
-		return false
-	return true
-const SWARM_SOON := 6.0
 ## A range-loyal personality whose band ends inside this (m) fights close (swarms in its band).
 const CLOSE_BAND_MAX := 8000.0
 

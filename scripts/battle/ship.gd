@@ -77,11 +77,9 @@ var _flare_spray_t := 0.0
 ## seconds the main drive stays cold after it.
 var boost_dir := Vector3.ZERO
 var overburn_left := 0.0
-## Thruster Overburn running (s left) and Reactive Plating armed (s left; 0 once a hit spent it).
+## Thruster Overburn running (s left). (Reactive Plating's plating_left / plating_absorb_left went
+## with it, 2026-12-23.)
 var thruster_overburn_left := 0.0
-var plating_left := 0.0
-## Damage the armed plating can still absorb (Ability.REACTIVE_ABSORB per arming).
-var plating_absorb_left := 0.0
 ## Armour thickness step -2..2 (ModuleDef.THICKNESS_*, 2026-12-18); set at setup.
 var armour_step := 0
 var drive_cold_left := 0.0
@@ -305,7 +303,6 @@ func _update_abilities(dt: float) -> void:
 			_swarm_left -= n
 			battle.launch_swarm(self, n)
 	thruster_overburn_left = maxf(thruster_overburn_left - dt, 0.0)
-	plating_left = maxf(plating_left - dt, 0.0)
 	if overburn_left > 0.0:
 		overburn_left -= dt
 		if overburn_left <= 0.0:
@@ -341,10 +338,10 @@ func _update_abilities(dt: float) -> void:
 					_flare_spray_left = Ability.FLARE_SPRAY_TIME
 					_flare_spray_t = Ability.FLARE_SPRAY_STEP
 				"interceptors":
-					# Ability.INTERCEPTOR_SALVO (3) per use since 2026-12-23 (user), each at the
-					# nearest unclaimed missile; with fewer missiles inbound the rest double up on
-					# the first. (One per use 2026-12-09 to 2026-12-23; a salvo at every unclaimed
-					# missile before.) Holding the key keeps launching while missiles are inbound.
+					# Ability.INTERCEPTOR_SALVO per use (1 at cost 1; 3 at cost 2 for part of
+					# 2026-12-23, user), each at the nearest unclaimed missile; with fewer missiles
+					# inbound the rest double up on the first. (A salvo at every unclaimed missile
+					# before 2026-12-09.) Holding the key keeps launching while missiles are inbound.
 					for k in Ability.INTERCEPTOR_SALVO:
 						var tk := battle.interceptor_target(self) if k > 0 else threat
 						battle.launch_interceptor(self, tk if tk != null else threat, k == 0)
@@ -366,9 +363,6 @@ func _update_abilities(dt: float) -> void:
 				"thruster_overburn":
 					thruster_overburn_left = float(a.def().get("duration", 1.5))
 					battle.on_thruster_overburn(self)
-				"reactive_plating":
-					plating_left = float(a.def().get("duration", 3.0))
-					plating_absorb_left = Ability.REACTIVE_ABSORB
 	ability_requests.clear()
 	boost_dir = Vector3.ZERO
 
@@ -633,15 +627,6 @@ func burn_dv(dt: float) -> float:
 func take_damage(amount: float, at: Vector3, _src: WeaponDef = null) -> float:
 	if not alive or amount <= 0.0:
 		return 0.0
-	# Reactive Plating: armed, it takes REACTIVE_CUT off every hit until it has absorbed
-	# REACTIVE_ABSORB (2026-12-18; until then only the next hit of 30+ damage), then it is spent.
-	if plating_left > 0.0 and plating_absorb_left > 0.0:
-		var cut := minf(amount * Ability.REACTIVE_CUT, plating_absorb_left)
-		amount -= cut
-		plating_absorb_left -= cut
-		if plating_absorb_left <= 0.001:
-			plating_left = 0.0
-		battle.on_plating(self, at, cut)
 	integrity -= amount
 	since_hit = 0.0
 	repairing = false

@@ -454,3 +454,10 @@ plain sum made kits booster-heavy: a Brawler rolled Overburn, Thruster Overburn 
 Swarm). Safe kits (Elite, Ace) still get a railgun dodge (Kick or Thruster Overburn by the
 personality's weights) and Interceptors, each replacing a rolled gear from the end of the list. Not
 tuned.
+
+## Reactive Plating and the Pulse Laser removed (2026-12-23, user; `abilities.md`)
+Reactive Plating and its AI rules (arming against heavy missiles or waves, `_plating_spare`,
+`PLATING_WAVE`, `SWARM_SOON`) were removed with it. For a day the armed railgun dodge armed the
+Pulse Laser instead of Thruster Overburn when fitted; the laser was removed too, so the dodge
+requests Thruster Overburn as before. The personalities' plating (then laser) weights were dropped.
+The plating notes above are history.

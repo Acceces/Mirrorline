@@ -36,8 +36,8 @@ const DEFS := {
 		"abbr": "INT",
 		"duration": 0.0,
 		"cooldown": CHARGE_GAP,
-		"cost": 2,  # 1 until 2026-12-23 (user, same day)
-		"desc": "Launches 3 interceptors at incoming missiles. Hold the key to keep launching.",
+		"cost": 1,  # 2 with 3-interceptor salvos earlier on 2026-12-23 (user); 1 per interceptor since
+		"desc": "Launches an interceptor at an incoming missile. Hold the key to keep launching.",
 		"pros": ["Always kills the missile it reaches"],
 		"cons": [],
 	},
@@ -108,23 +108,8 @@ const DEFS := {
 		"pros": [],
 		"cons": [],
 	},
-	# Reactive Plating (2026-12-17, user): armed for a few seconds, it takes REACTIVE_CUT off every
-	# hit until it has absorbed REACTIVE_ABSORB damage, then it is spent. Since 2026-12-18 (user,
-	# after the fight logs: a plating kit had no answer to a swarm; it used to answer only the next
-	# hit of 30+ damage).
-	"reactive_plating": {
-		"category": "countermeasures",
-		"name": "Reactive Plating",
-		"short": "PLATING",
-		"abbr": "RPL",
-		"event": "armed",
-		"duration": 3.0,
-		"cooldown": CHARGE_GAP,  # 3 s until 2026-12-18: a spent plate can be followed at once
-		"cost": 2,
-		"desc": "Arms explosive plates that cut every hit to 0.3x damage for 3 s, up to 60 damage absorbed.",
-		"pros": [],
-		"cons": [],
-	},
+	# (Pulse Laser, 2026-12-23, user: replaced Reactive Plating, removed the same day, user.)
+
 }
 ## Boosters: Kick's push (m/s; Retro, removed 2026-12-17, cancelled up to 400); Overburn's main-drive
 ## multiplier and the seconds the drive stays cold after it.
@@ -136,12 +121,6 @@ const KICK_DV := 300.0
 const THRUSTER_OVERBURN_MULT := 6.0
 ## ...and its turn rate and turn acceleration multiplier (2026-12-17, user).
 const THRUSTER_OVERBURN_TURN := 2.0
-## Reactive Plating: the share of each hit it takes away, and the most damage one arming absorbs.
-## (Until 2026-12-18 it answered only the next hit of REACTIVE_MIN or more.)
-const REACTIVE_CUT := 0.7
-const REACTIVE_ABSORB := 60.0
-## A missile this heavy is worth arming the plating for on its own (AIController).
-const REACTIVE_MIN := 30.0
 const OVERBURN_MULT := 4.0  # 2.0 until 2026-12-17 (user: quadruple)
 const OVERBURN_COLD := 3.0
 ## Kick breaks the lock of every missile homing on the ship within this range: the
@@ -149,8 +128,8 @@ const OVERBURN_COLD := 3.0
 const BOOST_LOCK_BREAK_RANGE := 3000.0
 ## Missile Swarm: missiles per activation, launched SWARM_STEP s apart in pairs.
 const SWARM_COUNT := 14
-## Interceptors launched per use (2026-12-23, user; 1 before).
-const INTERCEPTOR_SALVO := 3
+## Interceptors launched per use (1; 3 for part of 2026-12-23, user, then back to 1 at cost 1).
+const INTERCEPTOR_SALVO := 1
 const SWARM_STEP := 0.1
 
 ## Flares: an initial burst (the decoys missiles get pulled onto), then a spray of

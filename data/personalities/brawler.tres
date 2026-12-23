@@ -20,6 +20,6 @@ min_odds = 0.06
 railgun_min_odds = 0.9
 variance = 30
 module_weights = {"engine": {"orion": 3.0, "torch": 2.0}, "damage_control": {"dc_patch": 2.0, "dc_repair": 1.0}, "core": {"core_riposte": 3.0, "core_standard": 1.0}, "charge_rack": {"rk_stockpile": 2.0, "rk_standard": 1.0}}
-gear_weights = {"swarm": 1.5, "interceptors": 0.5, "flares": 0.67, "reactive_plating": 0.33, "overburn": 0.3, "kick": 0.6, "thruster_overburn": 0.1}
+gear_weights = {"swarm": 1.5, "interceptors": 0.5, "flares": 0.67, "overburn": 0.3, "kick": 0.6, "thruster_overburn": 0.1}
 pd_chance = {"dorsal": 0.5, "ventral": 0.5}
 armour_thickness_weights = {"-1": 1.0, "0": 3.0, "1": 2.0}

@@ -1326,18 +1326,6 @@ func on_thruster_overburn(ship: Ship) -> void:
 const THRUSTER_OB_JOLT := 0.03
 
 
-## Reactive Plating took a hit (2026-12-17): a hard white blast off the hull and a spray of plate
-## fragments at the hit point. Visual RNG only.
-## `cut` = the damage it took away: the blast scales with it (a slug's ~28 is the full one, a swarm
-## missile's ~8 a small pop).
-func on_plating(ship: Ship, at: Vector3, cut := 28.0) -> void:
-	var k := clampf(cut / 28.0, 0.3, 1.0)
-	var out := (at - ship.global_position).normalized()
-	spawn_flash(at, Color(1.0, 0.9, 0.75), maxf(1.2 * k, Fx.pixel_world(at) * 7.0 * k), 0.12, 7.0, ship.velocity)
-	spawn_debris(at, ship.velocity, out, int(16 * k), Vector2(40, 160), 55.0, Vector2(0.3, 0.8), Color(1.0, 0.8, 0.55), 4.0, 0.2, false)
-	add_flare(at, Color(1.0, 0.9, 0.75), 0.7 * k, 0.2, ship.velocity)
-
-
 ## A booster fired (Kick, docs/abilities.md): the retired APS blast (2026-12-16, user; the
 ## APS hard kill's effect from before APS was removed 2026-12-09), set off on the side opposite the
 ## push where the strap-on rocket burns. A launcher flash and spark spray on the hull, then a
