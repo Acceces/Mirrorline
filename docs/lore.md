@@ -99,6 +99,8 @@ was thousands), built up over
 decades by companies, governments and other organisations, with **no widely agreed standards**:
 an incoherent, chaotic, old structure.
 - **Disputes over orbital positions** between networks (slots, shading, beam corridors).
+- **The run's goal is an interstellar launch** (user, 2026-12-23; `map.md` "Run goal: The Launch"):
+  the player earns the flagship a place on one.
 - **One network can usually handle an interplanetary transfer.** **Large interstellar launches
   need several large networks to agree** to beam together.
 - **Why there are no standards** (user, 2026-12-09), three reasons that feed each other:

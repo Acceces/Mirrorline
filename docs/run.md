@@ -10,6 +10,10 @@ Code: `scripts/run/run_state.gd` (`RunState`), `scripts/ui/run_map.gd` (`RunMap`
 `scripts/ui/reward_view.gd` (`RewardView`), `scripts/ui/run_end_view.gd` (`RunEndView`), the flow
 in `scripts/main.gd` ("run" section).
 
+**Placeholder (user, 2026-12-23):** the column chart is "completely off" from the region view the
+user imagines (a top-down system map with 3D planets, `map.md`); it will be rebuilt from scratch.
+The duel flow, Integrity carry-over and the reward step are what carries over.
+
 ## Flow
 Main menu **NEW GAME** → chart → pick a reachable node → duel → (win) reward → chart → ... → the
 boss → run end → main menu. A lost duel, or one aborted from the pause menu ("Abort (ends the

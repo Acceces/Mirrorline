@@ -2,6 +2,107 @@
 
 **Decision (2026-12-05): option 3, hybrid orbital chart, locked in for now.**
 
+## The full vision (user, 2026-12-23)
+Iterated with the user before building the map layer; this section wins where older parts below
+disagree (they are kept as history and marked).
+
+**Run.** Several hours, in the spirit of Phantom Brigade but somewhat shorter. A good ending is
+reaching the run's goal (to be decided); a bad ending is the **flagship destroyed**.
+
+**The player is the flagship's commander** and stays aboard for the whole run. In the lore the
+chosen pilot flies each sortie; the player flies it because fighting is the main gameplay.
+
+**Losing is graded, not all or nothing.**
+- A **pilot** lost should sting.
+- A **ship** lost stings by its kind: a small, cheap hull barely; a large, advanced hull with
+  room for many modules, gear and hardpoints a lot. (So there will be **several hull classes**.)
+- A **lost defence battle** does not end the run: the flagship takes **heavy damage**, which can
+  take out or damage stored ships, pilots, ship components, flagship upgrades and so on.
+
+**The hunter fleet** is the clock, with ways to push it back: e.g. taking out a device to delay
+it, or bribing it. When it catches up it doesn't end the run at once: it starts **attacks on the
+flagship in rapidly increasing numbers**, so the player can hold it off for a while.
+
+**Fights are a means to an end.** A fight itself gives little: a few spare resources and, rarely,
+a piece of equipment. Most gear is **earned through events, bought at stations or fabricated on
+the flagship**.
+
+**Between two duels** the player manages resources, fabricates gear, upgrades the flagship,
+combat ships and pilots, and looks over short- and long-term goals and how to reach them.
+
+**What the player chases:** a new, shiny thing seen in use by an enemy or on display in a store
+(short term); flagship upgrades; the resources to fabricate a new piece of gear.
+
+**Factions matter a lot:** each has its own preferred fighting style, the equipment it sells, how
+hard it is to ally with and how hard it is to fight. Per-faction credits, standing and barter stay
+(below); readable through good UI design (user: "with some good ui design it can be read well").
+
+**Two map layers.**
+1. **System overview**: the whole system as regions: Mercury, Venus, Earth, Mars, the asteroid
+   belt and other large regions like that.
+2. **Region view**: clicking a region zooms the camera into it, showing its points of interest:
+   stations, fleets, moons, and so on. **Look (user, 2026-12-23):** a top-down system map with 3D
+   elements such as planets. The run's column chart (`run.md`) is nothing like it and will be
+   rebuilt from scratch, not restyled.
+
+### Second round (user, 2026-12-23)
+- **What destroys the flagship** (the recommendation, adopted): the flagship has its own
+  Integrity, worn down only by lost defence battles and the hunter fleet's attacks; repairing it
+  is expensive. At 0 the flagship is destroyed and the run ends badly.
+- **Blueprints:** gear (and other equipment) can be learned as blueprints and then fabricated on
+  the flagship. Blueprints can be **bought** too. (How else one is gained, e.g. from an enemy ship
+  seen or salvaged, is open.)
+- **Every fight has a reason:** a guarded loot stash, a mission objective, and so on. Fights are
+  set up by goals, not offered for their own sake.
+- **No ship classes:** different ships of varying sizes and stats instead. The player **can face
+  odds they cannot beat**, but can **examine the enemy ships before deciding to engage**. Duels
+  stay one-on-one, with reinforcements (the next ship) when available.
+- **Time:** fabricating, travel within a region, ship repair, pilot recovery and other things all
+  take time. The **timer resets when the flagship enters another region**.
+- **Saving within a region** is possible (replaces "autosave at locations", decision 29).
+
+### Third round (user, 2026-12-23)
+- **Jumping between regions costs a significant amount of resources** (so resetting the timer by
+  hopping regions isn't free). Lore reasons for the per-region timer: proposed, not chosen yet
+  (below, "Per-region timer: lore options").
+- **Saving anywhere outside a battle.** A future **ironman mode** saves only on exit.
+- **Blueprints come from** buying, **scanning an enemy ship the player fought**, **salvaging
+  wrecks**, **events** and **faction standing**.
+- **Examining an enemy** shows its **ship type and faction**, not the exact gear it carries.
+- **The run goal: The Launch** (user, 2026-12-23; chosen from five suggestions, below).
+- **Why the timer resets per region: left open** (user); the lore options below stay proposals.
+- **Why the player is hunted:** left unspecified for now (user, 2026-12-23).
+
+### Run goal: The Launch (user, 2026-12-23)
+An **interstellar launch** is being assembled, and it needs **several large networks to agree to
+beam together** (`lore.md`: one network handles an interplanetary transfer, interstellar launches
+need several). The player earns the flagship a place on it, by **standing with several factions**
+and gathering what the launch needs; the good ending is the launch, with the flagship aboard.
+**How it works (user, 2026-12-24):**
+- **A place is earned by being allied with a certain number of factions** (how many: open).
+- With the prerequisites gathered, the launch **begins when the flagship enters the launch's
+  gathering spot** (a location on the map).
+- **The game ends after the launch.** The new system the flagship arrives at is a possible future
+  update or DLC.
+- **The gathering spot is revealed once the player is eligible** (user, 2026-12-24).
+Open: the number of allied factions, any other prerequisites, where the gathering spot is,
+whether the hunters can reach it, how a run starts.
+(The other suggestions: Clear your name (the insurer's hunters as the hunter fleet), Revive a dead
+mirrorline, The Champion, Crack a core. "Clear your name" could still be how a run starts.)
+
+### Per-region timer: lore options (proposed 2026-12-23, left open by the user)
+1. **Bounties are filed per network.** The hunters are hired locally (insurers, a network's own
+   enforcers; "Law ends at the hull", blacklists are per network). A transfer to another region
+   puts you outside their contract; a new region's hunters only start once your arrival is
+   reported there.
+2. **The trail is your beacon.** Hunters track the flagship through its sail beacon's
+   registration with the region's networks. Leaving means registering with new networks, and
+   information is slow and local, so the trail goes cold until it is picked up again.
+3. **Hunters can't follow the beam.** Mostly only flagships carry sails; a hunter group would
+   have to buy its own transfer (no money, no beam) or burn on combat drives (which wears ships
+   down), so it falls days behind and starts over.
+4. Combined: (1) for who hunts you, (2) for how they find you, (3) for why they can't simply follow.
+
 ## Concept
 Each sector is a 2D chart of a real system (for example the asteroid belt → Jovian moons →
 Saturn system). Locations sit on it: stations, derelicts, anomalies, enemy patrols, quest
@@ -18,12 +119,14 @@ A middle path between a roguelike and a Starsector-style sandbox:
   barter. The player goes where they like.
 - **Long runs**: several hours each, not short sprints.
 - ~~**Permadeath stays**: a run ends when the ship is lost~~ (no reloading still holds, decision
-  29). **Open since 2026-12-17** (flagship, below): what ends a run (the flagship destroyed; running
+  29). **Answered 2026-12-23** (vision above): the run ends badly when the flagship is destroyed; a
+  lost defence battle only damages it. (Open 2026-12-17 to 2026-12-23: the flagship destroyed; running
   out of ships and pilots too?). Meta progression carries over between runs (decisions 31/32).
 - ~~**One ship**: no fleet, no wingmen (decision 22)~~ **Superseded 2026-12-17**: a flagship and
   its sortie ships (below). Combat stays one-on-one duels, fought one after another.
-- A run can have a big goal (intro and ending still to be chosen; candidates were "Stranded",
-  "The Champion" and "The Launch"), and may continue after it for players who want to keep going.
+- A run can have a big goal (**The Launch**, chosen 2026-12-23, "Run goal" above; the intro is still
+  to be chosen; candidates were "Stranded", "The Champion" and "The Launch"). ~~May continue after
+  it~~ (2026-12-24, user: the game ends after the launch).
 - Open: the **clock** was meant to keep runs short; with long sandbox runs it should become
   softer, escalating pressure (e.g. hunters closing in, a war front moving) rather than a hard
   deadline.
@@ -80,7 +183,7 @@ the player doesn't control:
 fabrication, sensors, beam rig, ...). Meta progression **unlocks different starting flagships**
 with different kinds and amounts of upgrades.
 
-**Open:** what ends a run (decision 29); upgrade list and costs; how long sorties, refits and
+**Open:** what ends a run (answered 2026-12-23, vision above: the flagship destroyed); upgrade list and costs; how long sorties, refits and
 repairs take; the hunter fleet's speed; how reserves scale with location and difficulty.
 
 ## Already decided pieces that live here
@@ -93,7 +196,7 @@ repairs take; the hunter fleet's speed; how reserves scale with location and dif
 - Location types to start with: combat, elite/rival, event, station (shop + repair),
   derelict (salvage), anomaly, boss (decision 25).
 - Text events with choices, some gated by equipment (decision 27).
-- Autosave at locations; no reloading after death (decision 29).
+- ~~Autosave at locations~~ (2026-12-23, user: saving within a region); no reloading after death (decision 29).
 - No run-level fuel resource for now (decision 14) — note this conflicts slightly with
   "transfers cost propellant"; resolve when designing the map (open question in `roadmap.md`).
 
