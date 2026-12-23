@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ModuleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/module_def.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+id = "rk_stockpile"
+display_name = "Stockpile"
+short_name = "STOCKPILE"
+group = "charge_rack"
+description = "Starts the fight with extra charges that don't come back."
+pros = PackedStringArray("Starts with 18 charges")
+cons = PackedStringArray("Recharges only up to 6")
+rk_mode = "stockpile"
+rk_start = 18
+rk_cap = 6

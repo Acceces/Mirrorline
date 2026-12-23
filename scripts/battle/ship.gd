@@ -121,7 +121,7 @@ var engine: ModuleDef
 ## 2026-12-23).
 var damage_control: ModuleDef
 var charge_rack: ModuleDef
-## Cycle rack: seconds (at the pool's recharge rate) since the last gear use.
+## Cycle rack: seconds (at the pool's recharge rate) since the pool first dropped below full.
 var rack_idle := 0.0
 ## Core (docs/modules.md "Core", 2026-12-20; set replaced 2026-12-22): the fitted core;
 ## `core_charge` is Surge's build-up (0..1); `core_counters` the enemy missiles defeated toward
@@ -191,7 +191,8 @@ func setup(p_battle: Battle, p_hull: HullDef, loadout: Dictionary, pd_modes: Dic
 	team = p_team
 	display_name = p_name
 	integrity = hull.max_integrity
-	charge_pool = float(Ability.POOL_MAX)
+	# Stockpile rack: a bigger pool to start with (rk_start), never refilled past pool_cap().
+	charge_pool = float(charge_rack.rk_start) if rack_mode() == "stockpile" else float(Ability.POOL_MAX)
 	core_charge = 0.0  # Surge starts empty (docs/modules.md "Core")
 	for hp: Dictionary in hull.hardpoints:
 		var wid: String = String(loadout.get(hp["id"], ""))
@@ -277,12 +278,18 @@ func _update_abilities(dt: float) -> void:
 		a.tick(dt, rate)
 	var mode := rack_mode()
 	if mode == "cycle":
-		# No trickle; the whole pool back rk_cycle_time s after the last use (extra kept).
-		rack_idle += dt * pool_rate() * Ability.POOL_RECHARGE
-		if rack_idle >= charge_rack.rk_cycle_time:
-			charge_pool = maxf(charge_pool, float(Ability.POOL_MAX))
-	elif charge_pool < float(Ability.POOL_MAX):
-		charge_pool = minf(charge_pool + dt * pool_rate(), float(Ability.POOL_MAX))
+		# No trickle; the whole pool back rk_cycle_time s after the first charge is spent from a
+		# full pool (2026-12-23, user; it counted from the last use before), later uses don't
+		# restart it.
+		if charge_pool < pool_cap():
+			rack_idle += dt * pool_rate() * Ability.POOL_RECHARGE
+			if rack_idle >= charge_rack.rk_cycle_time:
+				charge_pool = pool_cap()
+				rack_idle = 0.0
+		else:
+			rack_idle = 0.0
+	elif charge_pool < pool_cap():
+		charge_pool = minf(charge_pool + dt * pool_rate(), pool_cap())
 	mirror_pool()
 	if _flare_spray_left > 0.0:
 		_flare_spray_left -= dt
@@ -323,7 +330,6 @@ func _update_abilities(dt: float) -> void:
 				continue
 			a.start()
 			charge_pool -= float(a.cost())
-			rack_idle = 0.0
 			mirror_pool()
 			var used: Dictionary = battle._team_stats(team)["abilities"]
 			used[a.id] = int(used.get(a.id, 0)) + 1
@@ -495,39 +501,34 @@ func rcs_only() -> bool:
 ## Charges per second the pool gains: one per Ability.POOL_RECHARGE s, x the core's recharge
 ## (Glass untouched) and Riposte's slower charge recharge (core_gear_recharge; cooldowns keep
 ## recharge_mult only).
-## Overdraft: x rk_debt_recharge while the pool is below 0.
 func pool_rate() -> float:
-	var r := recharge_mult() * (core.core_gear_recharge if core != null else 1.0) / Ability.POOL_RECHARGE
-	if charge_pool < 0.0 and rack_mode() == "overdraft":
-		r *= charge_rack.rk_debt_recharge
-	return r
+	return recharge_mult() * (core.core_gear_recharge if core != null else 1.0) / Ability.POOL_RECHARGE
+
+
+## The most charges recharge (and a Cycle refill) bring the pool to: Ability.POOL_MAX, or a
+## Stockpile rack's rk_cap. A starting stockpile and Riposte's refunds may sit above it.
+func pool_cap() -> float:
+	return float(charge_rack.rk_cap) if rack_mode() == "stockpile" else float(Ability.POOL_MAX)
 
 
 func rack_mode() -> String:
 	return charge_rack.rk_mode if charge_rack != null else ""
 
 
-## Seconds until the pool can pay `cost` (0 = now): Cycle waits for its refill; Overdraft for the
-## pool to climb back to 0, at its slower rate, then pays from debt (HUD).
+## Seconds until the pool can pay `cost` (0 = now); Cycle waits for its refill (HUD).
 func seconds_to_afford(cost: int) -> float:
-	var debt := float(charge_rack.rk_debt) if rack_mode() == "overdraft" else 0.0
-	if charge_pool >= 0.0 and charge_pool - float(cost) >= -debt:
+	if charge_pool >= float(cost):
 		return 0.0
 	var base := recharge_mult() * (core.core_gear_recharge if core != null else 1.0)
 	if rack_mode() == "cycle":
 		return maxf(charge_rack.rk_cycle_time - rack_idle, 0.0) / maxf(base, 0.001)
-	if debt > 0.0 and charge_pool < 0.0:
-		# Up to 0 at the debt rate; at 0 anything within the debt is affordable.
-		return -charge_pool / maxf(base * charge_rack.rk_debt_recharge / Ability.POOL_RECHARGE, 0.001)
 	return (float(cost) - charge_pool) / maxf(base / Ability.POOL_RECHARGE, 0.001)
 
 
-## Every gear reads the pool through Ability.pool (ready(), the HUD), and the debt it may run.
+## Every gear reads the pool through Ability.pool (ready(), the HUD).
 func mirror_pool() -> void:
-	var debt := float(charge_rack.rk_debt) if rack_mode() == "overdraft" else 0.0
 	for a in abilities:
 		a.pool = charge_pool
-		a.debt = debt
 
 
 # ------------------------------------------------------------------ core

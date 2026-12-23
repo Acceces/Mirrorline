@@ -237,13 +237,11 @@ how many charges there are and how fast they refill.
 | Module (id) | Rule |
 |---|---|
 | Standard (`rk_standard`, default) | the pool as is: 10, one back every 4 s |
-| Cycle (`rk_cycle`) | **no trickle recharge**; the whole pool comes back 10 s after the last gear use (`rk_cycle_time`, `Ship.rack_idle`, counted at the pool's recharge rate so cores apply; Riposte's extra is kept). HUD: the pool count shows the seconds to the refill |
-| Overdraft (`rk_overdraft`) | gear may take the pool **down to -4** (`rk_debt`; a use needs the pool at 0 or more and at most 4 in debt after it, `Ability.debt` / `affordable`); **no gear while it is below 0**, and it recharges **x0.5** meanwhile (`rk_debt_recharge`, `Ship.pool_rate`). HUD: debt as filled pips in the bad colour and a negative count |
-  `Ship.seconds_to_afford` gives the gear rows their seconds under each rule. AI weights: Brawler
-  Overdraft 2 / Standard 1, Jouster Cycle 2 / Standard 1, Dancer Standard 2 / Overdraft 1, Bulwark
-  and Marksman Standard 2 / Cycle 1; the AI doesn't plan around the rule (it spends into debt when
-  `ready()` allows). Checked: replay and rewind MATCH with each; a debug print showed Overdraft
-  going to -1.1 and Cycle spending down to 0. Not tuned.
+| Cycle (`rk_cycle`) | **no trickle recharge**; the whole pool comes back 10 s after the **first charge is spent** from a full pool, later uses don't restart the wait (user, same day; it counted from the last use at first) (`rk_cycle_time`, `Ship.rack_idle`, counted at the pool's recharge rate so cores apply; Riposte's extra is kept). HUD: the pool count shows the seconds to the refill |
+| ~~Overdraft~~ (`rk_overdraft`, removed the same day, user) | gear could take the pool down to -4; no gear while below 0, recharge x0.5 meanwhile |
+| Stockpile (`rk_stockpile`, same day, user; replaced Overdraft, picked from Momentum / Stockpile / Low Tide / Dynamo) | the fight **starts with 18 charges** (`rk_start`), but recharge (and a Cycle-style refill) **only brings the pool back to 6** (`rk_cap`, `Ship.pool_cap`): a big opening, a lean late fight. Riposte's refunds may still go above 6. HUD: the pool row's first 6 pips in the normal colour, the stockpile above them as accent pips further out |
+  `Ship.seconds_to_afford` gives the gear rows their seconds under each rule. AI weights: Brawler Stockpile 2 / Standard 1, Jouster Cycle 2 / Stockpile 1 / Standard 1, the rest Standard 2 / Cycle 1 (Brawler Overdraft 2 and Dancer Overdraft 1 until it was removed); the AI doesn't plan around the rule (it spends into debt when
+  `ready()` allows). Checked: replay and rewind MATCH with each; a debug print showed Cycle spending down to 0. Not tuned.
   The per-gear racks before the pool (history):
 | Module (id) | Effect |
 |---|---|

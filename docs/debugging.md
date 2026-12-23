@@ -12,9 +12,8 @@ Pass after `--` (parsed in `scripts/main.gd`):
 | `--flee` | With `--autopilot`: the player ship burns straight away from its target at full thrust (missile pursuit test; pair with `--pd=cells` and no PD weapons) |
 | `--log` | Print one line of every ship's state every 2 s (I=integrity, H=heat, d=distance to player, then the AI intent and relative speed) |
 | `--post=N` | Start with post-processing grade N (0 Baseline, 1 Jupiter; F2 cycles in battle, `visual_style.md`) |
-| `--cells=swarm,swarm` | Fit these abilities in the player's cell slots (`docs/abilities.md`) |
+| `--gear=interceptors,swarm,flares,kick` | Fit this gear in the player's gear slots, in key order (`docs/abilities.md`; repeats and unknown ids dropped). Replaced `--cells` and `--boosters` 2026-12-23 with the open gear slots |
 | `--autopilot-pilot=ID` | With `--autopilot`: the pilot profile flying the player (`data/pilots/ID.tres`, default `average`); `test_kiter` is a nose-on railgun sniper that fires at any odds and keeps 28-34 km on thrusters (AI range tests, `ai.md`) |
-| `--boosters=overburn` | Fit this booster in the player's booster slot (`docs/abilities.md`) |
 | `--perf` | Print frame stats every 2 s: fps, frame avg / max, simulation time per frame (avg / max), draw calls, objects, nodes, projectiles and flares (with peaks), and render CPU / GPU time. Use a real window and `--disable-vsync` |
 | `--opponents=ace:brawler,rookie:random` | Override the opponents for `--autostart`, `skill:personality` each, either may be `random` (more than one only for testing) |
 | `--screenshot=PATH` | Save a PNG of the window after `--shot-delay` seconds (default 5), then quit. Needs a real window, not `--headless` |

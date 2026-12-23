@@ -20,7 +20,7 @@ extends Node
 ##   --autopilot-pilot=ID with --autopilot: the pilot profile flying the player (default average;
 ##                        test_kiter holds 28-34 km, AI range tests)
 ##   --post=N             start with post-processing preset N (0 Baseline, 1 Jupiter; F2 cycles)
-##   --cells=a,b          fit these cell abilities (e.g. swarm,swarm; docs/abilities.md)
+##   --gear=a,b,c,d       fit this gear in slot order (docs/abilities.md)
 ##   --engine=ID          fit this engine module (torch / vector / coldgas; docs/modules.md)
 ##   --modules=a,b        fit these modules (any group, e.g. vector,dc_patch; docs/modules.md)
 ##   --seed=N             fixed battle seed (with --fixed-fps: the same battle every run)
@@ -62,14 +62,10 @@ func _ready() -> void:
 		config["seed"] = int(_args["seed"])
 	if _args.has("post"):
 		PostFx.index = clampi(int(_args["post"]), 0, PostFx.PRESETS.size() - 1)
-	if _args.has("cells"):
-		var ab: Dictionary = config.get("abilities", {}).duplicate()
-		ab["cells"] = Array(String(_args["cells"]).split(","))
-		config["abilities"] = ab
-	if _args.has("boosters"):
-		var ab2: Dictionary = config.get("abilities", {}).duplicate()
-		ab2["boosters"] = Array(String(_args["boosters"]).split(","))
-		config["abilities"] = ab2
+	if _args.has("gear"):
+		# --gear=a,b,c,d: the gear in slot order (open gear slots since 2026-12-23; --cells and
+		# --boosters went with the categories).
+		config["abilities"] = Array(String(_args["gear"]).split(","))
 	if _args.has("engine"):
 		config["modules"] = {"engine": [String(_args["engine"])]}
 	if _args.has("modules"):

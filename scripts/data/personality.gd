@@ -43,8 +43,8 @@ extends Resource
 @export_group("Kit")
 ## Module group -> {module id: weight}; a group left out keeps the hull's default.
 @export var module_weights: Dictionary = {}
-## Gear category -> {gear id: weight}, rolled once per slot (repeats allowed); a category left out
-## keeps the hull's default gear.
+## Gear id -> weight, rolled once per gear slot without repeats (2026-12-23: open gear slots; was
+## category -> {gear id: weight}, still read by flattening); empty keeps the hull's default gear.
 @export var gear_weights: Dictionary = {}
 ## Hardpoint id -> chance its point-defense-capable gun starts in PD mode.
 @export var pd_chance: Dictionary = {}
@@ -54,6 +54,19 @@ extends Resource
 
 ## Boosters that dodge a railgun shot (safe kits).
 const DODGE_BOOSTERS := ["kick", "thruster_overburn"]
+
+
+## gear_weights as gear id -> weight (an old category -> {id: weight} form flattened).
+func flat_gear_weights() -> Dictionary:
+	var out := {}
+	for k: Variant in gear_weights:
+		var v: Variant = gear_weights[k]
+		if v is Dictionary:
+			for id: Variant in v:
+				out[String(id)] = float(out.get(String(id), 0.0)) + float(v[id])
+		else:
+			out[String(k)] = float(v)
+	return out
 
 
 func get_hull() -> HullDef:
@@ -103,33 +116,37 @@ func roll_kit(rng: RandomNumberGenerator, skill: SkillLevel = null) -> Dictionar
 		if w and w.pd_capable:
 			var chance := float(pd_chance.get(hp["id"], 1.0 if bool(h.default_pd_modes.get(hp["id"], w.pd_default)) else 0.0))
 			pd[hp["id"]] = rng.randf() < chance
-	var gear := {}
-	for cat: String in gear_weights:
-		var got: Array = []
-		# No repeats while another option is left (2026-12-23: all gear draws from one charge
-		# pool, so a second copy of a gear adds nothing).
-		var left: Dictionary = (gear_weights[cat] as Dictionary).duplicate()
-		for i in int(h.ability_slots.get(cat, 0)):
-			var gid := pick(left, rng)
-			if gid != "":
-				got.append(gid)
-				if left.size() > 1:
-					left.erase(gid)
-		gear[cat] = got
-	# Safe kit (SkillLevel.safe_kit, Elite and Ace): a railgun dodge in the booster slot (re-picked
-	# between Kick and Thruster Overburn by this personality's weights) and an Interceptors rack.
-	if skill and skill.safe_kit:
-		var b: Array = gear.get("boosters", [])
-		if not b.is_empty() and not (String(b[0]) in DODGE_BOOSTERS):
-			var w := {}
-			var bw: Dictionary = gear_weights.get("boosters", {})
-			for id: String in DODGE_BOOSTERS:
-				if bw.has(id):
-					w[id] = bw[id]
-			b[0] = pick(w, rng) if not w.is_empty() else "kick"
-		var c: Array = gear.get("cells", [])
-		if not c.is_empty() and not c.has("interceptors"):
-			c[c.size() - 1] = "interceptors"
+	var gear: Array = []
+	var left := flat_gear_weights()
+	for i in h.gear_slots:
+		var gid := pick(left, rng)
+		if gid == "":
+			break
+		gear.append(gid)
+		left.erase(gid)  # a gear fits only once (2026-12-23)
+	if gear_weights.is_empty():
+		gear = h.default_gear.duplicate()
+	# Safe kit (SkillLevel.safe_kit, Elite and Ace): a railgun dodge (Kick or Thruster Overburn, by
+	# this personality's weights) and Interceptors, each replacing a rolled gear from the end.
+	if skill and skill.safe_kit and not gear.is_empty():
+		var w := {}
+		var fw := flat_gear_weights()
+		for id: String in DODGE_BOOSTERS:
+			if fw.has(id):
+				w[id] = fw[id]
+		var need: Array = []
+		if not gear.any(func(g: Variant) -> bool: return String(g) in DODGE_BOOSTERS):
+			need.append(pick(w, rng) if not w.is_empty() else "kick")
+		if not gear.has("interceptors"):
+			need.append("interceptors")
+		var k := gear.size() - 1
+		for g: String in need:
+			while k >= 0 and (String(gear[k]) in DODGE_BOOSTERS or String(gear[k]) == "interceptors"):
+				k -= 1
+			if k < 0:
+				break
+			gear[k] = g
+			k -= 1
 	# Armour thickness (2026-12-18): by this personality's lean; safe kits never take the extremes.
 	var thick := 0
 	if not armour_thickness_weights.is_empty():

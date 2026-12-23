@@ -55,30 +55,30 @@ var _profile_tips: Dictionary = {}
 ## `UiStyle.fmt_g`), turning in degrees.
 const PROFILE_STATS := {"Integrity": ["max_integrity", " Integrity"], "Main drive": ["main_accel", " G"],
 	"RCS": ["rcs_accel", " G"], "Turn accel": ["turn_accel", "°/s²"], "Turn rate": ["max_turn_rate", "°/s"]}
-## Ability slots (docs/abilities.md), in key order: the picker, its option ids, its category.
+## Gear slots (docs/abilities.md), in key order: the picker and its option ids (every gear).
 var _ability_opts: Array[OptionButton] = []
 var _ability_ids: Array = []
-var _ability_cats: Array[String] = []
-## Ability key buttons (index = key slot), the category sections showing their keys
-## ([section, first key, count]), and the key slot waiting for a new binding (-1 = none).
+## Gear key buttons (index = key slot) and the key slot waiting for a new binding (-1 = none).
 var _key_buttons: Array[Button] = []
-var _key_sections: Array = []
-## The GEAR heading over the gear categories (2026-12-22).
+## The GEAR heading over the gear slots (2026-12-22).
 var _gear_section: ConsoleSection
 var _capturing := -1
 
 
 ## Blank slate: nothing fitted, a Veteran of random personality (the starting menu state).
+## Since 2026-12-23 (user) the hull's default weapons are fitted (railgun, two autocannons,
+## missiles; the mounts started empty before).
 static func default_config() -> Dictionary:
-	return {"hull": "harrow", "loadout": {}, "pd_modes": {},
-		"opponents": [{"skill": "veteran", "personality": "random"}], "abilities": {}}
+	var hull := GameDB.get_hull("harrow")
+	return {"hull": "harrow", "loadout": hull.default_loadout.duplicate(), "pd_modes": default_pd(hull, hull.default_loadout),
+		"opponents": [{"skill": "veteran", "personality": "random"}], "abilities": []}
 
 
 ## The hull's default loadout in a duel against an Ace of random personality, for --autostart tests.
 static func test_config() -> Dictionary:
 	var hull := GameDB.get_hull("harrow")
 	return {"hull": "harrow", "loadout": hull.default_loadout.duplicate(), "pd_modes": default_pd(hull, hull.default_loadout),
-		"opponents": [{"skill": "ace", "personality": "random"}], "abilities": {}}
+		"opponents": [{"skill": "ace", "personality": "random"}], "abilities": []}
 
 
 static func default_pd(hull: HullDef, loadout: Dictionary) -> Dictionary:
@@ -159,60 +159,61 @@ func _build_ship_panel() -> ConsolePanel:
 	# Modules (docs/modules.md): one picker per fixed slot; the profile above follows them.
 	var mod_section := ConsoleSection.new("Modules")
 	vb.add_child(mod_section)
+	# Each section's rows sit in a group with a hairline down its left in the section's card colour
+	# (gear 2026-12-22; modules and hardpoints 2026-12-23, user).
+	var mod_vb := _group_box(vb, UiStyle.GOOD)
 	var fitted_mods: Dictionary = config.get("modules", {})
 	for group: String in ModuleDef.SLOTS:
 		var ids: Array = fitted_mods.get(group, ModuleDef.DEFAULTS.get(group, []))
 		for i in int(ModuleDef.SLOTS[group]):
-			vb.add_child(_module_row(group, i, String(ids[i]) if i < ids.size() else ""))
+			mod_vb.add_child(_module_row(group, i, String(ids[i]) if i < ids.size() else ""))
 		if group == "engine":
 			# Armour: the thickness setting only since armour types were removed (2026-12-19).
 			_armour_step = clampi(int(config.get("armour_thickness", 0)), -2, 2)
-			vb.add_child(_thickness_row())
+			mod_vb.add_child(_thickness_row())
 	_update_profile()
 
 	_hardpoint_section = ConsoleSection.new("Hardpoints")
 	vb.add_child(_hardpoint_section)
 	var loadout: Dictionary = config.get("loadout", {})
 	var pd_modes: Dictionary = config.get("pd_modes", {})
+	var hp_vb := _group_box(vb, UiStyle.FRIENDLY)
 	for hp: Dictionary in h.hardpoints:
-		vb.add_child(_hardpoint_row(hp, String(loadout.get(hp["id"], "")), bool(pd_modes.get(hp["id"], false))))
+		hp_vb.add_child(_hardpoint_row(hp, String(loadout.get(hp["id"], "")), bool(pd_modes.get(hp["id"], false))))
 
-	# Ability slots by category (2026-12-09): one section each, keys numbered across them. Since
-	# 2026-12-22 (user: make it clear orange = gear) they sit together under one GEAR heading, in a
-	# group marked by an orange hairline down its left, each category a sub-heading.
+	# Gear slots (2026-12-09; open slots since 2026-12-23, user: categories merged into one GEAR
+	# list, each gear once). Under the GEAR heading, in a group marked by an orange hairline down
+	# its left (2026-12-22, user: make it clear orange = gear).
 	_gear_section = ConsoleSection.new("Gear")
-	Tooltips.attach(_gear_section, Tooltips.compose("Activated with the number keys. All gear draws from one pool of charges.", [], ["%d charges, one back every %s s" % [Ability.POOL_MAX, InfoText._num(Ability.POOL_RECHARGE)]]))
+	Tooltips.attach(_gear_section, Tooltips.compose("Activated with the number keys. All gear draws from one pool of charges.", [], ["%d charges, one back every %s s" % [Ability.POOL_MAX, InfoText._num(Ability.POOL_RECHARGE)], "Any gear in any slot, each gear once"]))
 	vb.add_child(_gear_section)
-	var gear_box := MarginContainer.new()
-	gear_box.add_theme_constant_override("margin_left", 10)
-	var gear_vb := VBoxContainer.new()
-	gear_vb.add_theme_constant_override("separation", vb.get_theme_constant("separation"))
-	gear_box.add_child(gear_vb)
-	gear_box.draw.connect(func() -> void:
-		var x := 2.5
-		gear_box.draw_line(Vector2(x, 2.0), Vector2(x, gear_box.size.y - 2.0), Color(UiStyle.ACCENT, 0.7), 1.0))
-	vb.add_child(gear_box)
-	var fitted: Dictionary = config.get("abilities", {})
-	var key := 0
-	for cat: Dictionary in Ability.CATEGORIES:
-		var cid: String = cat["id"]
-		var n := int(h.ability_slots.get(cid, 0))
-		if n <= 0:
-			continue
-		var sec := ConsoleSection.new(String(cat["name"]))
-		sec.sub = true
-		sec.custom_minimum_size = Vector2(0, 20)
-		_key_sections.append([sec, key, n])
-		Tooltips.attach(sec, Tooltips.compose(String(cat["desc"])))
-		gear_vb.add_child(sec)
-		var ids: Array = fitted.get(cid, h.default_abilities.get(cid, []))
-		for i in n:
-			if key >= Ability.KEYS:
-				break
-			gear_vb.add_child(_ability_row(cid, i, n, key, String(ids[i]) if i < ids.size() else ""))
-			key += 1
+	var gear_vb := _group_box(vb, UiStyle.ACCENT)
+	var fitted := Ability.gear_ids(h, config.get("abilities", []))
+	var n := mini(h.gear_slots, Ability.KEYS)
+	# Fill empty slots with unused gear in DEFS order (a config with fewer gear than slots).
+	for aid in Ability.all_ids():
+		if fitted.size() >= n:
+			break
+		if not fitted.has(aid):
+			fitted.append(aid)
+	for i in n:
+		gear_vb.add_child(_ability_row(i, fitted[i] if i < fitted.size() else ""))
 	_refresh_keys()
 	return panel
+
+
+## A group of rows under a section heading: indented, with a hairline down its left in `col`
+## (the section's card colour). Returns the box to add the rows to.
+func _group_box(parent: VBoxContainer, col: Color) -> VBoxContainer:
+	var box := MarginContainer.new()
+	box.add_theme_constant_override("margin_left", 10)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", parent.get_theme_constant("separation"))
+	box.add_child(inner)
+	box.draw.connect(func() -> void:
+		box.draw_line(Vector2(2.5, 2.0), Vector2(2.5, box.size.y - 2.0), Color(col, 0.7), 1.0))
+	parent.add_child(box)
+	return inner
 
 
 ## One module slot: the group's name and a picker of its modules. docs/modules.md.
@@ -405,9 +406,9 @@ func _update_profile() -> void:
 			Tooltips.attach(_profile_vals[cap], Tooltips.compose(_profile_tips[cap][0], up, notes, down))
 
 
-## One ability slot of category `cid`: its key and a picker of that category's abilities (the
-## same one may fill several slots). docs/abilities.md.
-func _ability_row(cid: String, slot: int, slots: int, key_i: int, ability_id: String) -> ConsoleCard:
+## One gear slot: its key and a picker of every gear (one already in another slot is greyed out,
+## _refresh_all). docs/abilities.md.
+func _ability_row(key_i: int, ability_id: String) -> ConsoleCard:
 	var card := ConsoleCard.new(UiStyle.ACCENT)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -425,17 +426,16 @@ func _ability_row(cid: String, slot: int, slots: int, key_i: int, ability_id: St
 	Tooltips.attach(kb, Tooltips.compose("The key that fires this slot.", [], ["Click, then press a key or mouse button (Esc cancels)", "Right-click resets to the default", "Slots may share a key and fire together"]))
 	row.add_child(kb)
 	_key_buttons.append(kb)
-	var cap := cid.trim_suffix("s").to_upper() + ("  %d" % (slot + 1) if slots > 1 else "")
-	var key := UiStyle.caps_label(cap, 11, UiStyle.TEXT_STRONG, false)
+	var key := UiStyle.caps_label("GEAR  %d" % (key_i + 1), 11, UiStyle.TEXT_STRONG, false)
 	key.custom_minimum_size = Vector2(130, 0)
 	key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	Tooltips.attach(key, _slot_tooltip(cid, slots))
+	Tooltips.attach(key, _slot_tooltip())
 	row.add_child(key)
 	var opt := OptionButton.new()
 	opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	opt.fit_to_longest_item = false
 	UiStyle.style_dropdown(opt)
-	var ids := Ability.ids_in(cid)
+	var ids := Ability.all_ids()
 	for aid in ids:
 		opt.add_item(String(Ability.DEFS[aid]["name"]))
 	opt.select(maxi(ids.find(ability_id), 0))
@@ -443,7 +443,6 @@ func _ability_row(cid: String, slot: int, slots: int, key_i: int, ability_id: St
 	row.add_child(opt)
 	_ability_opts.append(opt)
 	_ability_ids.append(ids)
-	_ability_cats.append(cid)
 	return card
 
 
@@ -452,8 +451,8 @@ func _start_capture(key_i: int) -> void:
 	_refresh_keys()
 
 
-## Key texts on the ability key buttons, and the category headers ("FILLED 2 / 2"; a rebind
-## refusal shows there for 2 s).
+## Key texts on the gear key buttons, and the GEAR header ("FILLED 4 / 4"; a rebind refusal
+## shows there for 2 s).
 func _refresh_keys(note := "") -> void:
 	for i in _key_buttons.size():
 		var b: Button = _key_buttons[i]
@@ -461,19 +460,12 @@ func _refresh_keys(note := "") -> void:
 			b.text = "..."
 		else:
 			b.text = Controls.action_text("ability_%d" % (i + 1))
-	# Category headers read like the hardpoints header (user, 2026-12-09; they listed the keys).
 	var gear_filled := 0
-	var gear_slots := 0
-	for e: Array in _key_sections:
-		var filled := 0
-		for k in range(int(e[1]), int(e[1]) + int(e[2])):
-			if k < _ability_opts.size() and _ability_id(k) != "":
-				filled += 1
-		gear_filled += filled
-		gear_slots += int(e[2])
-		(e[0] as ConsoleSection).set_count(note if note != "" else "%d / %d" % [filled, int(e[2])])
+	for k in _ability_opts.size():
+		if _ability_id(k) != "":
+			gear_filled += 1
 	if _gear_section:
-		_gear_section.set_count("FILLED %d / %d" % [gear_filled, gear_slots])
+		_gear_section.set_count(note if note != "" else "FILLED %d / %d" % [gear_filled, _ability_opts.size()])
 
 
 ## While a key button waits for input: the next key or mouse button becomes its binding.
@@ -499,14 +491,11 @@ func _ability_id(i: int) -> String:
 	return String(ids[_ability_opts[i].selected]) if not ids.is_empty() else ""
 
 
-## category -> [ability ids], in slot order (config["abilities"]).
-func _current_abilities() -> Dictionary:
-	var out := {}
+## The fitted gear ids in slot order (config["abilities"]; a Dictionary by category until 2026-12-23).
+func _current_abilities() -> Array:
+	var out: Array = []
 	for i in _ability_opts.size():
-		var cid: String = _ability_cats[i]
-		if not out.has(cid):
-			out[cid] = []
-		(out[cid] as Array).append(_ability_id(i))
+		out.append(_ability_id(i))
 	return out
 
 
@@ -673,21 +662,14 @@ func _build_opposition_panel() -> ConsolePanel:
 
 
 
-## A gear slot's tooltip (2026-12-18, user: it only said "In-battle gear slot"): the category's
-## description and the gear that fits it (from Ability.DEFS, so new gear shows up by itself).
-static func _slot_tooltip(cid: String, slots: int) -> String:
-	var desc := ""
-	for cat: Dictionary in Ability.CATEGORIES:
-		if String(cat["id"]) == cid:
-			desc = String(cat["desc"])
+## A gear slot's tooltip (2026-12-18, user; open slots since 2026-12-23): what fits (every gear,
+## from Ability.DEFS, so new gear shows up by itself).
+static func _slot_tooltip() -> String:
 	var names: Array = []
-	for aid: String in Ability.ids_in(cid):
+	for aid: String in Ability.all_ids():
 		names.append(String(Ability.DEFS[aid]["name"]))
-	var fits: String = names[0] if names.size() == 1 else ", ".join(names.slice(0, names.size() - 1)) + " or " + String(names[-1])
-	var notes: Array = [fits]
-	if slots > 1:
-		notes.append("The same gear can fill several slots")
-	return Tooltips.compose(desc, [], notes, [])
+	var fits: String = ", ".join(names.slice(0, names.size() - 1)) + " or " + String(names[-1])
+	return Tooltips.compose("Gear activated with this slot's key.", [], [fits, "Each gear fits only once"], [])
 
 ## One selectable card in a picker (skill or personality): just its name (descriptions and
 ## tooltips removed 2026-12-17, user).
@@ -775,6 +757,15 @@ func _refresh_all() -> void:
 			opt.add_theme_color_override("font_color", UiStyle.TEXT_FAINT)
 			opt.tooltip_text = ""
 		_refresh_pd(hid)
+	# Each gear fits only once (2026-12-23, user): a gear in another slot is greyed out here.
+	for ai in _ability_opts.size():
+		var others: Array = []
+		for k in _ability_opts.size():
+			if k != ai:
+				others.append(_ability_id(k))
+		var ids: Array = _ability_ids[ai]
+		for item in ids.size():
+			_ability_opts[ai].set_item_disabled(item, others.has(String(ids[item])))
 	for ai in _ability_opts.size():
 		var opt := _ability_opts[ai]
 		var aid := _ability_id(ai)
@@ -786,7 +777,7 @@ func _refresh_all() -> void:
 			var d: Dictionary = Ability.DEFS[aid]
 			# Every gear costs charges from the ship's pool (2026-12-23, user; docs/abilities.md).
 			var n := int(d.get("cost", 1))
-			var cd_notes: Array = ["Costs %d charge%s" % [n, "" if n == 1 else "s"]]
+			var cd_notes: Array = ["Costs %d charge%s" % [n, "" if n == 1 else "s"], Ability.category_label(aid)]
 			var pros: Array = Array(d["pros"]).duplicate()
 			var cons: Array = Array(d["cons"]).duplicate()
 			if aid == "swarm":

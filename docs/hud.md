@@ -44,8 +44,8 @@ text only for what needs a decision.
   **Charge pool** (2026-12-23, user; `abilities.md` "Charge pool"): a **pool row** right above each
   gear column (`_pool_row`): 10 slim pips across the column's width, filling from the ring side
   outward (the one refilling from the bottom), charges past 10 (Riposte) as extra accent pips
-  further out, and the whole count on the outer side; it flashes when it changes by a whole charge. With an
-  Overdraft rack the debt shows as filled pips in the bad colour and a negative count; with a Cycle
+  further out, and the whole count on the outer side; it flashes when it changes by a whole charge. With a Stockpile rack the
+  pips past its recharge cap of 6 show in the accent colour (the starting stockpile). With a Cycle
   rack the count carries the seconds to the refill (`Ship.seconds_to_afford`, which also gives the
   gear rows their seconds).
   Each gear row reads `RDY`, `ON` while it runs, or the **seconds until the pool can pay for it**

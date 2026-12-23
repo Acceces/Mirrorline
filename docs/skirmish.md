@@ -47,8 +47,8 @@ main menu and keeps the configuration (`main_menu.md`).
   console dropdown style); picking updates the dropdown, PD toggle and the model.
   Hovering a mount brightens its hardpoint card; hovering a card highlights the mount.
 
-**Starts as a blank slate** (`SkirmishMenu.default_config()`): every mount empty, all six
-the default abilities, a Veteran of random personality picked (no opponent before 2026-12-17, with LAUNCH greyed out). After a battle,
+**Starts with the hull's default kit** (`SkirmishMenu.default_config()`; since 2026-12-23, user:
+railgun, two autocannons in PD mode and missiles; every mount empty before), the default gear, a Veteran of random personality picked (no opponent before 2026-12-17, with LAUNCH greyed out). After a battle,
 the menu reopens with the previous configuration. `--autostart` uses `SkirmishMenu.test_config()`
 instead: the hull's default loadout in a duel against an Ace of random personality.
 
@@ -62,6 +62,20 @@ on each opponent card (still in its tooltip), `F1 in battle lists every control.
 Every module dropdown (Core, Engine, Damage control, Charge rack) lists the group's standard or
 default option first (`ModuleDef.DEFAULTS`), then the rest by name (`GameDB.modules_in_group`).
 New loadout lists follow the same rule.
+
+## Gear slots (2026-12-23, user: categories merged)
+One **GEAR** list of 4 slots (`GEAR 1`-`GEAR 4`, `HullDef.gear_slots`), each picker listing every gear
+(`Ability.all_ids`); **each gear fits only once**: a gear fitted in another slot is greyed out in a
+picker (`SkirmishMenu._refresh_all`). The category sub-headings (Cells, Countermeasures, Boosters)
+went; a gear's tooltip names its category as a note (`Ability.category_label`). The slot tooltip
+lists every gear and "Each gear fits only once"; the GEAR heading's adds "Any gear in any slot, each
+gear once". `config["abilities"]` is an Array of ids in slot order (a category Dictionary before; old
+ones are read by `Ability.gear_ids`). The sections below are history.
+
+## Section groups (2026-12-23, user)
+Modules and hardpoints got the gear group's look: each section's rows sit indented under its
+heading with a hairline down their left in the section's card colour (modules green `GOOD`,
+hardpoints blue `FRIENDLY`, gear orange `ACCENT`; `SkirmishMenu._group_box`).
 
 ## Gear group (2026-12-22, user: "make it clear that orange = gear")
 The gear categories (Cells, Countermeasures, Boosters) sit together under one **GEAR** heading

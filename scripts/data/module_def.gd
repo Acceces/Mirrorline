@@ -94,12 +94,13 @@ const DEFAULTS := {"engine": ["torch"], "core": ["core_standard"], "damage_contr
 @export_group("Charge rack")
 ## Charge rack (2026-12-23, user; redone on the charge pool, docs/modules.md "Charge rack"): a rule
 ## for the ship's charge pool. "" = Standard; "cycle": no trickle recharge, the whole pool refills
-## rk_cycle_time s after the last gear use; "overdraft": gear may take the pool down to -rk_debt,
-## no gear while it is below 0, and it recharges x rk_debt_recharge meanwhile.
+## rk_cycle_time s after the first charge is spent from a full pool; "stockpile": the fight starts
+## with rk_start charges, recharge only brings the pool back to rk_cap. (Overdraft, "overdraft",
+## into debt down to -4, removed 2026-12-23, user.)
 @export var rk_mode := ""
 @export var rk_cycle_time := 10.0
-@export var rk_debt := 0
-@export var rk_debt_recharge := 1.0
+@export var rk_start := 10
+@export var rk_cap := 10
 
 ## Armour thickness (2026-12-18, user; docs/modules.md): a 5-step setting, step -2..2 (index =
 ## step + 2). It scales Integrity (x THICKNESS_INTEGRITY; a damage multiplier until the same day,

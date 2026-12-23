@@ -54,8 +54,9 @@ now a trade: a Swarm can leave too little for the flares against the counter-swa
   repeats gear while another option is left (`Personality.roll_kit`). The player's slots still allow it.
 - **Charge rack modules** were removed with it (Standard, Shared, Cycle; user: "we'll re implement
   charge racks later") and **redone the same day as pool rules** (`modules.md` "Charge rack"):
-  Standard, Cycle (no trickle, the whole pool back 10 s after the last use), Overdraft (down to -4,
-  no gear and x0.5 recharge below 0).
+  Standard, Cycle (no trickle, the whole pool back 10 s after the first charge is spent); Stockpile (starts with 18,
+  recharges only to 6; `Ship.pool_cap`). Overdraft (down to -4, no gear and x0.5 recharge below 0)
+  was removed the same day (user) for Stockpile.
 - **Loadout tooltips:** each gear notes "Costs N charges"; the GEAR heading's tooltip gives the pool
   ("10 charges, one back every 4 s"). The rack-written "N charges" / "One charge back every X s"
   lines below went with the racks.
@@ -84,7 +85,19 @@ Large or Quick rack was fitted. Missile Swarm's tooltip gains "14 missiles, dama
 `SWARM_COUNT` and the swarm missile's damage). Engine and Thruster Overburn describe their boosts as
 multipliers ("4x thrust", "6x thrust", "2x turn rate"); gear with a real cooldown already lists it.
 
-## Slot categories (2026-12-09, user)
+## Open gear slots (2026-12-23, user)
+**The categories no longer limit slots:** a hull has `HullDef.gear_slots` (Harrow 4) open slots,
+any gear in any slot, and **each gear fits only once** (user: "merging all the gear sub categories
+into just gear, and making it impossible to equip duplicate gear"; with the charge pool a second copy
+only added a key). Defaults `HullDef.default_gear`: Interceptors, Missile Swarm, Flares, Kick (keys
+1-4). `config["abilities"]` and an AI kit's gear are an Array of ids in slot order;
+`Ability.gear_ids` reads it (an old category Dictionary too), drops unknown ids and repeats, caps at
+the slots, and falls back to the defaults; `Ability.list_for` builds from it. Categories stay as
+labels (`Ability.CATEGORIES`, `category_label`: a note in each gear's tooltip). Builds that weren't
+possible before: no missiles at all, two countermeasures, three boosters. Debug flag `--gear=a,b,c,d`
+(replaced `--cells` / `--boosters`). The AI side: `ai.md` "Kit". The section below is history.
+
+## Slot categories (2026-12-09, user; replaced by open slots 2026-12-23)
 Ability slots come in **categories**, like module groups (`modules.md`). The hull says how many
 slots of each it has (`HullDef.ability_slots`, defaults in `HullDef.default_abilities`); each
 ability belongs to one category (`Ability.DEFS[id]["category"]`, list in `Ability.CATEGORIES`):
@@ -113,7 +126,7 @@ ability belongs to one category (`Ability.DEFS[id]["category"]`, list in `Abilit
   at random (repeats allowed). The AI's swarm-opening check sums the target's interceptor
   charges over all its racks.
 - **Charge rack module** (`modules.md`, 2026-12-15): changes every charge ability's charge count (+1 / -1) and recharge time (x1.4 / x0.6) via `Ability.charge_bonus` / `recharge_scale`.
-- Debug: `--cells=swarm,swarm` fits the player's cells.
+- Debug: `--gear=...` fits the player's gear (`--cells=swarm,swarm` until 2026-12-23; two swarms can no longer be fitted).
 - The ability keys are rebindable in the loadout menu (`controls.md`, 2026-12-09).
 - Future (user, 2026-12-09): more hull types with different slot counts, and slots bought in the
   campaign. Undecided: whether charges and cooldowns stay per ability or become a shared cell
@@ -188,7 +201,7 @@ floating plates and other things left in space are useless at this scale and spe
   before the charge completed, so the shooter's lead took the new velocity in and the slug hit); a **backward Kick** (away from the target) when closing 200 m/s faster than its pilot's `max_closing`, only with both charges in so one stays for railgun dodges (Retro did this until 2026-12-17); Overburn
   while burning from beyond 20 km or dodging along the nose (chance 0.3 + aggression x 0.5).
 - **Retro** (1 charge, cancelled up to 400 m/s of velocity relative to the target) was **removed 2026-12-17** (user): a Kick held away from the target does the same job, and braking with the main drive is free.
-- Debug: `--boosters=overburn` fits one in the player's slot (`debugging.md`).
+- Debug: `--gear=interceptors,swarm,flares,overburn` fits one (`--boosters=overburn` until 2026-12-23) (`debugging.md`).
 - Checked: replay + rewind MATCH with each booster (seeds 3, 7, 11) and the Wildcard (seed 5).
   Balance not measured.
 

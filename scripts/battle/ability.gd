@@ -1,20 +1,20 @@
 class_name Ability
 extends RefCounted
-## An in-battle ability fitted in one of the ship's ability slots (loadout menu, keys 1-4). Slots
-## come in categories (2026-12-09, user): the hull says how many of each (HullDef.ability_slots),
-## each ability belongs to one category (DEFS "category"), and the same ability may fill several
-## slots of its category (two swarms, two interceptor racks).
+## An in-battle ability ("gear") fitted in one of the ship's gear slots (loadout menu, keys 1-4).
+## Since 2026-12-23 (user) the slots are open: any gear in any slot (HullDef.gear_slots), and a gear
+## fits only once. Categories (DEFS "category") are only labels now; until then the hull had slots
+## per category (2 Cells, 1 Countermeasure, 1 Booster) and a gear could fill several.
 ## Activated by a controller writing Ship.ability_requests; Ship.tick runs it. See
 ## docs/abilities.md.
 
 ## Ability keys (ability_1 .. ability_4 in Controls): the most slots a ship can use for now
 ## (4 since Boosters, 2026-12-15).
 const KEYS := 4
-## Slot categories in key order: a ship's abilities are listed category by category.
+## Gear categories: labels only since 2026-12-23 (tooltips, docs); `label` is the singular.
 const CATEGORIES := [
-	{"id": "cells", "name": "Cells", "desc": "Missile gear for attack or defence."},
-	{"id": "countermeasures", "name": "Countermeasures", "desc": "Gear against incoming weapons."},
-	{"id": "boosters", "name": "Boosters", "desc": "Bursts of extra thrust."},
+	{"id": "cells", "name": "Cells", "label": "Cells", "desc": "Missile gear for attack or defence."},
+	{"id": "countermeasures", "name": "Countermeasures", "label": "Countermeasure", "desc": "Gear against incoming weapons."},
+	{"id": "boosters", "name": "Boosters", "label": "Booster", "desc": "Bursts of extra thrust."},
 ]
 
 ## Charge pool (2026-12-23, user): every gear draws from one pool of charges per ship (Ship.charge_pool),
@@ -169,9 +169,6 @@ var cooldown_left := 0.0
 ## The ship's charge pool as of its last update (Ship mirrors Ship.charge_pool here every step and
 ## on every spend), so ready() and the HUD read it without a ship reference.
 var pool := 0.0
-## Charges the pool may go below 0 (Overdraft rack): a use needs the pool at 0 or more and at most
-## this far into debt after it.
-var debt := 0.0
 ## Seconds an activation stays announced on the HUD (an enemy's event line and its blip, even for
 ## abilities with no duration, like interceptors; 2026-12-09, user).
 var announce_left := 0.0
@@ -217,8 +214,6 @@ func cost() -> int:
 
 ## The pool holds enough for one use (the gap between uses aside).
 func affordable() -> bool:
-	if debt > 0.0:
-		return pool >= 0.0 and pool - float(cost()) >= -debt
 	return pool >= float(cost())
 
 
@@ -241,26 +236,47 @@ func tick(dt: float, rate := 1.0) -> void:
 	cooldown_left = maxf(cooldown_left - dt * rate, 0.0)
 
 
-## Ability ids of one category, in DEFS order.
-static func ids_in(category: String) -> Array[String]:
+## Every gear id, in DEFS order (the loadout pickers).
+static func all_ids() -> Array[String]:
 	var out: Array[String] = []
 	for aid: String in DEFS:
-		if String(DEFS[aid]["category"]) == category:
+		out.append(aid)
+	return out
+
+
+## A category's singular label ("Booster"), for tooltips.
+static func category_label(aid: String) -> String:
+	var cid := String(DEFS.get(aid, {}).get("category", ""))
+	for cat: Dictionary in CATEGORIES:
+		if String(cat["id"]) == cid:
+			return String(cat["label"])
+	return ""
+
+
+## The gear ids a configuration fits (config["abilities"]): an Array of ids in slot order since
+## 2026-12-23; an older Dictionary (category -> ids) is read in its old key order. Unknown ids and
+## repeats are dropped, at most the hull's gear_slots (and KEYS); nothing configured = the hull's
+## default gear.
+static func gear_ids(hull: HullDef, configured: Variant) -> Array[String]:
+	var raw: Array = []
+	if configured is Array:
+		raw = configured
+	elif configured is Dictionary and not (configured as Dictionary).is_empty():
+		for cid: String in ["cells", "countermeasures", "boosters"]:
+			raw.append_array((configured as Dictionary).get(cid, []))
+	if raw.is_empty():
+		raw = hull.default_gear
+	var out: Array[String] = []
+	for v: Variant in raw:
+		var aid := String(v)
+		if DEFS.has(aid) and not out.has(aid) and out.size() < mini(hull.gear_slots, KEYS):
 			out.append(aid)
 	return out
 
 
-## A ship's abilities from its hull's slots and a configuration (category -> [ids], like
-## config["modules"]), category by category in CATEGORIES order (= key order). A category left out
-## of `config` uses the hull's defaults; ids of the wrong category and "" (empty slot) are skipped.
-static func list_for(hull: HullDef, config: Dictionary) -> Array[Ability]:
+## A ship's abilities from its hull and a configuration (see gear_ids), in slot (= key) order.
+static func list_for(hull: HullDef, config: Variant) -> Array[Ability]:
 	var out: Array[Ability] = []
-	for cat: Dictionary in CATEGORIES:
-		var cid: String = cat["id"]
-		var n := int(hull.ability_slots.get(cid, 0))
-		var ids: Array = config.get(cid, hull.default_abilities.get(cid, []))
-		for i in mini(n, ids.size()):
-			var aid := String(ids[i])
-			if DEFS.has(aid) and String(DEFS[aid]["category"]) == cid and out.size() < KEYS:
-				out.append(Ability.new(aid))
+	for aid in gear_ids(hull, config):
+		out.append(Ability.new(aid))
 	return out

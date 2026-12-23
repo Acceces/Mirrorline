@@ -20,8 +20,9 @@ Opponents are built from two halves, picked separately (skirmish: two pickers, e
   "Core"; set replaced 2026-12-22): Brawler Riposte 3 / Standard 1, Marksman Standard 2 / Glass 1 / Riposte 1,
   Dancer Surge 2 / Glass 2 / Standard 1, Bulwark Riposte 2 / Standard 1, Jouster Surge 3 / Glass 1 / Riposte 1 /
   Standard 1 (rolled last, so the other module rolls are unchanged). Charge racks (2026-12-23, on the
-  charge pool, rolled after the core): Brawler Overdraft 2 / Standard 1, Jouster Cycle 2 / Standard 1,
-  Dancer Standard 2 / Overdraft 1, Bulwark and Marksman Standard 2 / Cycle 1. Every hardpoint gets the hull's weapon
+  charge pool, rolled after the core): Brawler Stockpile 2 / Standard 1, Jouster Cycle 2 / Stockpile 1 /
+  Standard 1, the rest Standard 2 / Cycle 1 (Brawler and Dancer weighted Overdraft until it was
+  removed the same day). Every hardpoint gets the hull's weapon
   (one weapon per hardpoint type today), so the kit varies in modules, gear and PD modes.
 
 `Personality.make_pilot(skill)` combines the two into the `PilotProfile` the AI flies (so the AI
@@ -444,3 +445,12 @@ whole Kicks in the target's pool). Swarm and Engine Overburn only go if they lea
 `POOL_RESERVE` (4, following Flares' cost; 2, then 3, earlier the same day) for a Flares or a Kick, unless hurt (Overburn) (`_can_spend`). Kits don't
 repeat a gear while another option is left (`Personality.roll_kit`): a second copy adds nothing
 with one pool. Not tuned or measured.
+
+## Gear kit with open slots (2026-12-23, user; `abilities.md` "Open gear slots")
+`Personality.gear_weights` is now gear id -> weight (`flat_gear_weights` also reads the old category
+form), rolled once per gear slot without repeats (`Personality.roll_kit`). The weights were converted
+so each old category keeps its old share of the 4 slots (Cells 2, Countermeasures 1, Boosters 1; a
+plain sum made kits booster-heavy: a Brawler rolled Overburn, Thruster Overburn and Kick and no
+Swarm). Safe kits (Elite, Ace) still get a railgun dodge (Kick or Thruster Overburn by the
+personality's weights) and Interceptors, each replacing a rolled gear from the end of the list. Not
+tuned.

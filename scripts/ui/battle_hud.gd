@@ -1112,10 +1112,10 @@ func _module_line(c: Control, edge: float, y: float, row: Array, mine: bool) -> 
 ## charges past the cap (Riposte) as extra pips further out in the accent colour, and the whole
 ## count beside them on the outer side. Flashes when it changes by a whole charge.
 func _pool_row(c: Control, r: Rect2, s: Ship, mine: bool) -> void:
-	var cap := Ability.POOL_MAX
+	var cap := int(s.pool_cap())  # 10, or a Stockpile rack's 6; a stockpile above it shows as extra pips
 	var pool := s.charge_pool
 	var n := maxi(cap, ceili(pool - 0.001))
-	var step := r.size.x / float(cap)
+	var step := r.size.x / float(Ability.POOL_MAX)
 	var pw := step - 2.5
 	var col := UiStyle.GOOD if mine else UiStyle.WARNING
 	var over_col := UiStyle.ACCENT_TEXT if mine else UiStyle.HOSTILE
@@ -1126,10 +1126,6 @@ func _pool_row(c: Control, r: Rect2, s: Ship, mine: bool) -> void:
 		var pr := Rect2(x, r.position.y, pw, r.size.y)
 		var fill := clampf(pool - float(i), 0.0, 1.0)
 		var pc := over_col if i >= cap else col
-		if pool < 0.0:
-			# Overdraft debt: the owed charges as filled pips in the bad colour from the ring side.
-			fill = clampf(-pool - float(i), 0.0, 1.0)
-			pc = UiStyle.HOSTILE if mine else UiStyle.GOOD
 		if f > 0.0:
 			pc = pc.lerp(UiStyle.ACCENT_TEXT.lerp(Color.WHITE, 0.3), f)
 		if fill >= 1.0:
@@ -1139,11 +1135,11 @@ func _pool_row(c: Control, r: Rect2, s: Ship, mine: bool) -> void:
 			if fill > 0.0:
 				c.draw_rect(Rect2(x, r.position.y + r.size.y * (1.0 - fill), pw, r.size.y * fill), Color(pc, 0.45), true)
 	var txt := "%d" % floori(pool)
-	if s.rack_mode() == "cycle" and pool < float(cap):
+	if s.rack_mode() == "cycle" and pool < s.pool_cap():
 		# Cycle rack: seconds to the whole pool's refill.
-		txt = "%ds %s" % [ceili(s.seconds_to_afford(cap)), txt] if mine else "%s %ds" % [txt, ceili(s.seconds_to_afford(cap))]
-	var tx := (r.position.x - 6.0 - 60.0 - maxf(n - cap, 0) * step) if mine else (r.end.x + 6.0 + maxf(n - cap, 0) * step)
-	_stext(c, Vector2(tx, r.end.y + 1.0), txt, UiStyle.HOSTILE if pool < 0.0 and mine else col, 10, false, HORIZONTAL_ALIGNMENT_RIGHT if mine else HORIZONTAL_ALIGNMENT_LEFT, 60.0)
+		txt = "%ds %s" % [ceili(s.seconds_to_afford(int(s.pool_cap()))), txt] if mine else "%s %ds" % [txt, ceili(s.seconds_to_afford(int(s.pool_cap())))]
+	var tx := (r.position.x - 6.0 - 60.0 - maxf(n - Ability.POOL_MAX, 0) * step) if mine else (r.end.x + 6.0 + maxf(n - Ability.POOL_MAX, 0) * step)
+	_stext(c, Vector2(tx, r.end.y + 1.0), txt, col, 10, false, HORIZONTAL_ALIGNMENT_RIGHT if mine else HORIZONTAL_ALIGNMENT_LEFT, 60.0)
 
 
 ## Compact ability chip: key and short name, state at the right (RDY, ON, or seconds until the pool
