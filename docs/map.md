@@ -69,7 +69,8 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   possible** (user, same day; 1.1 s with a soft-edged patch opening round the planet felt sudden):
   0.6 s (1.9 s, then 1.2 s, were too slow for the user), eased to no speed and no acceleration at both ends (`_ease`), the body gliding to the middle at
   an even pace, the dissolve spread over the whole way, and the motion waiting until the new
-  picture is ready (`_steady`). The chart's inner / outer zoom eases the same way (0.45 s). A region's overview draws
+  picture is ready (`_steady`). The ground maps stay loaded (`MapModels._ground_map`): reading
+  the Moon's again held up every way back to Earth's overview by 0.2 s (user, 2026-12-25). The chart's inner / outer zoom eases the same way (0.45 s). A region's overview draws
   its planet no larger than the system chart does, so there the planet's own system unfolds from it
   instead. One close-up to another cross-fades. The picture left is frozen on its last frame, so only
   one is ever rendered (`MapView._views`, `_compose`; `shaders/map_lens.gdshader`). A new run shows the

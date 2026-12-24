@@ -31,6 +31,16 @@ static func body(look: int, a: Color, b: Color, radius: float, seed: float, air 
 const REAL_GROUND := {"earth": -98.0, "Moon": 90.0, "mars": -70.0}
 
 
+## Their maps, kept once loaded: reading the Moon's again froze every way back to Earth's overview (0.2 s).
+static var _ground_maps: Dictionary = {}
+
+
+static func _ground_map(path: String) -> Texture2D:
+	if not _ground_maps.has(path):
+		_ground_maps[path] = load(path)
+	return _ground_maps[path]
+
+
 ## Gives a planet shader (map_ground.gdshaderinc) a world's real ground, or none.
 static func real_ground(mat: ShaderMaterial, body_id: String) -> void:
 	mat.set_shader_parameter("real_ground", REAL_GROUND.has(body_id))
@@ -38,10 +48,10 @@ static func real_ground(mat: ShaderMaterial, body_id: String) -> void:
 		return
 	var at := "res://assets/map/" + body_id.to_lower()
 	mat.set_shader_parameter("prime_lon", REAL_GROUND[body_id])
-	mat.set_shader_parameter("land_map", load(at + "_land.webp"))
-	mat.set_shader_parameter("relief_map", load(at + "_relief.webp"))
+	mat.set_shader_parameter("land_map", _ground_map(at + "_land.webp"))
+	mat.set_shader_parameter("relief_map", _ground_map(at + "_relief.webp"))
 	if body_id == "earth":
-		mat.set_shader_parameter("earth_lights_map", load(at + "_lights.webp"))
+		mat.set_shader_parameter("earth_lights_map", _ground_map(at + "_lights.webp"))
 
 
 ## The worlds that aren't balls (map_shape.gdshaderinc), in their own radii from their real sizes:
