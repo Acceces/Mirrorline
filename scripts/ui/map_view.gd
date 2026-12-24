@@ -385,6 +385,8 @@ func _open_region(id: String, body := "") -> void:
 	for kv: Array in [["kind", b["look"]], ["col_a", b["a"]], ["col_b", b["b"]], ["seed", rng.randf() * 60.0], ["air", b["air"]],
 			["center", Vector2(0, REGION_DROP / REGION_HALF)], ["radius", disc], ["rings", b["id"] == "saturn"], ["axis_n", _cam_region.basis.inverse() * (SolarMap.lean(r) * Vector3.UP)]]:
 		m.set_shader_parameter(kv[0], kv[1])
+	if int(b["look"]) == 1:
+		MapModels.earth_maps(m)
 	# At the Sun the light comes from the middle; anywhere else _aim_sun sets it, below.
 	_light.visible = id != "sun"
 	if id == "sun":

@@ -22,8 +22,16 @@ static func body(look: int, a: Color, b: Color, radius: float, seed: float, air 
 	mat.set_shader_parameter("col_b", b)
 	mat.set_shader_parameter("seed", seed)
 	mat.set_shader_parameter("air", air)
+	if look == 1:
+		earth_maps(mat)
 	mi.material_override = mat
 	return mi
+
+
+## Gives a planet shader Earth's real ground (assets/map/, built by tools/earth_maps.py).
+static func earth_maps(mat: ShaderMaterial) -> void:
+	for id: String in ["land", "relief", "lights"]:
+		mat.set_shader_parameter("earth_%s_map" % id, load("res://assets/map/earth_%s.%s" % [id, "png" if id == "relief" else "webp"]))
 
 
 static func sun(radius: float) -> MeshInstance3D:

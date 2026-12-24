@@ -4,8 +4,9 @@ render_mode unshaded;
 // hard terminator and a thin lit rim. Unshaded so every body gets its own light direction.
 
 #include "res://shaders/map_noise.gdshaderinc"
+#include "res://shaders/map_earth.gdshaderinc"
 
-uniform int kind = 0; // 0 rock, 1 ocean world, 2 cloud, 3 banded giant, 4 ice giant
+uniform int kind = 0; // 0 rock, 1 Earth (map_earth), 2 cloud, 3 banded giant, 4 ice giant
 uniform vec3 col_a : source_color = vec3(0.5);
 uniform vec3 col_b : source_color = vec3(0.25);
 uniform float seed = 0.0;
@@ -33,10 +34,10 @@ void fragment() {
 	vec3 p = obj + seed;
 	vec3 c;
 	if (kind == 1) {
-		float land = smoothstep(0.50, 0.54, fbm(p * 2.1, 5));
-		c = mix(col_a, mix(col_b, col_b * 0.6, fbm(p * 7.0, 5)), land);
-		c = mix(c, vec3(0.72), smoothstep(0.93, 0.98, abs(obj.y) + fbm(p * 5.0, 5) * 0.1));
-		c = mix(c, vec3(0.80), smoothstep(0.52, 0.72, fbm(p * vec3(2.6, 5.0, 2.6) + 4.0, 5)) * 0.75);
+		vec3 b = burn(obj, 4.0);
+		float lod = earth_lod(length(fwidth(obj)));
+		c = earth_ground(obj, textureLod(earth_relief_map, earth_uv(obj), lod).b, b, col_a, lod);
+		c = mix(c, vec3(0.66), smoothstep(0.52, 0.72, fbm(p * vec3(2.6, 5.0, 2.6) + 4.0, 5)) * 0.75 * (1.0 - 0.9 * b.z));
 	} else if (kind == 2) {
 		c = mix(col_b, col_a, fbm(vec3(p.x, p.y * 3.0, p.z) * 1.6 + fbm(p * 2.0, 5) * 1.5, 5));
 	} else if (kind == 3) {

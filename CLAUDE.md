@@ -37,6 +37,7 @@ so the global class cache is rebuilt (otherwise headless runs fail to resolve cl
 | `scripts/battle/` | `Battle` (manager), `Ship`, `Ability`, `Decoy`, `TechView` (replay technical mode), `FightLog` (per-battle log, `docs/fight_log.md`), `WeaponMount`, `Projectile`, `FireControl`, `PlayerController`, `AIController`, `BattleCamera`, `DustField`, `LensFlares`, `CameraGrade`, `ShipModelBuilder`, `WreckCutter` (jagged wreck tears), `Fx` |
 | `scripts/ui/` | `UiStyle` (tokens, theme, draw helpers), `Tooltips` + `TooltipView`, `ConsolePanel`/`ConsoleCard`/`ConsoleSection`, `HudPanel`, `ScreenTransition`, `InfoText`, `BattleHUD`, `TargetingWindow`, `SkirmishMenu`, `MapView` + `MapModels` (the solar map), `RewardView`, `RunEndView` |
 | `assets/fonts/` | Quantico (SIL OFL), the project font |
+| `assets/map/` | Earth's real ground for the map, built by `tools/earth_maps.py` (`CREDITS.md` there) |
 | `shaders/starfield.gdshader` | Procedural sky |
 | `shaders/planet.gdshader`, `map_*.gdshader` | The map: small planets and moons, and its backdrops rendered once (`docs/map.md` "Look") |
 | `data/weapons|hulls|modules|skills|personalities|pilots/*.tres` | All tunable content |

@@ -23,8 +23,8 @@ lore must cover): **Core** is one page of pillars, the few things everything els
    **Combat pilots and hulls are scarce, so fights are small:** one or two ships at a time, with
    reinforcements arriving one after another. Formal disputes are settled by **champion duels**
    under agreed terms; everything else (raids, pirates, ambushes) has no rules at all.
-2. **The swarm makes travel possible.** Hundreds of separate, incompatible mirror networks around the
-   Sun (no standards) beam power onto ships' sails: interplanetary trips at 1g in days. Beaming is
+2. **The swarm makes travel possible.** Hundreds of separate, incompatible mirror networks around
+   Sol (no standards) beam power onto ships' sails: interplanetary trips at 1g in days. Beaming is
    a paid service per network; **mostly only flagships carry sails**, and combat ships fight on
    their own drives.
 3. **Minds are local and bounded.** **The Cascade**, a jump in AI around 2040-42, made the swarm
@@ -44,10 +44,11 @@ lore must cover): **Core** is one page of pillars, the few things everything els
 ### Premise [Canon]
 The world is **decentralised and scattered** (user, 2026-12-09): no system-wide authority, no
 enforceable treaties; corporations, governments, independents and stranger things share the
-system on their own terms.
+system on their own terms. What ended the old order was the strike on Earth (see "The strike on
+Earth").
 
 A **Dyson swarm around Sol makes fast space travel possible through beamed propulsion.** Ships
-that travel between regions carry a **mirror sail**: networks of collectors around the Sun beam
+that travel between regions carry a **mirror sail**: networks of collectors around Sol beam
 power at the sail and push the ship across the solar system at a comfortable 1g.
 
 **Mostly only flagships carry sails** (user, 2026-12-20; was "most ships"). Combat ships (sortie
@@ -73,13 +74,14 @@ Ties into the map layer's flagship and sorties (`map.md`).
 
 ### When [Canon]
 - **2042:** the first swarm satellite successfully beams sunlight into Earth orbit.
+- **Early 2050s:** the strike on Earth (user, 2026-12-24; see "The strike on Earth").
 - **2079:** the game is set (user, 2026-12-09), **37 years** later. The swarm is old enough to be
   chaotic and full of derelicts, young enough that founding corporations, and some of their first
   networks, are still around.
 - **The build-up rate** (resolved 2026-12-09). Going from one demonstrator to hundreds of
   networks, petawatt beams, settlements out to Neptune and an "old" swarm in 37 years needs an
   industrial ramp no real programme comes close to. The Cascade supplies it: **autonomous,
-  self-expanding space industry** (mirror and collector factories close to the Sun, e.g. on Mercury,
+  self-expanding space industry** (mirror and collector factories close to Sol, e.g. on Mercury,
   fed by its metals and sunlight) growing exponentially through the 2050s-60s. Derelicts come
   quickly too: a 2050s boom and bust (bankruptcies, abandoned half-built networks) fits a gold rush.
 - **Overproduction and debris** (user, 2026-12-20; why it is called the Cascade). Self-expanding
@@ -90,7 +92,7 @@ Ties into the map layer's flagship and sorties (`map.md`).
   - Suggestions (Tentative): debris fields as battle environments (cover, hazards, clutter for
     sensors and the camera); orbital clean-up as a business (and a reason some salvagers are
     welcome); networks shading or scraping each other's slots with drifting junk as a source of
-    disputes; the densest debris near the old factory belts close to the Sun.
+    disputes; the densest debris near the old factory belts close to Sol.
 
 ## The swarm and travel
 
@@ -113,7 +115,7 @@ an incoherent, chaotic, old structure.
     outside control codes in their networks.
   So corporations and governments both have a stake in keeping the swarm fragmented: live
   antagonists, not just history.
-- **The Sun looks patchwork** from anywhere in the system: segments of different ages, designs and
+- **Sol looks patchwork** from anywhere in the system: segments of different ages, designs and
   reflectivity, gaps where networks failed.
 - **Derelict networks** are home to **salvagers**. **Nobody owns them** (user, 2026-12-09). A
   network goes derelict when its owner goes **bankrupt** and can't keep up maintenance, when
@@ -140,8 +142,8 @@ from the moment a network locks on until it cuts off. It is where the game's wor
   and contracts, and from the sail it lights up like a new star, not seen as a glowing line.
   Promotional art needs mist, dust or a lit sail to show one.
 
-### How close to the Sun: the reach trade-off (user, 2026-12-09) [Canon; figures tentative]
-Where a network orbits is a trade-off. **Closer to the Sun** each collector catches more light, so
+### How close to Sol: the reach trade-off (user, 2026-12-09) [Canon; figures tentative]
+Where a network orbits is a trade-off. **Closer to Sol** each collector catches more light, so
 the same power needs **far fewer satellites**, but they run **hotter** and need much better heat
 resistance (and the mirrors degrade faster). Sunlight scales with 1/r², equilibrium temperature
 with 1/sqrt(r):
@@ -183,7 +185,7 @@ Interplanetary transfers are flown comfortably at **1g**: accelerate halfway, fl
 So the whole served system, out to Neptune, is **days to about two weeks apart**, which suits the map layer's time pressure (`map.md`).
 
 ### Physics notes (what keeps it hard sci-fi) [Tentative figures; "Why beams aren't weapons" is Canon]
-- **What the networks beam.** Plain reflected sunlight can't be focused over AU: the Sun is ~0.5°
+- **What the networks beam.** Plain reflected sunlight can't be focused over AU: Sol is ~0.5°
   wide, so the beam spreads. Networks concentrate sunlight into **solar-pumped lasers** or
   **phased mirror arrays**. "Mirror network" stays the name; the hardware is coherent arrays. For
   a ~100 m spot at 1 AU the array needs to be ~4 km across (~18 km at 5 AU), so a network is a
@@ -214,8 +216,8 @@ So the whole served system, out to Neptune, is **days to about two weeks apart**
     | at Earth (1 AU) | 17 min | ~4,900 km |
     | at Mars (1.5 AU) | 25 min | ~11,000 km |
     | at Jupiter (5.2 AU) | 86 min | ~130,000 km |
-    A few seconds of jinking blur a petawatt into nothing. Hitting a moving ship far from the
-    Sun is more trouble than it is worth.
+    A few seconds of jinking blur a petawatt into nothing. Hitting a moving ship far from
+    Sol is more trouble than it is worth.
   - **Stations and settlements** follow predictable, unchanging paths, so they *could* be hit. But
     they keep **large mirror installations of their own** and swing them into the path of any beam
     as soon as they detect a network **re-aligning its satellites** toward them; a re-alignment
@@ -225,13 +227,13 @@ So the whole served system, out to Neptune, is **days to about two weeks apart**
     stories (a strong scenario hook).
   - **Planets** can't dodge either; see "If a mirrorline hits a planet".
 
-### If a mirrorline hits a planet (2026-12-24, user asked) [Canon: the mirror guards and the burn scar; the rest Tentative]
+### If a mirrorline hits a planet (2026-12-24, user asked) [Canon: the mirror guards; the rest Tentative]
 **The planet survives; whoever is under the beam doesn't.** Rough figures for a 1,000 t ship's
 beam (1.5 PW, a 100 m spot):
 - **How strong:** about a third of a megaton of TNT a second. In all only ~1% of the sunlight Earth
   receives, but in the spot over 100 million times brighter than noon.
 - **A stray beam sweeps.** One not tracking the planet slides over it at ~30 km/s (Earth's own speed
-  round the Sun) and crosses it in ~7 minutes. Each spot is lit for a few milliseconds, enough to
+  round Sol) and crosses it in ~7 minutes. Each spot is lit for a few milliseconds, enough to
   flash the top centimetre or so of rock to vapour: a glowing line up to ~12,000 km long, with
   fires and shockwaves on both sides.
 - **A held beam** turns the ground to plasma, which partly shields what is below and throws the
@@ -249,15 +251,32 @@ as it does a ship. What does is the settlements' defence, planet-sized: mirrors 
 - **Corridors keep clear of worlds** (Tentative). No law says so (there is none system-wide): each world's guard
   sets its own keep-out distance, and a network that cuts it close loses that world's business.
 
-**The burn scar** (Canon, user, 2026-12-24): one accident early in the gold rush drew a line across a
-continent on Earth, still visible from orbit. The mirror guards date from it. Where it runs and whose beam it
-was are open.
+It did happen once, to Earth: see "The strike on Earth".
 
 **Hooks (Tentative):**
 - **A world without its guard:** a failed or sabotaged guard, and everyone who could take
   advantage.
 - **A rogue mind aiming at a planet:** a late-run crisis. The re-alignment is slow and visible, so
   there is time to stop it.
+
+### The strike on Earth (user, 2026-12-24) [Canon; figures Tentative]
+**Earth is wounded, not dead.** Early in the gold rush (the early 2050s) a mirrorline burned across
+**North America** (user), and the years after it broke the old order.
+- **What happened.** A network was beaming power to a receiver in Earth orbit. The beam lost its lock
+  but **kept tracking the planet**, and Earth turned underneath it, dragging the burn along a line of
+  latitude at up to ~1,700 km an hour. It came down in the Atlantic off New Jersey and
+  ran west to California in a little over three hours before it was cut off.
+- **The burn scar.** From coast to coast near 38°N: a line of black glass, ash along both sides and dead land for hundreds of
+  kilometres around, plain from orbit.
+- **The years after.** Smoke and dust cooled the climate: failed harvests, growing ice, mass
+  emigration. People left for the stations, the Moon and beyond, and the governments that had run
+  things from Earth lost the means to run anything past it. This is **why the system is
+  decentralised**: nobody was left to hold it together, and nobody trusted anyone else to.
+- **Earth in 2079:** partly recovered, poorer and bitter. It is still inhabited, still has governments and still
+  buys beam time. Its air is hazy with dust off the dead land and its night side has few lights.
+- **The mirror guards date from it**, and Earth's is the strictest in the system.
+- **Accident or attack? Nobody agrees.** The network's owner is long gone. The mind that ran it may
+  still be out there as a rogue mind.
 
 ## Minds
 
@@ -276,7 +295,7 @@ and mirror technology raced ahead. Bounded on purpose, so the setting stays huma
 - **Ownership:** every corporation and government runs its own models, kept closed.
 - **Powerful, not godlike:** network minds are expensive, power-hungry and bound to their
   hardware; there is no runaway superintelligence.
-- **Compute follows power:** the biggest minds sit close to the Sun, in the hottest, most
+- **Compute follows power:** the biggest minds sit close to Sol, in the hottest, most
   contested inner slots, competing with the networks for collector space: a second, quieter stake
   in who controls the inner swarm.
 - **Ships fly with narrow AI and human crews** (user, 2026-12-09): a network mind is **too costly and
@@ -402,11 +421,11 @@ of what it costs to fly for them. Methods named so far (Tentative examples, not 
 ## Presentation and play
 
 ### Visual language [Tentative]
-- The patchwork Sun in battle skies near the inner system; mirror segments catching light.
+- Patchwork Sol in battle skies near the inner system; mirror segments catching light.
 - Sails as bright points that flare, dim and slightly redden over a transfer.
 - Calibration: a beam suddenly visible as it sweeps through a released mist cloud, a set piece
   that could cross a battle arena.
-- Location grades (`visual_style.md`): the near-Sun swarm hot and bleached, Jupiter orange,
+- Location grades (`visual_style.md`): the swarm near Sol hot and bleached, Jupiter orange,
   Earth blue.
 
 ### Game hooks [Tentative]
@@ -420,7 +439,7 @@ of what it costs to fly for them. Methods named so far (Tentative examples, not 
   propellant limits planned for the campaign.
 - **Sails in combat:** combat ships have none; a flagship stows its sail when fighting (huge,
   fragile, visible). A flagship caught **mid-transfer with its sail out** is an ambush scenario.
-- **Battle environments:** fights inside the swarm near the Sun, around network hubs, among
+- **Battle environments:** fights inside the swarm near Sol, around network hubs, among
   derelict mirror fields.
 - **Factions:** many small ones, generated per run (see "How a decentralised system works"):
   corporate networks, government networks, salvagers, insurers and their hunters, independents
@@ -448,7 +467,7 @@ work, and what each type does. Hooks: rumours and theories, factions trying to c
 minds that might know.
 
 ## Open questions (user) [Open]
-- **The burn scar** (2026-12-24): which continent it crosses, and whose beam it was.
+- **The strike on Earth** (2026-12-24): whose beam it was, and whether it was an accident.
 - **Why combat is fought at high g** (2026-12-20): suggested reasons, not adopted yet: the duel
   custom's terms (a witnessed ring, a time limit), slugs only hitting at short range (so close in
   and dodge), short fights because propellant is costly, and an arms race with rogue minds' high-g

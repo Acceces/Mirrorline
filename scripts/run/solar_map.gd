@@ -14,7 +14,7 @@ extends RefCounted
 ## "body": what the body is called, where the region has another name.
 const REGIONS := [
 	# The Sun: the innermost, most contested mirror networks and their heat-damaged wrecks (docs/lore.md).
-	{"id": "sun", "name": "Sun", "au": 0.0, "days": 25.0, "radius": 1.3, "skills": ["veteran", "elite"], "gear": 4,
+	{"id": "sun", "name": "Sol", "au": 0.0, "days": 25.0, "radius": 1.3, "skills": ["veteran", "elite"], "gear": 4,
 		"look": 6, "a": Color("#ffcf8a"), "b": Color("#e0661c"), "km": 695700, "skim": 2.78, "tilt": 0.0, "sync": 0.0, "reach": 21.5, "moons": []},
 	{"id": "mercury", "name": "Mercury", "au": 0.39, "days": 88.0, "radius": 0.65, "skills": ["veteran", "elite"], "gear": 4,
 		"look": 0, "a": Color("#8a8178"), "b": Color("#4c4640"), "km": 2440, "skim": 1.41, "tilt": 0.0, "sync": 0.0, "reach": 14.0, "moons": []},

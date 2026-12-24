@@ -4,8 +4,9 @@ shader_type canvas_item;
 // Saturn's rings, over faint dust in the orbital plane. Rendered once per region
 // and window size into a texture, so the surface can carry real detail. Linear HDR out.
 #include "res://shaders/map_noise.gdshaderinc"
+#include "res://shaders/map_earth.gdshaderinc"
 
-uniform int kind = 0; // 0 rock, 1 ocean world, 2 cloud, 3 banded giant, 4 ice giant, 5 desert, 6 the Sun
+uniform int kind = 0; // 0 rock, 1 Earth (map_earth), 2 cloud, 3 banded giant, 4 ice giant, 5 desert, 6 the Sun
 uniform vec3 col_a : source_color = vec3(0.5);
 uniform vec3 col_b : source_color = vec3(0.25);
 uniform float seed = 0.0;
@@ -28,9 +29,6 @@ float height(vec3 p) {
 	} else if (kind == 5) {
 		float ridge = 1.0 - abs(2.0 * fbm(p * 3.2 + seed, 7) - 1.0);
 		return craters(p * 6.0 + seed, 0.28) * 0.012 + craters(p * 17.0 + seed, 0.4) * 0.0045 + ridge * 0.035 + fbm(p * 14.0, 6) * 0.014;
-	} else if (kind == 1) {
-		float l = fbm(p * 1.9 + seed, 9);
-		return smoothstep(0.500, 0.56, l) * (0.006 + fbm(p * 9.0 + seed, 6) * 0.010);
 	}
 	return 0.0;
 }
@@ -43,10 +41,8 @@ float cloud(vec3 p) {
 
 vec3 albedo(vec3 p, float h) {
 	if (kind == 1) {
-		float l = fbm(p * 1.9 + seed, 9);
-		vec3 land = mix(col_b, col_b * vec3(0.55, 0.68, 0.5), fbm(p * 6.0 + 2.0, 6));
-		vec3 c = mix(col_a * mix(0.45, 1.0, smoothstep(0.42, 0.505, l)), land, smoothstep(0.503, 0.508, l));
-		return c;
+		float lod = earth_lod(pixel.y / radius);
+		return earth_ground(p, textureLod(earth_relief_map, earth_uv(p), lod).b, burn(p, 1.0), col_a, lod);
 	} else if (kind == 2) {
 		vec3 q = vec3(p.x, p.y * 2.6, p.z) * 1.7 + seed;
 		q += (vec3(fbm(q, 5), fbm(q + 3.0, 5), fbm(q + 6.0, 5)) - 0.47) * 2.2;
@@ -73,6 +69,20 @@ vec3 albedo(vec3 p, float h) {
 	// Bright veins and fresh ground.
 	float v = 1.0 - abs(2.0 * fbm(p * 5.5 + seed + 9.0, 7) - 0.95);
 	return c * (1.0 + 0.55 * smoothstep(0.90, 1.0, v)) + clamp(h, 0.0, 0.03) * 1.6;
+}
+
+// Dust still blowing off the dead land, in long streaks downwind of the burn.
+float dust_haze(vec3 p) {
+	vec3 q = p * vec3(2.4, 7.0, 2.4) + 71.6;
+	q += (vec3(fbm(q, 4), fbm(q + 5.0, 4), fbm(q + 9.0, 4)) - 0.47) * 1.6;
+	float d = abs(asin(clamp(p.y, -1.0, 1.0)) - 0.56);
+	return smoothstep(0.36, 0.66, fbm(q, 7)) * smoothstep(0.55, 0.05, d) * smoothstep(-1.2, 0.1, atan(p.x, p.z));
+}
+
+// What lights are left on the night side: some of today's cities, none in the dead land.
+float lights(vec3 p, float dead, float lod) {
+	float left = 0.12 + 0.88 * smoothstep(0.50, 0.62, fbm(p * 16.0 + 60.0, 4));
+	return textureLod(earth_lights_map, earth_uv(p), lod).r * left * (1.0 - smoothstep(0.05, 0.4, dead));
 }
 
 // Ring brightness and cover at `r` planet radii.
@@ -120,7 +130,7 @@ vec3 shade(vec2 at) {
 		return star(at, q, r);
 	}
 	vec3 l = normalize(sun);
-	vec3 tint = mix(col_a, vec3(0.55, 0.75, 0.85), 0.55);
+	vec3 tint = mix(col_a, kind == 1 ? vec3(0.62, 0.68, 0.68) : vec3(0.55, 0.75, 0.85), 0.55); // Earth's air is dustier
 
 	// Space: deep blue-green, a little light from the Sun's side, sparse stars.
 	vec2 pl = vec2(q.x, q.y / plane_n.z) * radius; // where the orbital plane is under this pixel
@@ -155,7 +165,7 @@ vec3 shade(vec2 at) {
 		vec3 p = normalize(n * tilt);
 		vec3 nn = n;
 		float ht = 0.0;
-		if (kind == 0 || kind == 1 || kind == 5) {
+		if (kind == 0 || kind == 5) {
 			ht = height(p);
 			float e = 0.0016;
 			vec3 tx = normalize(cross(vec3(0.0, 1.0, 0.0), n));
@@ -164,18 +174,34 @@ vec3 shade(vec2 at) {
 			float hy = height(normalize((n + ty * e) * tilt));
 			nn = normalize(n - (tx * (hx - ht) + ty * (hy - ht)) / e * (kind == 0 ? 1.5 : 0.85));
 		}
+		if (kind == 1) {
+			// The ground's real slope, steepened to show from orbit, with fine roughness on land.
+			vec3 g = textureLod(earth_relief_map, earth_uv(p), earth_lod(pixel.y / radius)).rgb;
+			vec3 east = normalize(cross(ay, n));
+			vec3 north = cross(n, east);
+			vec2 slope = (g.rg - 128.0 / 255.0) * 2.0;
+			slope += (vec2(fbm(p * 60.0, 4), fbm(p * 60.0 + 9.0, 4)) - 0.47) * 0.35 * g.b;
+			nn = normalize(n - (east * slope.x + north * slope.y) * 1.3);
+		}
 		vec3 c = albedo(p, ht);
 		float day = dot(n, l);
+		vec3 glow = vec3(0.0);
 		float light = clamp(dot(nn, l), 0.0, 1.0) * smoothstep(-0.05, 0.12, day);
 		if (kind == 1) {
 			// Clouds, and the shadows they throw.
-			float sh = cloud(normalize((n + l * 0.012) * tilt));
-			float cl = cloud(p);
+			vec3 b = burn(p, 1.0);
+			float lod = earth_lod(pixel.y / radius);
+			float land = textureLod(earth_relief_map, earth_uv(p), lod).b;
+			float dry = 1.0 - 0.85 * b.z; // little rain over the dead land
+			float sh = cloud(normalize((n + l * 0.012) * tilt)) * dry;
+			float cl = cloud(p) * dry;
 			light *= 1.0 - 0.55 * sh * (1.0 - cl);
-			c = mix(c, vec3(0.72, 0.78, 0.82), cl * 0.92);
+			c = mix(c, vec3(0.62, 0.65, 0.66), cl * 0.92);
+			c = mix(c, vec3(0.27, 0.205, 0.145), dust_haze(p) * 0.55);
 			vec3 hv = normalize(l + vec3(0.0, 0.0, 1.0));
-			float sea = 1.0 - smoothstep(0.500, 0.506, fbm(p * 1.9 + seed, 9));
+			float sea = 1.0 - land;
 			c += vec3(0.5, 0.6, 0.65) * pow(max(dot(n, hv), 0.0), 60.0) * sea * (1.0 - cl) * 0.6;
+			glow = vec3(1.0, 0.62, 0.28) * lights(p, b.z, lod) * smoothstep(0.02, -0.12, day) * (1.0 - cl);
 		}
 		if (rings) {
 			float k = -dot(n, axis_n) / dot(l, axis_n);
@@ -183,7 +209,7 @@ vec3 shade(vec2 at) {
 				light *= 1.0 - ring(length(n + l * k)).y;
 			}
 		}
-		vec3 surf = c * (light * sunlight * vec3(0.84, 0.82, 0.78));
+		vec3 surf = c * (light * sunlight * vec3(0.84, 0.82, 0.78)) + glow;
 		// No fill light: what the Sun doesn't reach is black (2026-12-24, user).
 		// Air over the ground: thicker towards the edge, only where the Sun reaches it.
 		float limb = pow(1.0 - zs, 3.4);

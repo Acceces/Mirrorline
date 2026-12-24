@@ -6,12 +6,12 @@
 Both layers, moving about and the clock, with **no economy** yet. Code: `SolarMap` (data and
 positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
 - **Fixed pictures at three depths** (2026-12-24, user: size, orientation and position fixed, "make it
-  impossible to move the map"; the system chart's two zoom views are the one exception). The **system** from above: ten regions: the **Sun**
+  impossible to move the map"; the system chart's two zoom views are the one exception). The **system** from above: ten regions: **Sol**
   itself (2026-12-24, user) in its mirror swarm, then Mercury to Neptune with the asteroid belt. Clicking a region zooms into
   its **region**, which opens on an **overview**: the planet and its moons with stations and guarded
   places far out. Clicking a body goes on into its **close-up** (user, 2026-12-24: at true scale "most
   of the screen is empty"), the planet or moon large in the middle with what circles it. Mercury,
-  Venus, the belt (Ceres) and the Sun have one world and open straight on its close-up. In the
+  Venus, the belt (Ceres) and Sol have one world and open straight on its close-up. In the
   overview, places in low orbit are ticks under their body's name; the region's list on the right
   names everything, grouped by body, and picking from it goes to the right picture. A region has 1-2
   stations and 2-3 guarded places. Ships and stations are made like the mirror swarm (user, 2026-12-24;
@@ -22,12 +22,20 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   close, filling the screen, with places at fixed spots; the user wanted the zoomed-out view.)
 - **System chart: orbits to scale** (user, 2026-12-24; evenly spaced before): real distances
   (`SolarMap.AU_UNITS` per AU) and periods, planets enlarged. Everything inside Jupiter's orbit lies
-  within a few dozen pixels of the Sun there, so the chart has **two views** the mouse wheel zooms
+  within a few dozen pixels of Sol there, so the chart has **two views** the mouse wheel zooms
   between (user, 2026-12-24; for an hour the inner system was a window in the corner): the **inner
-  system** (Sun to the belt) and the **outer system** (Jupiter to Neptune, the inner one a single mark
+  system** (Sol to the belt) and the **outer system** (Jupiter to Neptune, the inner one a single mark
   that zooms in when clicked). Only these two, nothing in between. It opens on the view of the region
   just left; a transfer is shown in the inner view when both ends are there, else in the outer.
   `MapView.INNER_VIEW` / `OUTER_VIEW`, one backdrop for each, faded over while the camera moves.
+- **Earth after the strike** (user, 2026-12-24; `docs/lore.md` "The strike on Earth"): a line of black glass
+  across North America from coast to coast, ash along it, brown dead land without clouds or city
+  lights around, dust streaks, more ice, greyer air, and some of today's cities still lit on the
+  otherwise black night side. **The ground is real** (user, same day: "make the planet terrain reflect real life"; it
+  was made-up continents): coastlines, land colours, mountain slopes and city lights from public-domain maps
+  in `assets/map/` (`CREDITS.md` there; built by `tools/earth_maps.py`). `shaders/map_earth.gdshaderinc` draws it and the
+  burn for both the chart and the region picture, always with North America facing the camera (`FACING`);
+  only the clouds change between runs. Every other planet and moon is still procedural.
 - **The asteroid belt** on the chart is scattered like the Cascade's debris (user, 2026-12-24; it was an
   even ring): torn drifts and thin places from 1.75 to 4.5 AU, thickest at 2.75, a few larger rocks
   (`MapModels.belt`, kept per run).
@@ -57,21 +65,21 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
 - **Travel inside a region** takes the real distance at 1g plus an hour (Earth to the Moon ~4.5 h). It is
   watched in the close-up when both ends circle the same body, else in the overview, and ends in the
   close-up of where the flagship arrives.
-- **Look** (user's reference pictures, 2026-12-24): a small hard Sun in warm dust, fine rings of points; detailed planets with
-  glowing air, **lit from where the Sun really is** on the system chart (user; it was always the top
+- **Look** (user's reference pictures, 2026-12-24): a small hard Sol in warm dust, fine rings of points; detailed planets with
+  glowing air, **lit from where Sol really is** on the system chart (user; it was always the top
   right), drawn again as the planet moves round it (`MapView._aim_sun`). Its strength falls with the region's
   distance (user; `SolarMap.sunlight`, distance^-0.45: Mercury 1.5, Earth 1, Jupiter 0.5, Neptune
   0.2; real inverse-square light would leave the outer regions black). Night sides
   and shadows are pitch black, no fill light (user). Each picture's backdrop is **rendered once** into a
   texture (again on a window resize), affordable because the view never moves:
-  `shaders/map_system.gdshader` (space, the Sun's glow, haze) and `shaders/map_region.gdshader` (craters,
+  `shaders/map_system.gdshader` (space, Sol's glow, haze) and `shaders/map_region.gdshader` (craters,
   terrain and clouds, bands, Saturn's rings, air), noise in `map_noise.gdshaderinc`, shown by
   `map_backdrop.gdshader`; `map_cutout.gdshader` puts the region's planet on a real sphere, so
   orbits, moons and ships pass behind it.
 - **The system chart's surroundings** (user, 2026-12-24: five ideas, "combine all 5", in place of
   lit dust clouds, which looked like any space game), all from the lore, in this order of weight:
   1. **Cascade debris** past Neptune: ~30,000 glinting flakes and some broken panels in torn arcs,
-     warm near the Sun, cold farther out (`MapModels.debris`, kept per run).
+     warm near Sol, cold farther out (`MapModels.debris`, kept per run).
   2. **Swarm shadows:** the mirrors cut the sunlight into turning bands (`map_plane.gdshader`).
   3. ~~Mirrorlines~~ (beams from the swarm to every world, straight, then loose wavering strands;
      removed the same day, user, the one drawn during a transfer too).
@@ -85,7 +93,7 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   network** guarded by a ship, and a **convoy** with an escort. Examining one shows the ship and
   who flies it (style and skill, standing in for the faction), never its gear.
 - Assumed, to confirm: the flagship itself goes to a place (the 2026-12-17 plan sent sortie ships
-  from a waiting flagship); a run starts at Earth; danger grows away from Earth (the Sun's
+  from a waiting flagship); a run starts at Earth; danger grows away from Earth (Sol's
   crowded inner networks: Veterans and Elites).
 - Not built: transfer costs, the hunter timer, factions, events, stores, fabrication, pilots,
   several ships, saving, the Launch.
@@ -294,9 +302,9 @@ repairs take; the hunter fleet's speed; how reserves scale with location and dif
 - ~~Run length target~~: long, several hours (2026-12-13).
 
 ## Battle environments (idea, user 2026-12-09)
-Locations will put fights in different surroundings: close to the Sun, around Jupiter, around
+Locations will put fights in different surroundings: close to Sol, around Jupiter, around
 Earth, empty space, and so on. Each environment brings its own **post-processing grade**, so the
-place reads at a glance: Jupiter orange, Earth blue, near the Sun hot and bleached; empty space
+place reads at a glance: Jupiter orange, Earth blue, near Sol hot and bleached; empty space
 keeps the Baseline grade (`visual_style.md`, "Post-processing presets").
 
 Setting for the map (`lore.md`): travel runs on beamed transfers from the Swarm's networks (a
