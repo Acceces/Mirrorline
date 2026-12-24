@@ -268,12 +268,14 @@ It did happen once, to Earth: see "The strike on Earth".
   ran west to California in a little over three hours before it was cut off.
 - **The burn scar.** From coast to coast near 38°N: a line of black glass, ash along both sides and dead land for hundreds of
   kilometres around, plain from orbit.
+- **It never closed** (user). The beam cut deep enough to open volcanic vents along the line, and
+  the ground under the glass is still hot: at night the scar shows from orbit as a very faint red line.
 - **The years after.** Smoke and dust cooled the climate: failed harvests, growing ice, mass
   emigration. People left for the stations, the Moon and beyond, and the governments that had run
   things from Earth lost the means to run anything past it. This is **why the system is
   decentralised**: nobody was left to hold it together, and nobody trusted anyone else to.
 - **Earth in 2079:** partly recovered, poorer and bitter. It is still inhabited, still has governments and still
-  buys beam time. Its air is hazy with dust off the dead land and its night side has few lights.
+  buys beam time. Its air is brown with smog and dust off the dead land, and its night side has few lights.
 - **The mirror guards date from it**, and Earth's is the strictest in the system.
 - **Accident or attack? Nobody agrees.** The network's owner is long gone. The mind that ran it may
   still be out there as a rogue mind.

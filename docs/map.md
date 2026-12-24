@@ -34,8 +34,18 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   otherwise black night side. **The ground is real** (user, same day: "make the planet terrain reflect real life"; it
   was made-up continents): coastlines, land colours, mountain slopes and city lights from public-domain maps
   in `assets/map/` (`CREDITS.md` there; built by `tools/earth_maps.py`). `shaders/map_earth.gdshaderinc` draws it and the
-  burn for both the chart and the region picture, always with North America facing the camera (`FACING`);
-  only the clouds change between runs. Every other planet and moon is still procedural.
+  burn for both the chart and the region picture; only the clouds and the smog change between runs. The burn gives off a **very
+  faint ember-red glow** (user, same day; `burn_glow`), seen mostly at night: vents opened by the beam, still hot underneath (`docs/lore.md`). **Smog** (user, same day; first a
+  blue-grey fog): brown haze smeared along the winds, thickest round the cities (their lights, blurred), thin over open sea,
+  denser towards the edge, day side only (`smog`). Every other
+  planet and moon is still procedural.
+- **Worlds turn with the run's clock** (user, 2026-12-24; they always showed one face): real day lengths and
+  directions (`SolarMap.TURN_HOURS`, `turned`), moons keeping one face to their planet. The clock only
+  runs during travel, transfers and repairs, so they stand still otherwise. A move shows less than one
+  turn, whole turns left out (`MapView._turned`; Jupiter would turn 14 times in a two-second
+  transfer and flicker), and ends where the clock has it. The big picture is redrawn as it turns, at one
+  sample a pixel (~2 ms at 2560x1440; 4 samples, ~6 ms, once at rest: `draft`). **Runs start with the burn scar in
+  daylight:** Earth starts within 60 degrees of straight behind Sol (`START_ARC`), its scar to the camera.
 - **The asteroid belt** on the chart is scattered like the Cascade's debris (user, 2026-12-24; it was an
   even ring): torn drifts and thin places from 1.75 to 4.5 AU, thickest at 2.75, a few larger rocks
   (`MapModels.belt`, kept per run).

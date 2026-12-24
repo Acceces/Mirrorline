@@ -18,9 +18,23 @@ uniform vec2 pixel = vec2(0.0004, 0.0007); // one pixel in UV
 uniform vec3 sun = vec3(0.6, 0.65, 0.25);
 uniform vec3 axis_n = vec3(0.0, 0.64, 0.77); // the body's axis, likewise: its bands and rings
 uniform bool rings = false;
+uniform float turn = 0.0; // how far the body has turned about its axis, radians eastwards
+uniform bool draft = false; // one sample a pixel, for pictures redrawn every frame while the clock runs
 uniform float sunlight = 1.0; // how strongly the Sun reaches this region (Earth 1)
 
 uniform vec3 plane_n = vec3(0.0, 0.64, 0.77); // the orbital plane's normal, seen from the camera
+
+// The body's own frame seen from the camera: poles on its axis, turned by `turn`.
+mat3 body_frame() {
+	vec3 ay = normalize(axis_n);
+	vec3 ax = normalize(cross(ay, vec3(0.0, 0.0, 1.0)));
+	vec3 az = cross(ax, ay);
+	return mat3(ax * cos(turn) - az * sin(turn), ay, ax * sin(turn) + az * cos(turn));
+}
+
+float map_lod() {
+	return earth_lod(pixel.y / radius * (draft ? 2.0 : 1.0));
+}
 
 float height(vec3 p) {
 	if (kind == 0) {
@@ -41,7 +55,7 @@ float cloud(vec3 p) {
 
 vec3 albedo(vec3 p, float h) {
 	if (kind == 1) {
-		float lod = earth_lod(pixel.y / radius);
+		float lod = map_lod();
 		return earth_ground(p, textureLod(earth_relief_map, earth_uv(p), lod).b, burn(p, 1.0), col_a, lod);
 	} else if (kind == 2) {
 		vec3 q = vec3(p.x, p.y * 2.6, p.z) * 1.7 + seed;
@@ -79,6 +93,18 @@ float dust_haze(vec3 p) {
 	return smoothstep(0.36, 0.66, fbm(q, 7)) * smoothstep(0.55, 0.05, d) * smoothstep(-1.2, 0.1, atan(p.x, p.z));
 }
 
+// Smog in Earth's lower air, 0 to 1: smeared along the winds, thickest round the cities, with
+// a thin veil over land and less over open sea.
+float smog(vec3 p) {
+	vec3 q = p * vec3(1.6, 4.4, 1.6) + seed + 55.0;
+	q += (vec3(fbm(q, 4), fbm(q + 5.3, 4), fbm(q + 9.7, 4)) - 0.46) * 1.7;
+	float drift = smoothstep(0.34, 0.68, fbm(q, 6));
+	// The city lights blurred over hundreds of kilometres, pushed about by the same winds.
+	vec3 w = normalize(p + (q - floor(q) - 0.5) * 0.05);
+	float towns = textureLod(earth_lights_map, earth_uv(w), 5.0).r + textureLod(earth_lights_map, earth_uv(w), 6.0).r;
+	return clamp(drift * (0.30 + 0.22 * textureLod(earth_relief_map, earth_uv(w), 6.0).b) + smoothstep(0.01, 0.22, towns) * (0.45 + 0.55 * drift), 0.0, 1.0);
+}
+
 // What lights are left on the night side: some of today's cities, none in the dead land.
 float lights(vec3 p, float dead, float lod) {
 	float left = 0.12 + 0.88 * smoothstep(0.50, 0.62, fbm(p * 16.0 + 60.0, 4));
@@ -106,14 +132,14 @@ vec3 star(vec2 at, vec2 q, float r) {
 	col += warm * 0.05 * exp(-length(pl) * 1.5) * (0.3 + 1.2 * fbm(vec3(pl * 2.4, seed), 6));
 	if (r < 1.0) {
 		float zs = sqrt(1.0 - r * r);
-		vec3 p = vec3(q, zs);
+		vec3 p = vec3(q, zs) * body_frame();
 		vec3 w = p * 5.0 + seed;
 		w += (vec3(fbm(w, 5), fbm(w + 3.3, 5), fbm(w + 6.6, 5)) - 0.47) * 1.6;
 		float big = fbm(w, 7);
 		float cells = 1.0 - abs(2.0 * fbm(p * 26.0 + w * 0.6, 5) - 0.95);
 		float heat = smoothstep(0.28, 0.68, big) * 0.6 + cells * 0.45;
 		// Spots, in a belt either side of the equator.
-		float lat = abs(dot(p, axis_n));
+		float lat = abs(p.y);
 		float spot = smoothstep(0.665, 0.72, fbm(p * 6.5 + seed + 30.0, 5)) * smoothstep(0.65, 0.35, lat);
 		vec3 c = mix(vec3(0.62, 0.105, 0.012), vec3(1.25, 0.50, 0.13), clamp(heat * heat * 1.25, 0.0, 1.0));
 		c = mix(c, vec3(1.9, 1.20, 0.58), smoothstep(0.80, 1.08, heat));
@@ -160,8 +186,7 @@ vec3 shade(vec2 at) {
 		vec3 n = vec3(q, zs);
 		// Poles near the orbits' axis, leaning a little (exactly on it with rings).
 		vec3 ay = normalize(axis_n);
-		vec3 ax = normalize(cross(ay, vec3(0.0, 0.0, 1.0)));
-		mat3 tilt = mat3(ax, ay, cross(ax, ay));
+		mat3 tilt = body_frame();
 		vec3 p = normalize(n * tilt);
 		vec3 nn = n;
 		float ht = 0.0;
@@ -176,7 +201,7 @@ vec3 shade(vec2 at) {
 		}
 		if (kind == 1) {
 			// The ground's real slope, steepened to show from orbit, with fine roughness on land.
-			vec3 g = textureLod(earth_relief_map, earth_uv(p), earth_lod(pixel.y / radius)).rgb;
+			vec3 g = textureLod(earth_relief_map, earth_uv(p), map_lod()).rgb;
 			vec3 east = normalize(cross(ay, n));
 			vec3 north = cross(n, east);
 			vec2 slope = (g.rg - 128.0 / 255.0) * 2.0;
@@ -190,7 +215,7 @@ vec3 shade(vec2 at) {
 		if (kind == 1) {
 			// Clouds, and the shadows they throw.
 			vec3 b = burn(p, 1.0);
-			float lod = earth_lod(pixel.y / radius);
+			float lod = map_lod();
 			float land = textureLod(earth_relief_map, earth_uv(p), lod).b;
 			float dry = 1.0 - 0.85 * b.z; // little rain over the dead land
 			float sh = cloud(normalize((n + l * 0.012) * tilt)) * dry;
@@ -202,6 +227,7 @@ vec3 shade(vec2 at) {
 			float sea = 1.0 - land;
 			c += vec3(0.5, 0.6, 0.65) * pow(max(dot(n, hv), 0.0), 60.0) * sea * (1.0 - cl) * 0.6;
 			glow = vec3(1.0, 0.62, 0.28) * lights(p, b.z, lod) * smoothstep(0.02, -0.12, day) * (1.0 - cl);
+			glow += burn_glow(p, b, land) * (1.0 - 0.8 * cl) * mix(1.0, 0.25, smoothstep(-0.05, 0.25, day));
 		}
 		if (rings) {
 			float k = -dot(n, axis_n) / dot(l, axis_n);
@@ -214,6 +240,13 @@ vec3 shade(vec2 at) {
 		// Air over the ground: thicker towards the edge, only where the Sun reaches it.
 		float limb = pow(1.0 - zs, 3.4);
 		float reach = smoothstep(-0.12, 0.65, day);
+		if (kind == 1) {
+			// Thicker the more air the line of sight crosses, so the edge fades into it.
+			float thick = smog(p);
+			float haze = 1.0 - exp(-(0.06 + 0.56 * thick) / max(zs, 0.34));
+			float fog_light = smoothstep(-0.10, 0.75, day) * sunlight;
+			surf = mix(surf, mix(vec3(0.33, 0.32, 0.27), vec3(0.33, 0.255, 0.150), thick) * fog_light, haze * smoothstep(-0.16, 0.10, day));
+		}
 		surf += tint * sunlight * reach * (limb * air * 0.85 + 0.018 * air) * (1.0 - 0.5 * limb);
 		float aa = 1.0;
 		col = mix(col, surf, aa);
@@ -238,9 +271,10 @@ vec3 shade(vec2 at) {
 void fragment() {
 	// Four samples a pixel: relief and edges this fine would crawl otherwise.
 	vec3 sum = vec3(0.0);
-	for (int i = 0; i < 4; i++) {
-		vec2 uv = UV + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 0.5 * pixel;
+	int n = draft ? 1 : 4;
+	for (int i = 0; i < n; i++) {
+		vec2 uv = UV + (draft ? vec2(0.0) : (vec2(float(i & 1), float(i >> 1)) - 0.5) * 0.5 * pixel);
 		sum += shade(vec2((uv.x * 2.0 - 1.0) * aspect, 1.0 - uv.y * 2.0));
 	}
-	COLOR = vec4(sum * 0.25, 1.0);
+	COLOR = vec4(sum / float(n), 1.0);
 }

@@ -33,10 +33,13 @@ void vertex() {
 void fragment() {
 	vec3 p = obj + seed;
 	vec3 c;
+	vec3 glow = vec3(0.0);
 	if (kind == 1) {
 		vec3 b = burn(obj, 4.0);
 		float lod = earth_lod(length(fwidth(obj)));
-		c = earth_ground(obj, textureLod(earth_relief_map, earth_uv(obj), lod).b, b, col_a, lod);
+		float land = textureLod(earth_relief_map, earth_uv(obj), lod).b;
+		c = earth_ground(obj, land, b, col_a, lod);
+		glow = burn_glow(obj, b, land);
 		c = mix(c, vec3(0.66), smoothstep(0.52, 0.72, fbm(p * vec3(2.6, 5.0, 2.6) + 4.0, 5)) * 0.75 * (1.0 - 0.9 * b.z));
 	} else if (kind == 2) {
 		c = mix(col_b, col_a, fbm(vec3(p.x, p.y * 3.0, p.z) * 1.6 + fbm(p * 2.0, 5) * 1.5, 5));
@@ -52,6 +55,9 @@ void fragment() {
 		c = mix(col_b, col_a, smoothstep(0.3, 0.65, m));
 		c *= 0.75 + 0.5 * fbm(p * 14.0, 5);
 	}
+	if (kind == 1) {
+		c = mix(c, vec3(0.33, 0.27, 0.17), 0.08 + 0.26 * smoothstep(0.35, 0.65, fbm(p * vec3(1.5, 2.6, 1.5) + 9.0, 3))); // smog
+	}
 	vec3 l = length(sun_dir) > 0.0 ? normalize(sun_dir) : normalize(-center);
 	vec3 n = normalize(wn);
 	if (kind == 0) {
@@ -65,5 +71,5 @@ void fragment() {
 	float lit = smoothstep(-0.04, 0.35, d);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - wp);
 	float rim = pow(1.0 - clamp(dot(normalize(wn), v), 0.0, 1.0), 3.0);
-	ALBEDO = c * lit * 1.1 * sunlight + mix(col_a, vec3(0.8, 0.88, 1.0), 0.5) * rim * air * smoothstep(-0.25, 0.4, d);
+	ALBEDO = c * lit * 1.1 * sunlight + mix(col_a, vec3(0.8, 0.88, 1.0), 0.5) * rim * air * smoothstep(-0.25, 0.4, d) + glow * mix(1.0, 0.25, lit);
 }

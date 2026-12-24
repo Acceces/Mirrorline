@@ -1,12 +1,12 @@
 // Earth after the mirrorline strike (docs/lore.md "The strike on Earth"), shared by the chart and the
 // region picture so both show the same planet. The ground is real: textures built by
 // tools/earth_maps.py. Needs map_noise.gdshaderinc first.
-// Directions are in the planet's own frame: +Y the north pole, +Z the face the map looks at.
+// Directions are in the planet's own frame: +Y the north pole, +Z the prime face (SolarMap.turned 0).
 uniform sampler2D earth_land_map : source_color, filter_linear_mipmap, repeat_enable; // land colours
 uniform sampler2D earth_relief_map : filter_linear_mipmap, repeat_enable; // slope east, slope north, land
 uniform sampler2D earth_lights_map : filter_linear_mipmap, repeat_enable; // city lights
 
-const float FACING = -98.0; // the longitude the map looks at: the middle of the burn
+const float FACING = -98.0; // the longitude at +Z, the middle of the burn: what the map looks at when a run starts
 const float TEXELS = 489.0; // texture pixels per radian
 
 vec2 earth_uv(vec3 p) {
@@ -33,6 +33,12 @@ vec3 burn(vec3 p, float wide) {
 	float ash = on * smoothstep(0.075, 0.004, d + rough * 0.12 + fine * 0.08);
 	float dead = smoothstep(0.30, 0.07, d + rough * 0.36) * smoothstep(-0.66, -0.42, lon) * smoothstep(0.66, 0.42, lon);
 	return vec3(line, ash, dead);
+}
+
+// The burn's own light: a very faint ember red along the glass, uneven, with a trace on the ash. `b` from burn().
+vec3 burn_glow(vec3 p, vec3 b, float land) {
+	float uneven = 0.35 + 0.65 * smoothstep(0.36, 0.62, fbm(p * 30.0 + 17.0, 4));
+	return vec3(1.0, 0.24, 0.06) * (b.x * 0.050 * uneven + b.y * b.y * 0.005) * land;
 }
 
 // Ground and sea, dried out and iced over by the years of cold that followed.

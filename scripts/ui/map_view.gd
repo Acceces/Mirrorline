@@ -99,6 +99,8 @@ var _body := ""
 ## Going between the overview and a close-up: {"way": 1 in, -1 out, 0 across, "t": 0-1}.
 var _dive: Dictionary = {}
 var _scale := 1.0                # chart units per km in the picture shown
+var _shown_turn := 0.0           # how far that body had turned when last drawn
+var _rough := false              # drawn at one sample a pixel, to be drawn again at rest
 var _centre_r := 1.0             # the drawn radius of the body in its middle
 ## 0 the system, 1 inside _view, and where it is heading.
 var _layer := 0.0
@@ -272,13 +274,15 @@ func _build_world() -> void:
 		var look := int(r["look"])
 		var b := MapModels.body(0 if look == 5 else look, r["a"], r["b"], _mark(r), rng.randf() * 40.0, 0.0 if look == 0 else 0.9)
 		# Seen from above, so the poles lean up the screen or every planet would show its cap.
-		b.rotation = Vector3(-0.6, 0, 0.12)
+		var pole := Vector3(-0.6, 0, 0.12)
 		holder.add_child(b)
 		if r["id"] == "saturn":
-			b.rotation = Vector3(-0.45, 0, 0.3)
+			pole = Vector3(-0.45, 0, 0.3)
 			var rg := MapModels.rings(_mark(r))
-			rg.rotation = b.rotation
+			rg.rotation = pole
 			holder.add_child(rg)
+		b.rotation = pole
+		b.set_meta("pole", b.basis)
 		_system_root.add_child(holder)
 		_bodies[r["id"]] = holder
 	_debris = MapModels.debris(30000, 75.0, 158.0, run.seed)
@@ -440,12 +444,20 @@ func _in_picture(p: Dictionary) -> bool:
 ## again once the planet has moved far enough round the Sun to show.
 func _aim_sun() -> void:
 	var dir := run.map.sunward(_view, run.hours)
-	if _sun_dir != Vector3.ZERO and dir.angle_to(_sun_dir) < deg_to_rad(1.5):
+	var turn := _turned(_view, _body if _body != "" else _view)
+	# While the clock runs the picture is redrawn as it turns, at one sample a pixel; at rest once, finely.
+	var rough := not _move.is_empty()
+	var fresh := _sun_dir == Vector3.ZERO
+	var turned := absf(angle_difference(turn, _shown_turn)) * _centre_px() * _px > 0.25
+	if not fresh and not turned and (rough or not _rough) and dir.angle_to(_sun_dir) < deg_to_rad(1.5):
 		return
+	_rough = rough
+	_shown_turn = turn
+	_backdrops[1]["mat"].set_shader_parameter("turn", turn)
+	_backdrops[1]["mat"].set_shader_parameter("draft", rough)
 	if _view == "sun":
-		if _sun_dir == Vector3.ZERO:
-			_sun_dir = Vector3.UP
-			_render_backdrop(1)
+		_sun_dir = Vector3.UP
+		_render_backdrop(1)
 		return
 	_sun_dir = dir
 	var bright := SolarMap.sunlight(_view)
@@ -542,6 +554,9 @@ func _place_all(delta: float) -> void:
 	for id: String in _bodies:
 		(_bodies[id] as Node3D).position = run.map.region_pos(id, run.hours)
 		(_bodies[id] as Node3D).scale = Vector3.ONE * _mark_scale(id)
+		if id != "sun":
+			var ball := (_bodies[id] as Node3D).get_child(0) as Node3D
+			ball.basis = (ball.get_meta("pole") as Basis) * Basis(Vector3.UP, _turned(id, id))
 	for p: Dictionary in run.map.places[_view]:
 		if not _place_nodes.has(p["id"]):
 			continue
@@ -549,6 +564,8 @@ func _place_all(delta: float) -> void:
 		n.position = _spot(p)
 		if p["type"] == "station":
 			(n.get_child(0) as Node3D).rotate_object_local(Vector3.UP, delta * 0.1)
+		elif p["type"] == "moon":
+			n.basis = (p["lean"] as Basis) * Basis(Vector3.UP, run.map.turned(_view, p["id"], run.hours))
 		elif p["type"] == "fleet":
 			n.rotation.y = _heading(_along(p))
 	# The swarm turns with the calendar, and a little even while the clock stands still.
@@ -566,6 +583,16 @@ func _place_all(delta: float) -> void:
 	eye.transform = c.transform
 	eye.v_offset = c.v_offset
 	_compose()
+
+
+## How far a world has turned. While a move runs the clock, whole turns are left out: Jupiter would
+## turn 14 times in a two-second transfer and flicker. It ends exactly where the real clock has it.
+func _turned(region_id: String, body_id: String) -> float:
+	if _move.is_empty() or float(_move["hours"]) <= 0.0:
+		return run.map.turned(region_id, body_id, run.hours)
+	var from := float(_move["from"])
+	var period := 0.0 if body_id == region_id else float(run.map.place(region_id, body_id)["period"])
+	return run.map.turned(region_id, body_id, from) + SolarMap.turn_in(region_id, period, float(_move["hours"])) * (run.hours - from) / float(_move["hours"])
 
 
 ## Starts and stops without a jolt: speed and acceleration are both nothing at the ends.

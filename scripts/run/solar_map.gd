@@ -36,6 +36,12 @@ const REGIONS := [
 		"look": 4, "a": Color("#48699a"), "b": Color("#2f4870"), "km": 24764, "skim": 2.61, "tilt": 28.0, "sync": 3.37, "reach": 18.0, "moons": [["Triton", -14.33, 0.0547, 2.06, 0, "#c4b3aa", "#8b7a76", 0.08]]},
 ]
 const START := "earth"
+## How far either side of straight behind Sol the starting planet can be, radians.
+const START_ARC := 1.05
+## How long each world takes to turn once, hours (sidereal; negative backwards). Moons keep one face
+## to their planet, so they turn as they orbit.
+const TURN_HOURS := {"sun": 609.1, "mercury": 1407.6, "venus": -5832.5, "earth": 23.934, "mars": 24.623,
+	"belt": 9.074, "jupiter": 9.925, "saturn": 10.656, "uranus": -17.24, "neptune": 16.11}
 ## Metres in an AU, and the 1g the sail transfers are flown at (docs/lore.md "Travel").
 const AU := 1.495979e11
 const TRANSFER_ACCEL := 9.81
@@ -63,6 +69,9 @@ static func create(rng: RandomNumberGenerator) -> SolarMap:
 	for k in REGIONS.size():
 		var r: Dictionary = REGIONS[k]
 		m._phase[r["id"]] = rng.randf() * TAU
+		if r["id"] == START:
+			# A run starts on the far side of Sol, where the lit face is the one the map looks at.
+			m._phase[START] = PI * 0.5 + (float(m._phase[START]) / TAU - 0.5) * 2.0 * START_ARC
 		var list: Array = []
 		for moon: Array in r["moons"]:
 			list.append({"type": "moon", "name": moon[0], "dist": moon[1]})
@@ -306,6 +315,26 @@ static func is_inner(id: String) -> bool:
 
 
 ## A region's centre on the system chart (chart units, the Sun at the origin).
+## How far a world has turned about its axis at `hours`, radians: 0 has its prime face to the
+## camera, growing eastwards.
+func turned(region_id: String, body_id: String, hours: float) -> float:
+	if body_id != region_id:
+		var p := place(region_id, body_id)
+		return fposmod(float(p["angle"]) + TAU * hours / float(p["period"]), TAU)
+	return _first_turn(region_id) + TAU * fposmod(hours / float(TURN_HOURS[region_id]), 1.0)
+
+
+## Radians a world turns in `hours`, whole turns left out.
+static func turn_in(region_id: String, period: float, hours: float) -> float:
+	return fmod(TAU * hours / (period if period != 0.0 else float(TURN_HOURS[region_id])), TAU)
+
+
+func _first_turn(id: String) -> float:
+	var a := float(_phase[id])
+	# The starting planet shows its burn scar, turned part of the way towards the light.
+	return (a - PI * 0.5) * 0.4 if id == START else fposmod(a * 7.3, TAU)
+
+
 func region_pos(id: String, hours: float) -> Vector3:
 	var a := region_angle(id, hours)
 	return Vector3(cos(a), 0, -sin(a)) * ring(id)
