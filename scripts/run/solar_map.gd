@@ -55,8 +55,7 @@ const NETWORK_NAMES := ["Helion", "Argent", "Morrow", "Sunward", "Calder", "Vant
 ## fleet), "name", "where" (words), "body" (what it circles closely: the region's id or a moon's; ""
 ## for moons and places far out, which belong to the overview), "dist" (its orbit in the radii of the
 ## body it circles), "orbit" (the same, km), "angle", "period" (hours, negative backwards), "lean",
-## and for guarded places "skill", "personality", "gear", "cleared"}. A "sight" is a
-## light nobody explains: "blink", "salvage", "searched".
+## and for guarded places "skill", "personality", "gear", "cleared"}.
 var places: Dictionary = {}
 ## Region id -> its planet's angle at hour 0.
 var _phase: Dictionary = {}
@@ -254,23 +253,6 @@ static func _shuffled(a: Array, rng: RandomNumberGenerator) -> Array:
 		out[i] = out[j]
 		out[j] = t
 	return out
-
-
-## Puts a light nobody explains in some regions (docs/map.md "Unexplained lights"), close round the
-## planet; never where a run starts. Every other one blinks, and half have something to salvage.
-const SIGHTS := 4
-
-
-func add_sights(rng: RandomNumberGenerator) -> void:
-	var ids: Array = _shuffled(REGIONS.map(func(r: Dictionary) -> String: return r["id"]).filter(func(id: String) -> bool: return id != START), rng)
-	for i in SIGHTS:
-		var r := region(ids[i])
-		var b := body(r["id"], r["id"])
-		var lo := 2.6 if r["id"] == "saturn" else 1.7
-		var d := rng.randf_range(lo, float(b["reach"]) * 0.94)
-		(places[r["id"]] as Array).append({"type": "sight", "id": "sight", "name": "Unknown light", "body": r["id"], "where": "%s orbit" % b["name"],
-			"dist": d, "orbit": d * float(b["km"]), "period": float(b["skim"]) * pow(d, 1.5), "lean": lean(r),
-			"angle": _free_angle(places[r["id"]], r["id"], d, rng), "blink": i % 2 == 1, "salvage": rng.randf() < 0.5, "searched": false})
 
 
 static func region(id: String) -> Dictionary:

@@ -12,8 +12,6 @@ extends Control
 
 signal fight_requested
 signal leave_requested
-## An unexplained light had something to salvage (RunState.offers).
-signal salvage_found
 
 const MARGIN := 16.0
 const SHIP_WIDTH := 300.0
@@ -69,10 +67,8 @@ const OUTER_MARK := 0.30
 const FOCUS_NEAR := 70.0
 const FOCUS_FAR := 260.0
 const REST := 0.55
-## Past Neptune: a few outposts no beam goes to, as distance (AU) and angle (degrees).
-const OUTPOSTS := [[43.0, 12.0], [50.0, 166.0], [47.0, 203.0]]
-const MARK_SIZE := {"sight": 0.10, "station": 0.42, "derelict": 0.30, "fleet": 0.38}
-const TYPE_NAMES := {"station": "Station", "moon": "Moon", "derelict": "Derelict network", "fleet": "Convoy", "sight": "Unidentified"}
+const MARK_SIZE := {"station": 0.42, "derelict": 0.30, "fleet": 0.38}
+const TYPE_NAMES := {"station": "Station", "moon": "Moon", "derelict": "Derelict network", "fleet": "Convoy"}
 
 var run: RunState
 ## Start on the system chart and fly down (a new run), instead of in the flagship's region.
@@ -141,10 +137,7 @@ var _ship_panel: ConsolePanel
 var _ship_bar: Control
 var _ship_details: Control       # the ship panel's lists, shown under the mouse
 var _integrity_shown := 0.0
-var _outposts: Array = []        # {"name", "au", "at" (chart units)}
-var _wanderer: Node3D            # something moving past Neptune
 var _hurry := false              # a click hurries the transfer under way
-var _clock := 0.0                # seconds, for blinking lights
 var _confirm: Control
 
 
@@ -314,18 +307,6 @@ func _build_world() -> void:
 		_bodies[r["id"]] = holder
 	_debris = MapModels.debris(30000, 75.0, 158.0, run.seed)
 	_system_root.add_child(_debris)
-	var names := SolarMap.STATION_NAMES.duplicate()
-	for o: Array in OUTPOSTS:
-		var au := float(o[0]) + rng.randf_range(-2.0, 2.0)
-		var way := deg_to_rad(float(o[1]) + rng.randf_range(-7.0, 7.0))
-		var dot := MapModels.sun(0.16)
-		dot.material_override = MapModels.flat(Color(0.75, 0.62, 0.45))
-		dot.position = Vector3(cos(way), 0, -sin(way)) * au * SolarMap.AU_UNITS
-		_system_root.add_child(dot)
-		_outposts.append({"name": "%s Outpost" % names.pop_at(rng.randi() % names.size()), "au": au, "at": dot.position})
-	_wanderer = MapModels.sun(0.15)
-	_wanderer.material_override = MapModels.flat(Color.BLACK)
-	_system_root.add_child(_wanderer)
 	var sheet := MeshInstance3D.new()
 	sheet.mesh = PlaneMesh.new()
 	(sheet.mesh as PlaneMesh).size = Vector2(400, 400)
@@ -442,10 +423,6 @@ func _open_region(id: String, body := "") -> void:
 	for p: Dictionary in run.map.places[id]:
 		if not _in_picture(p):
 			continue
-		if p["type"] == "sight":
-			_place_nodes[p["id"]] = MapModels.sight()  # no orbit drawn, no label: only the light
-			_region_root.add_child(_place_nodes[p["id"]])
-			continue
 		var line := MapModels.orbit(float(p["orbit"]) * _scale, Color(0.62, 0.74, 0.80, 0.075))
 		line.basis = p["lean"]
 		_region_root.add_child(line)
@@ -516,7 +493,6 @@ func _aim_sun() -> void:
 
 
 func _process(delta: float) -> void:
-	_clock += delta
 	_step_camera(delta)
 	_step_dive(delta)
 	_step_move(delta)
@@ -622,9 +598,7 @@ func _place_all(delta: float) -> void:
 			continue
 		var n: Node3D = _place_nodes[p["id"]]
 		n.position = _spot(p)
-		if p["type"] == "sight":
-			_glimmer(n, p)
-		elif p["type"] == "station":
+		if p["type"] == "station":
 			(n.get_child(0) as Node3D).rotate_object_local(Vector3.UP, delta * 0.1)
 		elif p["type"] == "moon":
 			n.basis = (p["lean"] as Basis) * Basis(Vector3.UP, run.map.turned(_view, p["id"], run.hours))
@@ -634,10 +608,6 @@ func _place_all(delta: float) -> void:
 	_spin += delta * 0.006
 	_plane.set_shader_parameter("turn", _spin + TAU * run.hours / (24.0 * 25.0))
 	_debris.rotation.y = _spin * 0.12
-	# Something crosses the dark past Neptune against the way everything turns, fading in and out.
-	var far := 2.0 + float(run.seed % 61) * 0.1 - _spin * 0.35 - run.hours * 0.0007
-	_wanderer.position = Vector3(cos(far) * 112.0, 0, -sin(far) * 92.0)
-	((_wanderer as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(0.5, 0.75, 0.8) * maxf(sin(_clock * 0.19 + run.seed), 0.0) * 1.2
 	_place_flagship()
 	if _layer > 0.0:
 		_aim_sun()
@@ -649,16 +619,6 @@ func _place_all(delta: float) -> void:
 	eye.transform = c.transform
 	eye.v_offset = c.v_offset
 	_compose()
-
-
-## An unexplained light: some burn steadily, some blink in no rhythm; one that was searched is out.
-func _glimmer(n: Node3D, p: Dictionary) -> void:
-	var k := 0.8 + 0.2 * sin(_clock * 0.7)
-	if bool(p["blink"]):
-		var beat := int(_clock * 3.0)
-		k = 1.0 if hash([beat, run.seed]) % 5 == 0 or hash([beat / 7, run.seed]) % 6 == 0 else 0.12
-	n.visible = not bool(p["searched"])
-	((n as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(1.5, 1.7, 1.6) * k
 
 
 ## How far a world has turned. While a move runs the clock, whole turns are left out: Jupiter would
@@ -917,7 +877,7 @@ func _pick(at: Vector2) -> String:
 	var best := ""
 	var best_d := INF
 	if _in_region():
-		for p: Dictionary in _marks() + _lights():
+		for p: Dictionary in _marks():
 			var d := _screen(_spot(p), true).distance_to(at)
 			if d < maxf(PICK_RADIUS, _drawn_radius(p) * _unit_px(_spot(p), true) + 6.0) and d < best_d:
 				best_d = d
@@ -937,12 +897,7 @@ func _pick(at: Vector2) -> String:
 ## The open region's places that exist (a beaten convoy is gone unless the flagship is still there).
 func _shown_places() -> Array:
 	return (run.map.places[_view] as Array).filter(func(p: Dictionary) -> bool:
-		return p["type"] != "sight" and (p["type"] != "fleet" or SolarMap.guarded(p) or (_view == run.region and p["id"] == run.place)))
-
-
-## Unexplained lights in this picture: they can be clicked, but nothing points them out.
-func _lights() -> Array:
-	return (run.map.places[_view] as Array).filter(func(p: Dictionary) -> bool: return p["type"] == "sight" and _in_picture(p) and not bool(p["searched"]))
+		return p["type"] != "fleet" or SolarMap.guarded(p) or (_view == run.region and p["id"] == run.place))
 
 
 ## Those of them with a mark of their own in this picture.
@@ -1268,14 +1223,10 @@ func _place_panel(p: Dictionary) -> ConsolePanel:
 		v.add_child(_line(skill.display_name, "Skill"))
 	elif p.has("skill"):
 		v.add_child(_line("Cleared", "", "", true))
-	elif p["type"] == "sight" and bool(p["searched"]):
-		v.add_child(_line("Salvaged" if bool(p["salvage"]) else "Nothing there", "", "", true))
 	if here:
 		if SolarMap.guarded(p):
 			_add_action(v, "Engage", "", func() -> void: fight_requested.emit())
 			UiStyle.make_red(_action, self)
-		elif p["type"] == "sight" and not bool(p["searched"]):
-			_add_action(v, "Search", "", _search)
 		elif run.can_repair():
 			_add_action(v, "Repair to 100%", SolarMap.fmt_hours(run.repair_hours()), _repair)
 	elif _view == run.region:
@@ -1293,13 +1244,6 @@ func _add_action(v: VBoxContainer, text: String, cost: String, fn: Callable) -> 
 	_action.pressed.connect(func() -> void: act())
 	_action_fn = fn
 	v.add_child(_action)
-
-
-func _search() -> void:
-	if run.search():
-		salvage_found.emit()
-		return
-	_refresh_info()
 
 
 func _place_color(p: Dictionary) -> Color:
@@ -1399,7 +1343,6 @@ func _draw_clock(c: Control) -> void:
 func _draw_regions(c: Control, a: float) -> void:
 	if _zoom < 0.5:
 		_draw_survey(c, a)
-		_draw_far(c, a)
 	if _move.get("kind", "") == "transfer":
 		return  # alone in the dark
 	var marks := _chart_marks()
@@ -1441,16 +1384,6 @@ func _draw_regions(c: Control, a: float) -> void:
 ## How near the mouse is to something `rad` wide on the screen: 1 at it, 0 far off.
 func _focus(at: Vector2, rad := 0.0) -> float:
 	return smoothstep(FOCUS_FAR, FOCUS_NEAR, get_local_mouse_position().distance_to(at) - rad)
-
-
-## Past Neptune: the outposts, named only near the mouse.
-func _draw_far(c: Control, a: float) -> void:
-	for o: Dictionary in _outposts:
-		var at := _screen(o["at"])
-		var k := _focus(at) * a
-		UiStyle.draw_text(c, at + Vector2(12, -2), o["name"], Color(UiStyle.TEXT_MUTED, k), 12)
-		UiStyle.draw_label(c, at + Vector2(12, 11), "%d AU  |  No beam service" % roundi(o["au"]), Color(UiStyle.TEXT_MUTED, 0.8 * k), HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
-
 
 
 func _draw_places(c: Control, a: float) -> void:
@@ -1512,9 +1445,6 @@ func _draw_places(c: Control, a: float) -> void:
 		for i in ticks.size():
 			c.draw_rect(Rect2(x + i * 9.0, box.position.y + 20.0, 5, 5), Color(_place_color(ticks[i]), words), true)
 		_draw_bracket(c, at, rad + 7.0, Color(UiStyle.ACCENT if hot else (UiStyle.ACCENT_TEXT if chosen else BRACKET), a if hot or chosen else a * BRACKET.a * lerpf(REST, 1.0, near)))
-	for p: Dictionary in _lights():
-		if p["id"] == _selected:
-			_draw_bracket(c, _screen(_spot(p), true), 15.0, Color(UiStyle.ACCENT_TEXT, a))
 	if _flagship.visible:
 		var f := _screen(_flagship.position, true)
 		_draw_flag_mark(c, f + Vector2(0, -13.0), a)

@@ -344,19 +344,6 @@ static func derelict(rng: RandomNumberGenerator) -> Node3D:
 	return _cluster(pts, Color(0.95, 0.88, 0.80), rng, [], 1.0)
 
 
-## A light nobody explains: one point, nothing round it.
-static func sight() -> Node3D:
-	var l := MeshInstance3D.new()
-	var m := SphereMesh.new()
-	m.radius = 0.02
-	m.height = 0.04
-	m.radial_segments = 12
-	m.rings = 6
-	l.mesh = m
-	l.material_override = flat(Color(1.5, 1.7, 1.6))
-	return l
-
-
 ## A convoy: a loose file of ships, each a short dart of flakes, the escort leading.
 static func fleet(rng: RandomNumberGenerator) -> Node3D:
 	var pts: Array = []

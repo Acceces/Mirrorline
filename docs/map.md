@@ -62,18 +62,14 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   instead. One close-up to another cross-fades. The picture left is frozen on its last frame, so only
   one is ever rendered (`MapView._views`, `_compose`; `shaders/map_lens.gdshader`). A new run shows the
   system for a moment, then flies to the flagship.
-- **Unexplained lights** (user, 2026-12-24: the map should feel "more open/mysterious/expansive"): 4 regions a run (never Earth) have a light close round the
-  planet with no name, box or list entry; half blink. It can be clicked, travelled to and **searched**:
-  half hold salvage (a reward pick without a fight), half nothing. Then the light is out. Something
-  also drifts past Neptune, against the way everything turns, and is never explained.
-- ~~Unknown contacts and aging reports~~ in other regions (unnamed until visited, convoys gone on arrival;
-  built and removed the same day, user): every place is known from the start.
+- **Tried and removed the same day** (user, 2026-12-24), from the ideas for a "more open/mysterious/expansive"
+  map: unknown contacts with aging reports in other regions, unexplained lights to search for
+  salvage, outposts past Neptune and the Launch's destination star. Kept: the next three.
 - **Quiet screen** (user, same day): names, times and corner ticks show near the mouse and fade away
   from it (`MapView.FOCUS_NEAR` / `FOCUS_FAR`; ticks keep `REST`); the flagship's region is always
   named. The ship panel is its header and Integrity until the mouse is over it.
-- **Beyond Neptune** (user, same day): the outer view reaches farther, the debris and survey lines fade
-  into the dark, and there are 3 **outposts** without beam service (seen, not reachable). (The star the
-  Launch is bound for was marked too; removed the same day, user: the Launch isn't on the map.)
+- **Beyond Neptune** (user, same day): the outer view reaches farther, and the debris and survey lines
+  fade into the dark.
 - **Long transfers** (user, same day): the flagship is a spark crossing the empty chart for 4 to 9
   seconds by the trip's length, names and panels away; a click hurries it.
 - **Corner ticks round everything clickable** (user, 2026-12-24), on the chart and in the regions: grey,

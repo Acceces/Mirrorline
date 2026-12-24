@@ -247,7 +247,6 @@ func show_map(intro := false) -> void:
 	m.run = run
 	m.intro = intro
 	m.fight_requested.connect(_on_run_fight)
-	m.salvage_found.connect(show_run_reward)
 	m.leave_requested.connect(func() -> void:
 		run = null
 		show_main_menu())

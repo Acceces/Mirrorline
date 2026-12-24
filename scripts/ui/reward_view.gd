@@ -80,7 +80,7 @@ func _ready() -> void:
 	deco.draw.connect(func() -> void:
 		var s := deco.size
 		var top := s.y * 0.5 - CARD_SIZE.y * 0.5 - 70.0
-		UiStyle.draw_title(deco, Vector2(0, top), "SALVAGE" if run.here().get("type", "") == "sight" else "VICTORY", UiStyle.GOOD, HORIZONTAL_ALIGNMENT_CENTER, s.x, 30)
+		UiStyle.draw_title(deco, Vector2(0, top), "VICTORY", UiStyle.GOOD, HORIZONTAL_ALIGNMENT_CENTER, s.x, 30)
 		UiStyle.draw_label(deco, Vector2(0, top + 26.0), "Choose a reward  |  Integrity %d%%" % roundi(run.integrity * 100.0), UiStyle.TEXT_MUTED, HORIZONTAL_ALIGNMENT_CENTER, s.x, 11))
 	add_child(deco)
 

@@ -22,7 +22,6 @@ after a duel works as usual: the fight is settled when the replay starts.
   Regulars with 2 gear round Earth, harder outwards and at Mercury, Aces at Neptune.
 - Everything is rolled from the run seed (`RunState.rng`, never `Battle.rng`); each duel gets its
   own seed from the run seed and the place.
-- **Unexplained lights** (`map.md`) can be searched: half give a reward pick without a fight.
 - **Stations** restore Integrity to 100%, up to 48 h for all of it (`REPAIR_HOURS`); no cost yet.
 
 ## The ship
