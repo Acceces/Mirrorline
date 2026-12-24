@@ -4,32 +4,36 @@ extends RefCounted
 ## places inside each one (layer 2), rolled from the run seed. Pure data and geometry: positions
 ## are functions of the run's clock (hours), so planets, moons and stations keep moving as time passes. Drawn by MapView. Units: hours, AU for real distances, "chart units" for drawn ones.
 
-## Inner to outer. "au" and "days" are the real orbit; "ring" and "radius" are drawn sizes (orbits
-## evenly spaced and planets enlarged, or the inner system would be a dot). "skills": what its
-## opponents are rolled from; "gear": how much gear they carry. "look": the surface kind of
-## map_region.gdshader. Moons: name, real period (hours), drawn radius.
+## Inner to outer. "au" and "days" are the real orbit; "radius" the planet's enlarged mark on the
+## system chart. "skills": what its opponents are rolled from; "gear": how much gear they carry.
+## "look": the surface kind of map_region.gdshader. Real figures for the region's pictures: "km" the
+## body's radius, "skim" the hours of an orbit just above it (every other period follows from
+## Kepler), "tilt" its orbits' lean from the planets' plane (degrees), and in the body's radii
+## "sync" (its synchronous orbit, 0 none of use), "reach" (how far the overview goes) and moons as
+## name, distance (negative: runs backwards), size, density (g/cm3), look, two colours, air.
+## "body": what the body is called, where the region has another name.
 const REGIONS := [
 	# The Sun: the innermost, most contested mirror networks and their heat-damaged wrecks (docs/lore.md).
-	{"id": "sun", "name": "Sun", "au": 0.0, "days": 25.0, "ring": 0.0, "radius": 1.3, "skills": ["veteran", "elite"], "gear": 4,
-		"look": 6, "a": Color("#ffcf8a"), "b": Color("#e0661c"), "moons": []},
-	{"id": "mercury", "name": "Mercury", "au": 0.39, "days": 88.0, "ring": 11.0, "radius": 0.65, "skills": ["veteran", "elite"], "gear": 4,
-		"look": 0, "a": Color("#8a8178"), "b": Color("#4c4640"), "moons": []},
-	{"id": "venus", "name": "Venus", "au": 0.72, "days": 224.7, "ring": 16.5, "radius": 1.05, "skills": ["regular", "veteran"], "gear": 3,
-		"look": 2, "a": Color("#cbb98f"), "b": Color("#97825a"), "moons": []},
-	{"id": "earth", "name": "Earth", "au": 1.0, "days": 365.2, "ring": 22.5, "radius": 1.1, "skills": ["rookie", "regular"], "gear": 2,
-		"look": 1, "a": Color("#1d4258"), "b": Color("#75735a"), "moons": [["Moon", 655.7, 0.3]]},
-	{"id": "mars", "name": "Mars", "au": 1.52, "days": 687.0, "ring": 29.0, "radius": 0.85, "skills": ["regular", "regular", "veteran"], "gear": 3,
-		"look": 5, "a": Color("#a8714e"), "b": Color("#5e3b2c"), "moons": [["Phobos", 7.7, 0.12], ["Deimos", 30.3, 0.1]]},
-	{"id": "belt", "name": "Asteroid belt", "au": 2.77, "days": 1682.0, "ring": 36.5, "radius": 0.42, "skills": ["regular", "veteran"], "gear": 3,
-		"look": 0, "a": Color("#7d7a74"), "b": Color("#3f3d3a"), "moons": []},
-	{"id": "jupiter", "name": "Jupiter", "au": 5.2, "days": 4331.0, "ring": 45.0, "radius": 2.3, "skills": ["veteran", "elite"], "gear": 4,
-		"look": 3, "a": Color("#c0a888"), "b": Color("#7d5b42"), "moons": [["Io", 42.5, 0.2], ["Europa", 85.2, 0.18], ["Ganymede", 171.7, 0.28], ["Callisto", 400.5, 0.26]]},
-	{"id": "saturn", "name": "Saturn", "au": 9.58, "days": 10747.0, "ring": 54.0, "radius": 1.95, "skills": ["elite"], "gear": 4,
-		"look": 3, "a": Color("#cdbb92"), "b": Color("#9a835c"), "moons": [["Rhea", 108.4, 0.16], ["Titan", 382.7, 0.28]]},
-	{"id": "uranus", "name": "Uranus", "au": 19.2, "days": 30589.0, "ring": 62.5, "radius": 1.5, "skills": ["elite", "ace"], "gear": 4,
-		"look": 4, "a": Color("#8fb0b3"), "b": Color("#6b8f95"), "moons": [["Titania", 208.9, 0.17], ["Oberon", 323.1, 0.16]]},
-	{"id": "neptune", "name": "Neptune", "au": 30.05, "days": 59800.0, "ring": 70.5, "radius": 1.45, "skills": ["ace"], "gear": 4,
-		"look": 4, "a": Color("#48699a"), "b": Color("#2f4870"), "moons": [["Triton", 141.0, 0.22]]},
+	{"id": "sun", "name": "Sun", "au": 0.0, "days": 25.0, "radius": 1.3, "skills": ["veteran", "elite"], "gear": 4,
+		"look": 6, "a": Color("#ffcf8a"), "b": Color("#e0661c"), "km": 695700, "skim": 2.78, "tilt": 0.0, "sync": 0.0, "reach": 21.5, "moons": []},
+	{"id": "mercury", "name": "Mercury", "au": 0.39, "days": 88.0, "radius": 0.65, "skills": ["veteran", "elite"], "gear": 4,
+		"look": 0, "a": Color("#8a8178"), "b": Color("#4c4640"), "km": 2440, "skim": 1.41, "tilt": 0.0, "sync": 0.0, "reach": 14.0, "moons": []},
+	{"id": "venus", "name": "Venus", "au": 0.72, "days": 224.7, "radius": 1.05, "skills": ["regular", "veteran"], "gear": 3,
+		"look": 2, "a": Color("#cbb98f"), "b": Color("#97825a"), "km": 6052, "skim": 1.44, "tilt": 3.0, "sync": 0.0, "reach": 16.0, "moons": []},
+	{"id": "earth", "name": "Earth", "au": 1.0, "days": 365.2, "radius": 1.1, "skills": ["rookie", "regular"], "gear": 2,
+		"look": 1, "a": Color("#1d4258"), "b": Color("#75735a"), "km": 6378, "skim": 1.408, "tilt": 5.0, "sync": 6.61, "reach": 60.3, "moons": [["Moon", 60.3, 0.2727, 3.34, 0, "#a19d95", "#55524d", 0.03]]},
+	{"id": "mars", "name": "Mars", "au": 1.52, "days": 687.0, "radius": 0.85, "skills": ["regular", "regular", "veteran"], "gear": 3,
+		"look": 5, "a": Color("#a8714e"), "b": Color("#5e3b2c"), "km": 3396, "skim": 1.67, "tilt": 25.0, "sync": 6.03, "reach": 9.5, "moons": [["Phobos", 2.76, 0.0033, 1.87, 0, "#7d7066", "#40382f", 0.0], ["Deimos", 6.91, 0.0018, 1.47, 0, "#8c7f70", "#51483d", 0.0]]},
+	{"id": "belt", "name": "Asteroid belt", "body": "Ceres", "au": 2.77, "days": 1682.0, "radius": 0.42, "skills": ["regular", "veteran"], "gear": 3,
+		"look": 0, "a": Color("#7d7a74"), "b": Color("#3f3d3a"), "km": 473, "skim": 2.25, "tilt": 4.0, "sync": 1.52, "reach": 14.0, "moons": []},
+	{"id": "jupiter", "name": "Jupiter", "au": 5.2, "days": 4331.0, "radius": 2.3, "skills": ["veteran", "elite"], "gear": 4,
+		"look": 3, "a": Color("#c0a888"), "b": Color("#7d5b42"), "km": 71492, "skim": 2.97, "tilt": 3.0, "sync": 2.24, "reach": 26.3, "moons": [["Io", 5.9, 0.0255, 3.53, 5, "#cdb562", "#7d5a2a", 0.05], ["Europa", 9.39, 0.0218, 3.01, 0, "#c9c2b2", "#8a6f58", 0.03], ["Ganymede", 14.97, 0.0368, 1.94, 0, "#9a9083", "#554c43", 0.03], ["Callisto", 26.34, 0.0337, 1.83, 0, "#77695a", "#3a322b", 0.03]]},
+	{"id": "saturn", "name": "Saturn", "au": 9.58, "days": 10747.0, "radius": 1.95, "skills": ["elite"], "gear": 4,
+		"look": 3, "a": Color("#cdbb92"), "b": Color("#9a835c"), "km": 60268, "skim": 4.2, "tilt": 27.0, "sync": 0.0, "reach": 20.3, "moons": [["Rhea", 8.75, 0.0127, 1.24, 0, "#b9b7b2", "#77746f", 0.03], ["Titan", 20.27, 0.0427, 1.88, 2, "#c98f3e", "#94602a", 1.1]]},
+	{"id": "uranus", "name": "Uranus", "au": 19.2, "days": 30589.0, "radius": 1.5, "skills": ["elite", "ace"], "gear": 4,
+		"look": 4, "a": Color("#8fb0b3"), "b": Color("#6b8f95"), "km": 25559, "skim": 2.97, "tilt": 98.0, "sync": 3.24, "reach": 22.8, "moons": [["Titania", 17.07, 0.0309, 1.71, 0, "#a89e96", "#625a55", 0.03], ["Oberon", 22.83, 0.0298, 1.63, 0, "#93877f", "#4f4641", 0.03]]},
+	{"id": "neptune", "name": "Neptune", "au": 30.05, "days": 59800.0, "radius": 1.45, "skills": ["ace"], "gear": 4,
+		"look": 4, "a": Color("#48699a"), "b": Color("#2f4870"), "km": 24764, "skim": 2.61, "tilt": 28.0, "sync": 3.37, "reach": 18.0, "moons": [["Triton", -14.33, 0.0547, 2.06, 0, "#c4b3aa", "#8b7a76", 0.08]]},
 ]
 const START := "earth"
 ## Metres in an AU, and the 1g the sail transfers are flown at (docs/lore.md "Travel").
@@ -40,8 +44,11 @@ const STATION_NAMES := ["Halden", "Corrigan", "Tessel", "Okonjo", "Varga", "Lind
 const STATION_KINDS := ["Station", "Dock", "Relay", "Yard"]
 const NETWORK_NAMES := ["Helion", "Argent", "Morrow", "Sunward", "Calder", "Vantage", "Orrery", "Lumen", "Castellan", "Perihel"]
 
-## Region id -> Array of places: {"id", "type" (station / moon / derelict / fleet), "name", "orbit"
-## (chart units), "angle", "period" (hours), "radius" (drawn), and for guarded places "skill", "personality", "gear", "cleared"}.
+## Region id -> Array of places: {"id" (a moon's is its name), "type" (station / moon / derelict /
+## fleet), "name", "where" (words), "body" (what it circles closely: the region's id or a moon's; ""
+## for moons and places far out, which belong to the overview), "dist" (its orbit in the radii of the
+## body it circles), "orbit" (the same, km), "angle", "period" (hours, negative backwards), "lean",
+## and for guarded places "skill", "personality", "gear", "cleared"}.
 var places: Dictionary = {}
 ## Region id -> its planet's angle at hour 0.
 var _phase: Dictionary = {}
@@ -58,65 +65,174 @@ static func create(rng: RandomNumberGenerator) -> SolarMap:
 		m._phase[r["id"]] = rng.randf() * TAU
 		var list: Array = []
 		for moon: Array in r["moons"]:
-			list.append({"type": "moon", "name": moon[0], "period": moon[1], "radius": moon[2]})
+			list.append({"type": "moon", "name": moon[0], "dist": moon[1]})
 		# One or two stations; the first is where an arriving flagship docks.
 		for i in 1 + rng.randi() % 2:
-			list.append({"type": "station", "name": "%s %s" % [st.pop_back() if not st.is_empty() else r["name"], STATION_KINDS[rng.randi() % STATION_KINDS.size()]], "radius": 0.42})
+			list.append({"type": "station", "name": "%s %s" % [st.pop_back() if not st.is_empty() else r["name"], STATION_KINDS[rng.randi() % STATION_KINDS.size()]]})
 		# Every fight has a reason (docs/map.md): a guarded wreck, or a convoy's cargo.
 		for i in 2 + rng.randi() % 2:
 			var derelict := i == 0 or rng.randf() < 0.4
 			var skills: Array = r["skills"]
 			var name := "%s derelict" % nw[rng.randi() % nw.size()] if derelict else "Convoy %d" % (100 + rng.randi() % 900)
-			list.append({"type": "derelict" if derelict else "fleet", "name": name, "radius": 0.3 if derelict else 0.38,
+			list.append({"type": "derelict" if derelict else "fleet", "name": name,
 				"skill": skills[rng.randi() % skills.size()], "personality": pers[rng.randi() % pers.size()], "gear": r["gear"], "cleared": false})
 		_place(list, r, rng)
 		m.places[r["id"]] = list
 	return m
 
 
-## Orbits for a region's places: moons in their real order, the rest shuffled in between, evenly
-## spaced from just outside the planet (or its rings) to OUTER, and spread round it by the golden
-## angle so they start well apart.
+## The widest orbit of a region picture (chart units): this wide, and no taller on the screen than TALL.
 const OUTER := 4.7
+const TALL := 3.6
+## The map cameras' angle above the planets' plane (MapView).
+const VIEW_PITCH := deg_to_rad(50.0)
+## How far a body's close-up reaches, in its radii (Saturn's rings and the Sun's swarm need more).
+const CLOSE_REACH := 3.0
+const CLOSE_REACHES := {"saturn": 3.4, "sun": 4.5}
 
 
+## How large a region's outermost orbit is drawn: a leaning one can stand taller than a flat one.
+static func outer(r: Dictionary) -> float:
+	var up := (lean(r) * Vector3.UP).dot(Vector3(0, cos(VIEW_PITCH), -sin(VIEW_PITCH)))
+	return minf(OUTER, TALL / sqrt(maxf(1.0 - up * up, 0.01)))
+
+
+## The lean of a region's orbits: its axis, always towards the same side (axes keep their
+## direction in space), turned so that the orbits are never seen edge on.
+static func lean(r: Dictionary) -> Basis:
+	return Basis(Vector3.UP, 0.45) * Basis(Vector3.RIGHT, deg_to_rad(float(r["tilt"])))
+
+
+## The worlds of a region that have a close-up: its planet first (its id is the region's), then the
+## moons: {"id", "name", "km" (radius), "skim", "look", "a", "b", "air", "reach" (radii)}.
+static func bodies(region_id: String) -> Array:
+	var r := region(region_id)
+	var look := int(r["look"])
+	var out: Array = [{"id": region_id, "name": r.get("body", r["name"]), "km": float(r["km"]), "skim": float(r["skim"]), "look": look, "a": r["a"], "b": r["b"],
+		"air": 0.12 if look == 0 else (0.45 if look == 5 else 1.0), "reach": float(CLOSE_REACHES.get(region_id, CLOSE_REACH))}]
+	for m: Array in r["moons"]:
+		# An orbit just above the ground takes 3.3 hours over the square root of the density.
+		out.append({"id": m[0], "name": m[0], "km": float(m[2]) * float(r["km"]), "skim": 3.3 / sqrt(float(m[3])), "look": m[4], "a": Color(m[5]), "b": Color(m[6]),
+			"air": m[7], "reach": CLOSE_REACH})
+	return out
+
+
+static func body(region_id: String, body_id: String) -> Dictionary:
+	for b: Dictionary in bodies(region_id):
+		if b["id"] == body_id:
+			return b
+	return {}
+
+
+## Whether a region opens on an overview of several worlds; one with a single world has only its close-up.
+static func has_overview(region_id: String) -> bool:
+	return not (region(region_id)["moons"] as Array).is_empty()
+
+
+## Chart units per km in a region's picture: the overview (`body_id` "") or a body's close-up. One
+## true scale for distances and the planet alike (2026-12-24, user).
+static func picture_scale(region_id: String, body_id: String) -> float:
+	var r := region(region_id)
+	if body_id == "":
+		return outer(r) / (float(r["reach"]) * float(r["km"]))
+	var b := body(region_id, body_id)
+	return outer(r) / (float(b["reach"]) * float(b["km"]))
+
+
+## Whose close-up a place is seen in: a moon's own, or the body it circles; "" the overview only.
+static func home(p: Dictionary) -> String:
+	return p["id"] if p["type"] == "moon" else p["body"]
+
+
+## Puts a region's places on orbits that make sense there: round its planet and larger moons, on
+## the synchronous orbit, or at a moon's Lagrange points (60 degrees ahead of it, L4, or behind, L5).
 static func _place(list: Array, r: Dictionary, rng: RandomNumberGenerator) -> void:
-	var moons := list.filter(func(p: Dictionary) -> bool: return p["type"] == "moon")
-	var rest := _shuffled(list.filter(func(p: Dictionary) -> bool: return p["type"] != "moon"), rng)
-	var inner := near_radius(r) * (2.3 if r["id"] == "saturn" else 1.0) + (0.4 if r["id"] == "saturn" else 0.75)
-	var a0 := rng.randf() * TAU
-	var n := list.size()
-	list.clear()
-	for i in n:
-		var p: Dictionary
-		if rest.is_empty() or (not moons.is_empty() and rng.randf() < float(moons.size()) / float(moons.size() + rest.size())):
-			p = moons.pop_front()
-		else:
-			p = rest.pop_back()
-		p["orbit"] = lerpf(inner, OUTER, float(i) / float(maxi(n - 1, 1)))
-		p["angle"] = a0 + i * 2.39996 + rng.randf_range(-0.2, 0.2)
-		if not p.has("period"):
-			p["period"] = 70.0 * pow(float(p["orbit"]) / inner, 1.5)
-		p["id"] = "p%d" % i
-		list.append(p)
+	var worlds := bodies(r["id"])
+	var spots: Array = []
+	for m: Dictionary in list:
+		if m["type"] == "moon":
+			m["id"] = m["name"]
+			m["body"] = ""
+			m["where"] = "Moon of %s" % r["name"]
+			m["angle"] = _free_angle(list, "", float(m["dist"]), rng)
+	var rest := list.filter(func(p: Dictionary) -> bool: return p["type"] != "moon")
+	var sync := float(r["sync"])
+	for b: Dictionary in worlds:
+		var main: bool = b["id"] == r["id"]
+		if not main and float(b["km"]) < 100.0:
+			continue  # too light to hold anything in orbit
+		# Clear of the ground, and of Saturn's rings.
+		var lo := 2.55 if b["id"] == "saturn" else 1.55
+		var n := rest.size() if worlds.size() == 1 else (3 if main else 2)
+		var near: Array = []
+		for i in n:
+			near.append({"body": b["id"], "dist": lerpf(lo, float(b["reach"]) * 0.96, (float(i) + rng.randf_range(0.15, 0.85)) / n),
+				"where": "Inner swarm" if r["id"] == "sun" else "%s orbit" % b["name"]})
+		if main and sync > 0.0:
+			var at := {"body": "" if sync > float(b["reach"]) else String(b["id"]), "dist": sync, "where": "Synchronous orbit"}
+			if at["body"] == "":
+				spots.append(at)
+			else:
+				near.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return absf(float(x["dist"]) - sync) < absf(float(y["dist"]) - sync))
+				near[0] = at
+		spots.append_array(near)
+	for m: Dictionary in list:
+		if m["type"] == "moon" and absf(float(m["dist"])) > 4.0:
+			var side := 1.0 if rng.randf() < 0.5 else -1.0
+			spots.append({"body": "", "dist": m["dist"], "angle": float(m["angle"]) + side * signf(float(m["dist"])) * PI / 3.0,
+				"where": "%s L%d" % [m["name"], 4 if side > 0.0 else 5]})
+	spots = _shuffled(spots, rng)
+	for p: Dictionary in rest:
+		p.merge(spots.pop_back(), true)
+		if not p.has("angle"):
+			p["angle"] = _free_angle(list, p["body"], float(p["dist"]), rng)
+	var at_lean := lean(r)
+	for p: Dictionary in list:
+		var d := float(p["dist"])
+		var b: Dictionary = worlds[0] if p["body"] == "" else body(r["id"], p["body"])
+		p["dist"] = absf(d)
+		p["orbit"] = absf(d) * float(b["km"])
+		p["period"] = signf(d) * float(b["skim"]) * pow(absf(d), 1.5)  # Kepler's third law
+		p["lean"] = at_lean
+	list.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x["orbit"] < y["orbit"])
+	for i in list.size():
+		if list[i]["type"] != "moon":
+			list[i]["id"] = "p%d" % i
 
 
-## The planet's radius in its region's picture (chart units, like the places' orbits).
-static func near_radius(r: Dictionary) -> float:
-	if r["id"] == "saturn":
-		return 1.0
-	return 0.75 if r["id"] == "belt" else 0.95 + 0.27 * float(r["radius"])
+## An angle for an orbit `dist` radii out round `body_id` that keeps well away from what is already
+## in the same picture.
+static func _free_angle(list: Array, body_id: String, dist: float, rng: RandomNumberGenerator) -> float:
+	var best := 0.0
+	var best_d := -1.0
+	for i in 24:
+		var a := rng.randf() * TAU
+		var at := Vector2.from_angle(a) * absf(dist)
+		var d := INF
+		for o: Dictionary in list:
+			if o.has("angle") and o["body"] == body_id:
+				d = minf(d, at.distance_to(Vector2.from_angle(float(o["angle"])) * absf(float(o["dist"]))))
+		if d > best_d:
+			best_d = d
+			best = a
+	return best
 
 
-## A place in its region's orbital plane, the planet at the origin.
-static func place_pos(p: Dictionary, hours: float) -> Vector3:
-	return on_orbit(p, hours, 0.0)
+## A place from the middle of the body it circles, km; `back` km behind it on its orbit.
+static func on_orbit(p: Dictionary, hours: float, back := 0.0) -> Vector3:
+	var way := signf(float(p["period"]))
+	var a := float(p["angle"]) + TAU * hours / float(p["period"]) - way * back / float(p["orbit"])
+	return (p["lean"] as Basis) * Vector3(cos(a), 0, -sin(a)) * float(p["orbit"])
 
 
-## The point of a place's orbit `back` chart units behind it.
-static func on_orbit(p: Dictionary, hours: float, back: float) -> Vector3:
-	var a := float(p["angle"]) + TAU * hours / float(p["period"]) - back / float(p["orbit"])
-	return Vector3(cos(a), 0, -sin(a)) * float(p["orbit"])
+## A body from its region's planet, km.
+func body_pos(region_id: String, body_id: String, hours: float) -> Vector3:
+	return Vector3.ZERO if body_id == "" or body_id == region_id else on_orbit(place(region_id, body_id), hours)
+
+
+## A place from its region's planet, km.
+func place_pos(region_id: String, p: Dictionary, hours: float) -> Vector3:
+	return body_pos(region_id, p["body"], hours) + on_orbit(p, hours)
 
 
 static func _shuffled(a: Array, rng: RandomNumberGenerator) -> Array:
@@ -175,10 +291,24 @@ func sunward(id: String, hours: float) -> Vector3:
 	return -region_pos(id, hours).normalized()
 
 
+## The system chart's scale: chart units per AU, one for every orbit (2026-12-24, user; the orbits were
+## evenly spaced before). The planets on it stay enlarged.
+const AU_UNITS := 2.35
+
+
+static func ring(id: String) -> float:
+	return float(region(id)["au"]) * AU_UNITS
+
+
+## The inner system, crowded round the Sun at that scale: MapView has a view of its own for it.
+static func is_inner(id: String) -> bool:
+	return float(region(id)["au"]) < 4.0
+
+
 ## A region's centre on the system chart (chart units, the Sun at the origin).
 func region_pos(id: String, hours: float) -> Vector3:
 	var a := region_angle(id, hours)
-	return Vector3(cos(a), 0, -sin(a)) * float(region(id)["ring"])
+	return Vector3(cos(a), 0, -sin(a)) * ring(id)
 
 
 ## Hours for a beamed transfer: the real distance at `hours`, accelerating halfway at 1g and
@@ -189,10 +319,12 @@ func transfer_hours(from: String, to: String, hours: float) -> float:
 	return ceilf(2.0 * sqrt(a.distance_to(b) * AU / TRANSFER_ACCEL) / 3600.0)
 
 
-## Hours for the flagship to move between two places of a region.
+## Hours for the flagship to move between two places of a region: the real distance at 1g like the
+## transfers, and an hour to get under way.
 func travel_hours(region_id: String, from: String, to: String, hours: float) -> float:
-	var d := place_pos(place(region_id, from), hours).distance_to(place_pos(place(region_id, to), hours))
-	return ceilf(2.0 + 1.1 * d)
+	var a := place_pos(region_id, place(region_id, from), hours)
+	var b := place_pos(region_id, place(region_id, to), hours)
+	return ceilf(1.0 + 2.0 * sqrt(a.distance_to(b) * 1000.0 / TRANSFER_ACCEL) / 3600.0)
 
 
 static func fmt_hours(h: float) -> String:

@@ -1,12 +1,14 @@
 class_name MapView
 extends Control
-## The map (docs/map.md "Built: first step"), two fixed pictures (2026-12-24, user: no moving, zooming
-## or turning): the solar system from above, dust and all, and, by clicking a region, its planet with
-## moons, stations, derelicts and convoys on their orbits. Each picture is a backdrop rendered once in
-## detail (map_system / map_region.gdshader) with 3D models over it. The flagship travels between
-## places and transfers between regions while the clock runs and the planets orbit. Panels: the
-## ship (left), the region or the selected place with what can be done there (right). Field Console
-## style (docs/ui_style.md). Reads and moves RunState; duels are Main's (fight_requested).
+## The map (docs/map.md "Built: first step"), fixed pictures (2026-12-24, user: no moving, zooming or
+## turning) at three depths: the solar system from above, its orbits to scale, in two views the mouse
+## wheel zooms between (the inner system out to the belt, and the outer one); a region's overview, its planet and moons to true scale; and a close-up of
+## each of those bodies with what circles it. Click to go in, Esc or right-click to go back out.
+## Each picture is a backdrop rendered once in detail (map_system / map_region.gdshader) with 3D models
+## over it. The flagship travels between places and transfers between regions while the clock runs
+## and everything orbits. Panels: the ship (left), the region or the selected place with what can be
+## done there (right). Field Console style (docs/ui_style.md). Reads and moves RunState; duels are
+## Main's (fight_requested).
 
 signal fight_requested
 signal leave_requested
@@ -15,15 +17,16 @@ const MARGIN := 16.0
 const SHIP_WIDTH := 300.0
 const INFO_WIDTH := 330.0
 const FOV := 30.0
-## The system camera's angle above the orbits' plane, and what it frames.
-const PITCH := deg_to_rad(50.0)
-const SYSTEM_RADIUS := 73.0
+## The cameras' angle above the orbits' plane.
+const PITCH := SolarMap.VIEW_PITCH
 ## Seconds between the system and a region: into the dark and out again.
 const FLY_TIME := 0.8
 ## Half the region picture's height at the planet (chart units), and the camera's shift down so the
 ## orbits' near half fits.
 const REGION_HALF := 5.0
 const REGION_DROP := 0.5
+## Ships and stations (MapModels) next to orbits drawn to scale: marks, far larger than life.
+const MARK_SCALE := 0.55
 ## The belt's rocks' key light at Earth; SolarMap.sunlight scales it by region.
 const SUN_ENERGY := 2.6
 ## Seconds the clock animation of a move takes: within a region, between regions, docked repair.
@@ -31,6 +34,20 @@ const TRAVEL_TIME := 1.8
 const TRANSFER_TIME := 3.0
 const REPAIR_TIME := 1.0
 const PICK_RADIUS := 24.0
+## Seconds between a region's overview and a body's close-up.
+const DIVE_TIME := 0.7
+## The system chart's two views: what each frames (chart units), and seconds to zoom between them.
+const OUTER_VIEW := 73.0
+const INNER_VIEW := 8.2
+const ZOOM_TIME := 0.7
+## Seconds the labels take to appear once the picture stands still.
+const LABEL_TIME := 0.18
+## What stands for the whole inner system in the outer view (picked and labelled like a region).
+const INNER := "inner"
+## The inner planets' marks are smaller, or at true distances they would run into each other.
+const INNER_MARK := 0.30
+const SUN_MARK := 0.16
+const MARK_SIZE := {"station": 0.42, "derelict": 0.30, "fleet": 0.38}
 const TYPE_NAMES := {"station": "Station", "moon": "Moon", "derelict": "Derelict network", "fleet": "Convoy"}
 
 var run: RunState
@@ -46,7 +63,8 @@ var _overlay: Control
 var _px := 1.0
 var _system_root: Node3D
 var _region_root: Node3D
-var _backdrops: Array = []       # [system, region]: {"view": SubViewport, "mat": ShaderMaterial}
+var _backdrops: Array = []       # [outer system, region, inner system]: {"view": SubViewport, "mat": ShaderMaterial}
+var _sky: ShaderMaterial         # shows the system backdrops, one fading into the other
 var _bodies: Dictionary = {}     # region id -> planet node on the system chart
 var _place_nodes: Dictionary = {}  # place id -> node in the region picture
 var _flagship: Node3D
@@ -59,15 +77,28 @@ var _sun_dir := Vector3.ZERO     # what the region picture was last lit from
 
 ## The region looked at (always set; kept while the camera is on the system chart).
 var _view := ""
+## The body whose close-up is shown (SolarMap.bodies), "" the region's overview.
+var _body := ""
+## Going between the overview and a close-up: {"to": body, "t": 0-1} (the picture changes at 0.5).
+var _dive: Dictionary = {}
+var _scale := 1.0                # chart units per km in the picture shown
+var _centre_r := 1.0             # the drawn radius of the body in its middle
 ## 0 the system, 1 inside _view, and where it is heading (the picture changes at 0.5).
 var _layer := 0.0
+## The system chart: 0 the outer view, 1 the inner one, and where it is heading.
+var _zoom := 0.0
+var _zoom_to := 0.0
+## How visible the labels and marks over the map are: none while the picture moves, or they would
+## drift across the screen with it; they come back once it stands still.
+var _labels := 0.0
 var _layer_to := 1.0
 var _hover := ""                 # region or place id under the mouse
 var _selected := ""              # place id
 ## The move being animated: {"kind", "id", "t", "time", "from" (hours), "hours", "start" (position)}.
 var _move: Dictionary = {}
-## A transfer waiting for the camera to reach the system chart.
+## A transfer waiting for the camera to reach the system chart, a trip waiting for its picture.
 var _transfer_to := ""
+var _travel_to := ""
 
 var _info_box: VBoxContainer
 var _action: Button
@@ -86,8 +117,10 @@ func _ready() -> void:
 	_view = run.region
 	_layer = 0.0 if intro else 1.0
 	_selected = run.place
+	_zoom_to = 1.0 if SolarMap.is_inner(_view) else 0.0
+	_zoom = _zoom_to
 	_build_world()
-	_open_region(_view)
+	_open_region(_view, _default_body(_view) if intro else SolarMap.home(run.here()))
 	_shade = ColorRect.new()
 	_shade.color = Color(0.004, 0.008, 0.012)
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -150,12 +183,12 @@ func _build_world() -> void:
 		c.near = 0.5
 		c.far = 1000.0
 		_viewport.add_child(c)
-	# The near half of the chart takes more of the screen, so the camera aims a little nearer.
-	var aim := Vector3(0, 0, SYSTEM_RADIUS * 0.13)
-	_cam_system.look_at_from_position(aim + Vector3(0, sin(PITCH), cos(PITCH)) * SYSTEM_RADIUS * sin(PITCH) / half * 1.3, aim)
 	_cam_region.look_at_from_position(Vector3(0, sin(PITCH), cos(PITCH)) * REGION_HALF / half, Vector3.ZERO)
 	_cam_region.v_offset = -REGION_DROP
-	_backdrops = [_add_backdrop(_system_root, "map_system"), _add_backdrop(_region_root, "map_region")]
+	_backdrops = [_add_backdrop("map_system"), _add_backdrop("map_region"), _add_backdrop("map_system")]
+	_sky = _add_sky(_system_root, _backdrops[0]["view"])
+	_sky.set_shader_parameter("tex2", (_backdrops[2]["view"] as SubViewport).get_texture())
+	_add_sky(_region_root, _backdrops[1]["view"])
 	# The region's planet as a solid body wearing its piece of the backdrop.
 	_planet = MeshInstance3D.new()
 	var ball := SphereMesh.new()
@@ -171,9 +204,13 @@ func _build_world() -> void:
 	_planet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_region_root.add_child(_planet)
 	_backdrops[1]["mat"].set_shader_parameter("plane_n", _cam_region.basis.inverse() * Vector3.UP)
-	_backdrops[0]["mat"].set_shader_parameter("cam_pos", _cam_system.position)
-	_backdrops[0]["mat"].set_shader_parameter("cam_basis", _cam_system.basis)
-	_backdrops[0]["mat"].set_shader_parameter("seed", float(run.seed % 97) * 1.7)
+	for kc: Array in [[0, 0.0, 1.0], [2, 1.0, 6.0]]:
+		_aim_system(kc[1])
+		var m: ShaderMaterial = _backdrops[kc[0]]["mat"]
+		m.set_shader_parameter("cam_pos", _cam_system.position)
+		m.set_shader_parameter("cam_basis", _cam_system.basis)
+		m.set_shader_parameter("zoom", kc[2])
+		m.set_shader_parameter("seed", float(run.seed % 97) * 1.7)
 	_light = DirectionalLight3D.new()
 	_light.light_color = Color(1.0, 0.96, 0.9)
 	_light.shadow_enabled = true
@@ -185,24 +222,24 @@ func _build_world() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([run.seed, "look"])
 	# The swarm: hundreds of mirror networks round the Sun, in uneven patches (docs/lore.md).
-	_system_root.add_child(MapModels.flakes(5200, 4.2, 8.0, 0.3, Vector2(0.03, 0.09), Color(1.5, 1.1, 0.75), rng, 90))
+	_system_root.add_child(MapModels.flakes(3600, 0.34, 0.72, 0.03, Vector2(0.006, 0.02), Color(1.5, 1.1, 0.75), rng, 90))
 	for r: Dictionary in SolarMap.REGIONS:
 		if r["id"] == "sun":
-			_bodies["sun"] = MapModels.sun(0.55)
+			_bodies["sun"] = MapModels.sun(SUN_MARK)
 			_system_root.add_child(_bodies["sun"])
 			continue
-		_system_root.add_child(MapModels.orbit(float(r["ring"]), Color(0.62, 0.72, 0.78, 0.055)))
+		_system_root.add_child(MapModels.orbit(SolarMap.ring(r["id"]), Color(0.62, 0.72, 0.78, 0.075)))
 		if r["id"] == "belt":
-			_system_root.add_child(MapModels.flakes(9000, float(r["ring"]) - 2.4, float(r["ring"]) + 2.4, 0.5, Vector2(0.025, 0.085), Color(0.42, 0.42, 0.42), rng))
+			_system_root.add_child(MapModels.flakes(9000, 2.1 * SolarMap.AU_UNITS, 3.3 * SolarMap.AU_UNITS, 0.15, Vector2(0.012, 0.042), Color(0.42, 0.42, 0.42), rng))
 		var holder := Node3D.new()
 		var look := int(r["look"])
-		var b := MapModels.body(0 if look == 5 else look, r["a"], r["b"], float(r["radius"]) * 0.85, rng.randf() * 40.0, 0.0 if look == 0 else 0.9)
+		var b := MapModels.body(0 if look == 5 else look, r["a"], r["b"], _mark(r), rng.randf() * 40.0, 0.0 if look == 0 else 0.9)
 		# Seen from above, so the poles lean up the screen or every planet would show its cap.
 		b.rotation = Vector3(-0.6, 0, 0.12)
 		holder.add_child(b)
 		if r["id"] == "saturn":
 			b.rotation = Vector3(-0.45, 0, 0.3)
-			var rg := MapModels.rings(float(r["radius"]) * 0.85)
+			var rg := MapModels.rings(_mark(r))
 			rg.rotation = b.rotation
 			holder.add_child(rg)
 		_system_root.add_child(holder)
@@ -218,12 +255,30 @@ func _build_world() -> void:
 	sheet.material_override = _plane
 	_system_root.add_child(sheet)
 	_flagship = MapModels.flagship(rng)
+	_flagship.scale = Vector3.ONE * MARK_SCALE
 	_region_root.add_child(_flagship)
 
 
-## A backdrop: `shader` drawn once into a texture (again when the window's size changes), shown
-## behind everything under `root`.
-func _add_backdrop(root: Node3D, shader: String) -> Dictionary:
+## A planet's drawn radius on the system chart.
+static func _mark(r: Dictionary) -> float:
+	return float(r["radius"]) * 0.85 * (INNER_MARK if SolarMap.is_inner(r["id"]) else 1.0)
+
+
+## Points the system camera: 0 the outer view, 1 the inner, in between on the way.
+func _aim_system(zoom: float) -> void:
+	var reach := _reach(zoom)
+	# The near half of the chart takes more of the screen, so the camera aims a little nearer.
+	var aim := Vector3(0, 0, reach * 0.13)
+	_cam_system.look_at_from_position(aim + Vector3(0, sin(PITCH), cos(PITCH)) * reach * sin(PITCH) / tan(deg_to_rad(FOV * 0.5)) * 1.3, aim)
+
+
+## What the system chart frames at `zoom` (chart units); in equal ratios, so it zooms evenly.
+static func _reach(zoom: float) -> float:
+	return OUTER_VIEW * pow(INNER_VIEW / OUTER_VIEW, zoom)
+
+
+## A backdrop: `shader` drawn once into a texture (again when the window's size changes).
+func _add_backdrop(shader: String) -> Dictionary:
 	var v := SubViewport.new()
 	v.disable_3d = true
 	v.use_hdr_2d = true
@@ -235,16 +290,21 @@ func _add_backdrop(root: Node3D, shader: String) -> Dictionary:
 	mat.shader = load("res://shaders/%s.gdshader" % shader)
 	rect.material = mat
 	v.add_child(rect)
+	return {"view": v, "mat": mat}
+
+
+## Shows a backdrop's texture behind everything under `root`.
+func _add_sky(root: Node3D, view: SubViewport) -> ShaderMaterial:
 	var quad := MeshInstance3D.new()
 	quad.mesh = QuadMesh.new()
 	quad.extra_cull_margin = 16000.0
 	var show := ShaderMaterial.new()
 	show.shader = load("res://shaders/map_backdrop.gdshader")
-	show.set_shader_parameter("tex", v.get_texture())
+	show.set_shader_parameter("tex", view.get_texture())
 	quad.material_override = show
 	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(quad)
-	return {"view": v, "mat": mat}
+	return show
 
 
 func _render_backdrop(k: int) -> void:
@@ -253,52 +313,64 @@ func _render_backdrop(k: int) -> void:
 		v.size = _viewport.size
 	var half := tan(deg_to_rad(FOV * 0.5))
 	var aspect := float(v.size.x) / float(v.size.y)
-	if k == 0:
-		_backdrops[0]["mat"].set_shader_parameter("tan_half", Vector2(half * aspect, half))
+	if k != 1:
+		_backdrops[k]["mat"].set_shader_parameter("tan_half", Vector2(half * aspect, half))
 	else:
 		_backdrops[1]["mat"].set_shader_parameter("aspect", aspect)
 		_backdrops[1]["mat"].set_shader_parameter("pixel", Vector2.ONE / Vector2(v.size))
 	v.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## Sets up region `id`'s picture: its planet and its places (the previous region's go away).
-func _open_region(id: String) -> void:
+## What a region opens on: its overview, or the close-up of its only world.
+static func _default_body(id: String) -> String:
+	return "" if SolarMap.has_overview(id) else id
+
+
+## Sets up region `id`'s picture, the overview or `body`'s close-up: the planet or moon in its middle
+## and what is seen round it (the previous picture's go away).
+func _open_region(id: String, body := "") -> void:
 	_view = id
+	_body = body
 	for n: Node3D in _place_nodes.values():
 		n.queue_free()
 	_place_nodes.clear()
 	var r := SolarMap.region(id)
+	var b := SolarMap.body(id, body if body != "" else id)
+	_scale = SolarMap.picture_scale(id, body)
+	_centre_r = float(b["km"]) * _scale
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([run.seed, "look", id])
-	var big := SolarMap.near_radius(r)
-	_planet.scale = Vector3.ONE * big * 0.99
+	rng.seed = hash([run.seed, "look", id, b["id"]])
+	_planet.scale = Vector3.ONE * _centre_r * 0.99
 	# The camera sees a ball this near a touch larger than its radius.
 	var far := REGION_HALF / tan(deg_to_rad(FOV * 0.5))
-	var drawn := big / REGION_HALF / sqrt(1.0 - pow(big / far, 2.0))
+	var disc := _centre_r / REGION_HALF / sqrt(1.0 - pow(_centre_r / far, 2.0))
 	var m: ShaderMaterial = _backdrops[1]["mat"]
-	for kv: Array in [["kind", r["look"]], ["col_a", r["a"]], ["col_b", r["b"]], ["seed", rng.randf() * 60.0],
-			["center", Vector2(0, REGION_DROP / REGION_HALF)], ["radius", drawn], ["rings", id == "saturn"],
-			["air", 0.12 if int(r["look"]) == 0 else (0.45 if int(r["look"]) == 5 else 1.0)]]:
+	for kv: Array in [["kind", b["look"]], ["col_a", b["a"]], ["col_b", b["b"]], ["seed", rng.randf() * 60.0], ["air", b["air"]],
+			["center", Vector2(0, REGION_DROP / REGION_HALF)], ["radius", disc], ["rings", b["id"] == "saturn"], ["axis_n", _cam_region.basis.inverse() * (SolarMap.lean(r) * Vector3.UP)]]:
 		m.set_shader_parameter(kv[0], kv[1])
 	# At the Sun the light comes from the middle; anywhere else _aim_sun sets it, below.
 	_light.visible = id != "sun"
 	if id == "sun":
-		var swarm := MapModels.flakes(9000, big + 0.5, SolarMap.OUTER + 0.7, 0.12, Vector2(0.006, 0.019), Color(1.15, 0.78, 0.48), rng, 90)
+		var swarm := MapModels.flakes(9000, _centre_r * 1.6, SolarMap.OUTER + 0.7, 0.12, Vector2(0.006, 0.019), Color(1.15, 0.78, 0.48), rng, 90)
 		_region_root.add_child(swarm)
 		_place_nodes["swarm"] = swarm
 	if id == "belt":
-		var rocks := MapModels.rocks(1500, 12.0, rng)
+		var rocks := MapModels.rocks(260, 12.0, rng)
 		_region_root.add_child(rocks)
 		_place_nodes["rocks"] = rocks
 	for p: Dictionary in run.map.places[id]:
-		var line := MapModels.orbit(float(p["orbit"]), Color(0.62, 0.74, 0.80, 0.075))
+		if not _in_picture(p):
+			continue
+		var line := MapModels.orbit(float(p["orbit"]) * _scale, Color(0.62, 0.74, 0.80, 0.075))
+		line.basis = p["lean"]
 		_region_root.add_child(line)
 		_place_nodes["orbit " + String(p["id"])] = line
 		var n := Node3D.new()
 		var model: Node3D
 		match String(p["type"]):
 			"moon":
-				model = MapModels.body(0, Color("#a19d95"), Color("#5a5752"), _drawn_radius(p), rng.randf() * 40.0)
+				var w := SolarMap.body(id, p["id"])
+				model = MapModels.body(0 if int(w["look"]) == 5 else int(w["look"]), w["a"], w["b"], _drawn_radius(p), rng.randf() * 40.0)
 			"station":
 				model = MapModels.station(rng)
 			"derelict":
@@ -306,11 +378,22 @@ func _open_region(id: String) -> void:
 			_:
 				model = MapModels.fleet(rng)
 				n.visible = SolarMap.guarded(p)  # a beaten convoy is gone
+		if p["type"] != "moon":
+			model.scale = Vector3.ONE * MARK_SCALE
 		n.add_child(model)
 		_region_root.add_child(n)
 		_place_nodes[p["id"]] = n
+	_flagship.remove_meta("set")
 	_sun_dir = Vector3.ZERO
 	_aim_sun()
+
+
+## Whether a place has a mark of its own in the picture shown: in the overview the moons and what is
+## far out, in a close-up what circles that body (a planet's nearest moons too).
+func _in_picture(p: Dictionary) -> bool:
+	if p["body"] != _body:
+		return p["type"] == "moon" and _body == _view and float(p["dist"]) <= float(SolarMap.body(_view, _view)["reach"])
+	return true
 
 
 ## Lights the region picture from where the Sun really is, seen from its planet (2026-12-24, user;
@@ -326,15 +409,13 @@ func _aim_sun() -> void:
 			_render_backdrop(1)
 		return
 	_sun_dir = dir
-	# Saturn's axis leans, so its rings catch light on the side we see.
-	var lit := (dir + Vector3.UP * (0.35 if _view == "saturn" else 0.0)).normalized()
 	var bright := SolarMap.sunlight(_view)
 	_backdrops[1]["mat"].set_shader_parameter("sunlight", bright)
 	_light.light_energy = SUN_ENERGY * bright
-	_backdrops[1]["mat"].set_shader_parameter("sun", _cam_region.basis.inverse() * lit)
+	_backdrops[1]["mat"].set_shader_parameter("sun", _cam_region.basis.inverse() * dir)
 	_render_backdrop(1)
 	for p: Dictionary in run.map.places[_view]:
-		if p["type"] == "moon":
+		if p["type"] == "moon" and _place_nodes.has(p["id"]):
 			var ball := _place_nodes[p["id"]].get_child(0) as MeshInstance3D
 			(ball.material_override as ShaderMaterial).set_shader_parameter("sun_dir", dir)
 			(ball.material_override as ShaderMaterial).set_shader_parameter("sunlight", bright)
@@ -344,7 +425,9 @@ func _aim_sun() -> void:
 
 func _process(delta: float) -> void:
 	_step_camera(delta)
+	_step_dive(delta)
 	_step_move(delta)
+	_labels = move_toward(_labels, 1.0, delta / LABEL_TIME) if _still() else 0.0
 	_place_all(delta)
 	_fit_resolution()
 	_hover = _pick(get_local_mouse_position()) if _over_map() and _move.is_empty() and _confirm == null else ""
@@ -359,11 +442,32 @@ func _process(delta: float) -> void:
 
 
 func _step_camera(delta: float) -> void:
+	_zoom = move_toward(_zoom, _zoom_to, delta / ZOOM_TIME)
+	var eased := smoothstep(0.0, 1.0, _zoom)
+	_aim_system(eased)
+	_sky.set_shader_parameter("blend", eased)
+	_plane.set_shader_parameter("gain", lerpf(1.0, 0.45, eased))
 	_layer = move_toward(_layer, _layer_to, delta / FLY_TIME)
 	if _layer == 0.0 and _transfer_to != "":
 		var id := _transfer_to
 		_transfer_to = ""
 		_begin_move("transfer", id, run.hours_to_region(id), TRANSFER_TIME)
+
+
+func _step_dive(delta: float) -> void:
+	if not _dive.is_empty():
+		var was := float(_dive["t"])
+		_dive["t"] = minf(was + delta / DIVE_TIME, 1.0)
+		if was < 0.5 and float(_dive["t"]) >= 0.5:
+			_dive["from"] = _body
+			_open_region(_view, _dive["to"])
+		if float(_dive["t"]) < 1.0:
+			return
+		_dive = {}
+	if _travel_to != "" and _layer == _layer_to:
+		var id := _travel_to
+		_travel_to = ""
+		_begin_move("travel", id, run.hours_to_place(id), TRAVEL_TIME)
 
 
 func _step_move(delta: float) -> void:
@@ -379,9 +483,10 @@ func _step_move(delta: float) -> void:
 	match String(m["kind"]):
 		"travel":
 			run.arrive_place(m["id"], end)
+			show_body(SolarMap.home(run.here()))
 		"transfer":
 			run.arrive_region(m["id"], end)
-			_open_region(run.region)
+			_open_region(run.region, _default_body(run.region))
 			_selected = run.place
 			_layer_to = 1.0
 		"repair":
@@ -393,7 +498,10 @@ func _step_move(delta: float) -> void:
 func _place_all(delta: float) -> void:
 	for id: String in _bodies:
 		(_bodies[id] as Node3D).position = run.map.region_pos(id, run.hours)
+		(_bodies[id] as Node3D).scale = Vector3.ONE * _mark_scale(id)
 	for p: Dictionary in run.map.places[_view]:
+		if not _place_nodes.has(p["id"]):
+			continue
 		var n: Node3D = _place_nodes[p["id"]]
 		n.position = _spot(p)
 		if p["type"] == "station":
@@ -412,15 +520,28 @@ func _place_all(delta: float) -> void:
 	_region_root.visible = region
 	(_cam_region if region else _cam_system).current = true
 	# The dive: the system swells towards the region going under, the region settles out of it.
-	_shade.modulate.a = smoothstep(0.0, 1.0, 1.0 - absf(_layer - 0.5) * 2.0)
+	var dark := 1.0 - absf(_layer - 0.5) * 2.0
 	var grow := 1.0 + 0.05 * (1.0 - UiStyle.ease_out((_layer - 0.5) * 2.0)) if region else 1.0 + 1.1 * pow(_layer * 2.0, 2.0)
-	var pivot := size * 0.5 if region else _screen((_bodies[_view] as Node3D).position)
+	var pivot := size * 0.5 if region else _chart_at(_view)
+	if not _dive.is_empty():
+		# The same between the overview and a close-up, and backwards on the way out.
+		var t := float(_dive["t"])
+		dark = 1.0 - absf(t - 0.5) * 2.0
+		var into: bool = _dive["to"] != ""
+		if into and t < 0.5:
+			grow = 1.0 + 1.1 * pow(t * 2.0, 2.0)
+			pivot = _body_at(_dive["to"])
+		elif not into and t >= 0.5:
+			grow = 1.0 + 0.6 * (1.0 - UiStyle.ease_out((t - 0.5) * 2.0))
+			pivot = _body_at(_dive["from"])
+		elif t >= 0.5:
+			grow = 1.0 + 0.05 * (1.0 - UiStyle.ease_out((t - 0.5) * 2.0))
+	_shade.modulate.a = smoothstep(0.0, 1.0, dark)
 	_container.scale = Vector2.ONE * grow / _px
 	_container.position = pivot * (1.0 - grow)
 
-
 func _place_flagship() -> void:
-	_flagship.visible = run.region == _view and _move.get("kind", "") != "transfer"
+	_flagship.visible = _flagship_here()
 	if not _flagship.visible:
 		return
 	var here := _flagship_pos()
@@ -428,7 +549,7 @@ func _place_flagship() -> void:
 	if _move.get("kind", "") == "travel":
 		ahead = _move_target() - here
 	_flagship.position = here
-	if ahead.length() > 0.05:
+	if ahead.length() > 0.001:
 		_flagship.rotation.y = lerp_angle(_flagship.rotation.y, _heading(ahead), 0.12) if _flagship.has_meta("set") else _heading(ahead)
 		_flagship.set_meta("set", true)
 
@@ -439,16 +560,25 @@ static func _heading(dir: Vector3) -> float:
 
 
 func _along(p: Dictionary) -> Vector3:
-	return Vector3.UP.cross(_spot(p))
+	return _spot(p) - _spot(p, 0.02)
 
 
-## A place's spot in the region picture.
-func _spot(p: Dictionary) -> Vector3:
-	return SolarMap.place_pos(p, run.hours)
+## Whether the flagship is in the picture: always in its region's overview, else at that body.
+func _flagship_here() -> bool:
+	return run.region == _view and _move.get("kind", "") != "transfer" and (_body == "" or SolarMap.home(run.here()) == _body)
+
+
+## A place's spot in the region picture, or `back` chart units behind it on its orbit.
+func _spot(p: Dictionary, back := 0.0) -> Vector3:
+	var at := SolarMap.on_orbit(p, run.hours, back / _scale)
+	return (at + run.map.body_pos(_view, p["body"], run.hours) - run.map.body_pos(_view, _body, run.hours)) * _scale
 
 
 func _drawn_radius(p: Dictionary) -> float:
-	return float(p["radius"]) * (0.95 if p["type"] == "moon" else 0.62)
+	if p["type"] == "moon":
+		# To the planet's scale, but never too small to see.
+		return maxf(float(SolarMap.body(_view, p["id"])["km"]) * _scale, 0.075)
+	return float(MARK_SIZE[p["type"]]) * 0.62 * MARK_SCALE
 
 
 ## The flagship's position: alongside its place, on its way there, or on the system chart.
@@ -457,7 +587,7 @@ func _flagship_pos() -> Vector3:
 		return _alongside(run.here())
 	var at := (_move["start"] as Vector3).lerp(_move_target(), smoothstep(0.0, 1.0, float(_move["t"])))
 	# Around the planet, not through it.
-	var clear := SolarMap.near_radius(SolarMap.region(run.region)) + 0.5
+	var clear := _centre_r + 0.12
 	if _move["kind"] == "travel" and at.length() < clear:
 		at = (at if at.length() > 0.01 else Vector3.RIGHT).normalized() * clear
 	return at
@@ -469,9 +599,16 @@ func _move_target() -> Vector3:
 	return _alongside(run.map.place(run.region, _move["id"]))
 
 
-## Just behind a place on its orbit, clear of its model.
+## Just behind a place on its orbit, clear of its model; beside the body where the place itself is
+## too close in to be seen; in low orbit in a moon's own close-up.
 func _alongside(p: Dictionary) -> Vector3:
-	return SolarMap.on_orbit(p, run.hours, _drawn_radius(p) + 0.16)
+	if SolarMap.home(p) == _body and p["type"] == "moon":
+		return (p["lean"] as Basis) * Vector3(cos(2.4), 0, -sin(2.4)) * _centre_r * 1.35
+	if _in_picture(p):
+		return _spot(p, _drawn_radius(p) + 0.14)
+	if p["body"] == _view:
+		return (p["lean"] as Basis) * Vector3(cos(0.6), 0, -sin(0.6)) * (_centre_r + 0.2)
+	return _alongside(run.map.place(_view, p["body"]))
 
 
 func _fit_resolution() -> void:
@@ -480,7 +617,7 @@ func _fit_resolution() -> void:
 	if want.x > 1 and want.y > 1 and _viewport.size != want:
 		_viewport.size = want
 		_container.size = Vector2(want)
-		for k in 2:
+		for k in 3:
 			_render_backdrop(k)
 
 
@@ -495,6 +632,49 @@ func _unit_px(world: Vector3, region := false) -> float:
 	return size.y * 0.5 / (tan(deg_to_rad(FOV * 0.5)) * maxf(-(c.global_transform.affine_inverse() * world).z, 0.01))
 
 
+## The outer planets' marks keep their size on the screen while the chart zooms in.
+func _mark_scale(id: String) -> float:
+	return 1.0 if SolarMap.is_inner(id) else _reach(smoothstep(0.0, 1.0, _zoom)) / OUTER_VIEW
+
+
+## Where a region is on the system chart, on the screen, and its mark's radius there. INNER is the
+## inner system as a whole.
+func _chart_at(id: String) -> Vector2:
+	return _screen(Vector3.ZERO if id == INNER else (_bodies[id] as Node3D).position)
+
+
+func _chart_radius(id: String) -> float:
+	if id == INNER:
+		return 3.3 * SolarMap.AU_UNITS * _unit_px(Vector3.ZERO)  # out to the belt's edge
+	var w: Vector3 = (_bodies[id] as Node3D).position
+	if id == "sun":
+		return 0.72 * _unit_px(w)  # its swarm
+	return maxf(_mark(SolarMap.region(id)) * _mark_scale(id) * _unit_px(w), 5.0) * (1.6 if id == "saturn" else 1.0)
+
+
+## What can be clicked in the system chart's view: the outer planets and the inner system as one, or
+## the inner regions and any outer planet that is in sight.
+func _chart_marks() -> Array:
+	var clear := Rect2(SHIP_WIDTH + 60.0, 70.0, size.x - SHIP_WIDTH - 120.0, size.y - 130.0)
+	var out: Array = []
+	for r: Dictionary in SolarMap.REGIONS:
+		var id: String = r["id"]
+		if _zoom_to < 0.5:
+			if not SolarMap.is_inner(id):
+				out.append(id)
+		elif SolarMap.is_inner(id) or (not _cam_system.is_position_behind((_bodies[id] as Node3D).position) and clear.has_point(_chart_at(id))):
+			out.append(id)
+	if _zoom_to < 0.5:
+		out.append(INNER)
+	return out
+
+
+## Where a body of the open region is on the screen, in the picture shown.
+func _body_at(id: String) -> Vector2:
+	var p := run.map.place(_view, id)
+	return _screen(Vector3.ZERO if p.is_empty() else _spot(p), true)
+
+
 # ------------------------------------------------------------------ input
 
 func _in_region() -> bool:
@@ -506,27 +686,27 @@ func _over_map() -> bool:
 	return h == null or h == self
 
 
-## The region (system chart) or place (inside a region) under `at`, or "".
+## The region (system chart), or the body or place (inside a region) under `at`, or "".
 func _pick(at: Vector2) -> String:
-	if _layer != _layer_to:
+	if _layer != _layer_to or _zoom != _zoom_to or not _dive.is_empty():
 		return ""
 	var best := ""
 	var best_d := INF
 	if _in_region():
-		for p: Dictionary in _shown_places():
+		for p: Dictionary in _marks():
 			var d := _screen(_spot(p), true).distance_to(at)
 			if d < maxf(PICK_RADIUS, _drawn_radius(p) * _unit_px(_spot(p), true) + 6.0) and d < best_d:
 				best_d = d
 				best = p["id"]
+		var hub := _screen(Vector3.ZERO, true).distance_to(at)
+		if _body == "" and hub < maxf(PICK_RADIUS, _centre_r * _unit_px(Vector3.ZERO, true) + 8.0) and hub < best_d:
+			best = _view
 	else:
-		for r: Dictionary in SolarMap.REGIONS:
-			var w: Vector3 = (_bodies[r["id"]] as Node3D).position
-			var d := _screen(w).distance_to(at)
-			# The Sun is picked by its swarm, but a planet in front of it wins.
-			var reach := 7.0 * _unit_px(w) if r["id"] == "sun" else maxf(PICK_RADIUS, float(r["radius"]) * 0.85 * _unit_px(w) + 8.0)
-			if d < reach and (d < best_d or best == "sun") and not (r["id"] == "sun" and best != ""):
+		for id: String in _chart_marks():
+			var d := _chart_at(id).distance_to(at)
+			if d < maxf(PICK_RADIUS, _chart_radius(id) + 8.0) and d < best_d and not (id == INNER and best != ""):
 				best_d = d
-				best = r["id"]
+				best = id
 	return best
 
 
@@ -536,6 +716,11 @@ func _shown_places() -> Array:
 		return p["type"] != "fleet" or SolarMap.guarded(p) or (_view == run.region and p["id"] == run.place))
 
 
+## Those of them with a mark of their own in this picture.
+func _marks() -> Array:
+	return _shown_places().filter(_in_picture)
+
+
 func _gui_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	if mb == null or not mb.pressed or _confirm != null:
@@ -543,15 +728,21 @@ func _gui_input(event: InputEvent) -> void:
 	if mb.button_index == MOUSE_BUTTON_LEFT:
 		_click(mb.position)
 	elif mb.button_index == MOUSE_BUTTON_RIGHT and _in_region():
-		show_system()
+		go_back()
+	elif mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+		zoom_system(true)
+	elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		zoom_system(false)
 
 
 func _click(at: Vector2) -> void:
-	if not _move.is_empty() or _transfer_to != "":
+	if busy():
 		return
 	var id := _pick(at)
 	if _in_region():
 		select(id)
+	elif id == INNER:
+		zoom_system(true)
 	elif id != "":
 		show_region(id)
 
@@ -563,38 +754,86 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _confirm != null:
 		_close_confirm()
 	elif _in_region():
-		show_system()
+		go_back()
 	elif _move.is_empty() and _transfer_to == "":
 		_ask_leave()
 
 
-func show_system() -> void:
-	if _transfer_to != "" or not _move.is_empty():
+## One picture out: a close-up, its region's overview, the system.
+func go_back() -> void:
+	if busy():
 		return
+	if _body != _default_body(_view):
+		if _selected != "" and _body != "":
+			_selected = ""
+		show_body("")
+	else:
+		show_system()
+
+
+## Zooms the system chart to its inner or outer view.
+func zoom_system(inner: bool) -> void:
+	if not _in_region() and _layer == 0.0 and _move.is_empty():
+		_zoom_to = 1.0 if inner else 0.0
+
+
+func show_system() -> void:
+	if _transfer_to != "" or _travel_to != "" or not _move.is_empty():
+		return
+	_cut_zoom(SolarMap.is_inner(_view))
 	_layer_to = 0.0
 	_refresh_info()
 
 
-## Jumps straight to a view, without the flight: "system" or a region id (--run-view).
+## Sets the system chart's view while it is out of sight.
+func _cut_zoom(inner: bool) -> void:
+	_zoom_to = 1.0 if inner else 0.0
+	if _layer >= 0.5:
+		_zoom = _zoom_to
+
+
+## Jumps straight to a view, without the flight: "system" ("inner", "outer"), a region id or region.body (--run-view).
 func open_at(what: String) -> void:
-	if what == "system":
+	if what in ["system", "inner", "outer"]:
 		show_system()
+		if what != "system":
+			_zoom_to = 1.0 if what == "inner" else 0.0
+		_zoom = _zoom_to
 	else:
-		show_region(what)
+		show_region(what.get_slice(".", 0))
+		if what.contains("."):
+			_open_region(_view, what.get_slice(".", 1))
+			_refresh_info()
 	_layer = _layer_to
 
 
 func show_region(id: String) -> void:
-	if id != _view:
-		_open_region(id)
+	_dive = {}
+	if id != _view or _body != _default_body(id):
+		_open_region(id, _default_body(id))
 	_selected = run.place if id == run.region else ""
 	_layer_to = 1.0
 	_refresh_info()
 
 
-## Selects a place in the open region ("" none: the panel shows the region).
+## Goes to a body's close-up in the open region, or its overview ("").
+func show_body(id: String) -> void:
+	if id == _body or not _dive.is_empty():
+		return
+	_dive = {"to": id, "from": _body, "t": 0.0}
+	_refresh_info()
+
+
+## Selects a place in the open region and goes to the picture it is seen in; the region's own id is
+## its planet ("" none: the panel shows the region).
 func select(id: String) -> void:
-	_selected = id
+	_selected = "" if id == _view else id
+	if id == _view:
+		show_body(id)
+	elif id != "":
+		var p := run.map.place(_view, id)
+		if p["type"] == "moon" or not _in_picture(p):
+			show_body(SolarMap.home(p))
 	_refresh_info()
 
 
@@ -607,7 +846,12 @@ func act() -> bool:
 
 
 func busy() -> bool:
-	return not _move.is_empty() or _transfer_to != "" or _layer != _layer_to
+	return not _move.is_empty() or _transfer_to != "" or _travel_to != "" or not _still()
+
+
+## Whether the picture stands still: not zooming, and not on the way into or out of anything.
+func _still() -> bool:
+	return _layer == _layer_to and _zoom == _zoom_to and _dive.is_empty()
 
 
 func _begin_move(kind: String, id: String, hours: float, time: float) -> void:
@@ -616,13 +860,18 @@ func _begin_move(kind: String, id: String, hours: float, time: float) -> void:
 	_refresh_info()
 
 
+## The trip is watched in the close-up of the body both ends are at, else in the overview.
 func _travel(id: String) -> void:
-	_begin_move("travel", id, run.hours_to_place(id), TRAVEL_TIME)
+	var from := SolarMap.home(run.here())
+	_travel_to = id
+	show_body(from if from == SolarMap.home(run.map.place(_view, id)) else "")
+	_refresh_info()
 
 
 func _transfer() -> void:
 	_transfer_to = _view
 	_layer_to = 0.0
+	_cut_zoom(SolarMap.is_inner(_view) and SolarMap.is_inner(run.region))
 	_refresh_info()
 
 
@@ -690,7 +939,7 @@ func _refresh_info() -> void:
 		c.queue_free()
 	_action = null
 	_action_fn = Callable()
-	if not _move.is_empty() or _transfer_to != "" or not _in_region():
+	if not _move.is_empty() or _transfer_to != "" or _travel_to != "" or not _in_region():
 		return
 	# The region's list stays put on top; the selected place and what can be done there under it.
 	var p := run.map.place(_view, _selected) if _selected != "" else {}
@@ -708,26 +957,35 @@ func _region_panel(with_action: bool) -> ConsolePanel:
 	var here := _view == run.region
 	var panel := ConsolePanel.new(r["name"], "FLAGSHIP HERE" if here else "", UiStyle.GOOD)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
+	v.add_theme_constant_override("separation", 3)
 	panel.add_child(v)
-	for p: Dictionary in _shown_places():
-		v.add_child(_place_row(p))
+	# Each world with what circles it, then what is far out.
+	var all := _shown_places()
+	if SolarMap.has_overview(_view):
+		for b: Dictionary in SolarMap.bodies(_view):
+			v.add_child(_place_row({"id": b["id"], "name": b["name"], "type": "moon"}))
+			for p: Dictionary in all:
+				if p["body"] == b["id"]:
+					v.add_child(_place_row(p, 14.0))
+	for p: Dictionary in all:
+		if p["type"] != "moon" and (p["body"] == "" or not SolarMap.has_overview(_view)):
+			v.add_child(_place_row(p))
 	if with_action and not here:
 		_add_action(v, "Transfer", SolarMap.fmt_hours(run.hours_to_region(_view)), _transfer)
 	return panel
 
 
-## A place in the region's list: its name and what it is; hovering marks it on the map.
-func _place_row(p: Dictionary) -> Button:
+## A body or place in the region's list: its name and what it is; hovering marks it on the map.
+func _place_row(p: Dictionary, indent := 0.0) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(0, 34)
+	b.custom_minimum_size = Vector2(0, 30)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.set_meta("place", p["id"])
 	b.draw.connect(func() -> void:
-		var on: bool = b.is_hovered() or p["id"] == _selected
-		b.draw_rect(Rect2(0, 0, 3, b.size.y), UiStyle.ACCENT if on else _place_color(p), true)
-		UiStyle.draw_text(b, Vector2(14, 22), p["name"], UiStyle.ACCENT_TEXT if on else UiStyle.TEXT, 13)
-		UiStyle.draw_label(b, Vector2(0, 21), _place_tag(p), _place_color(p) if SolarMap.guarded(p) else UiStyle.TEXT_MUTED, HORIZONTAL_ALIGNMENT_RIGHT, b.size.x - 10.0, 9))
+		var on: bool = b.is_hovered() or p["id"] == _selected or (p["type"] == "moon" and p["id"] == _body)
+		b.draw_rect(Rect2(indent, 0, 3, b.size.y), UiStyle.ACCENT if on else _place_color(p), true)
+		UiStyle.draw_text(b, Vector2(14 + indent, 20), p["name"], UiStyle.ACCENT_TEXT if on else UiStyle.TEXT, 13)
+		UiStyle.draw_label(b, Vector2(0, 19), _place_tag(p), _place_color(p) if SolarMap.guarded(p) else UiStyle.TEXT_MUTED, HORIZONTAL_ALIGNMENT_RIGHT, b.size.x - 10.0, 9))
 	b.pressed.connect(select.bind(String(p["id"])))
 	return b
 
@@ -738,7 +996,8 @@ func _place_panel(p: Dictionary) -> ConsolePanel:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	panel.add_child(v)
-	v.add_child(_line(TYPE_NAMES[p["type"]], String(SolarMap.region(_view)["name"])))
+	v.add_child(_line(TYPE_NAMES[p["type"]], String(p["where"])))
+	v.add_child(_line("%s km" % UiStyle.fmt_int(snappedf(float(p["orbit"]), 100.0)), "Orbit"))
 	if SolarMap.guarded(p):
 		# Examining an enemy (docs/map.md): the ship's type and who flies it, never its gear.
 		var pers := GameDB.get_personality(String(p["personality"]))
@@ -835,12 +1094,11 @@ func _close_confirm() -> void:
 
 func _draw_overlay() -> void:
 	var c := _overlay
-	var sys := clampf(1.0 - _layer * 3.0, 0.0, 1.0)
-	var reg := clampf((_layer - 0.6) / 0.4, 0.0, 1.0)
-	if sys > 0.0:
-		_draw_regions(c, sys)
-	if reg > 0.0:
-		_draw_places(c, reg)
+	if _labels > 0.0:
+		if _layer < 0.5:
+			_draw_regions(c, _labels)
+		else:
+			_draw_places(c, _labels)
 	if _move.get("kind", "") == "transfer":
 		_draw_transfer(c)
 	_draw_clock(c)
@@ -848,40 +1106,59 @@ func _draw_overlay() -> void:
 	if busy():
 		return
 	var keys := Controls.action_text("pause").to_upper()
-	UiStyle.draw_label(c, Vector2(MARGIN, size.y - MARGIN), ("%s  |  SYSTEM" if _in_region() else "%s  |  ABANDON RUN") % keys, UiStyle.TEXT_FAINT)
+	var back := "Abandon run"
+	if _in_region():
+		back = "System" if _body == _default_body(_view) else String(SolarMap.region(_view)["name"])
+	UiStyle.draw_label(c, Vector2(MARGIN, size.y - MARGIN), "%s  |  %s" % [keys, back], UiStyle.TEXT_FAINT)
+	if not _in_region():
+		UiStyle.draw_label(c, Vector2(MARGIN, size.y - MARGIN - 18.0), "Scroll  |  %s" % ("Outer system" if _zoom_to > 0.5 else "Inner system"), UiStyle.TEXT_MUTED)
 
 
 ## Day and hour since the run began, top centre.
 func _draw_clock(c: Control) -> void:
 	var h := int(run.hours)
-	var title := "Solar system" if not _in_region() else String(SolarMap.region(_view)["name"])
+	var title := "Inner system" if _zoom_to > 0.5 else "Outer system"
+	if _in_region():
+		title = SolarMap.region(_view)["name"] if _body == "" or _body == _view else SolarMap.body(_view, _body)["name"]
 	UiStyle.draw_title(c, Vector2(0, MARGIN + 18.0), title, UiStyle.TEXT_STRONG, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20)
 	UiStyle.draw_label(c, Vector2(0, MARGIN + 38.0), "Day %d  %02d:00" % [h / 24 + 1, h % 24], UiStyle.ACCENT_TEXT if not _move.is_empty() else UiStyle.TEXT, HORIZONTAL_ALIGNMENT_CENTER, size.x, 11)
 
 
 func _draw_regions(c: Control, a: float) -> void:
-	_draw_survey(c, a)
-	for r: Dictionary in SolarMap.REGIONS:
-		var id: String = r["id"]
-		var w: Vector3 = (_bodies[id] as Node3D).position
-		var at := _screen(w)
-		var rad := maxf(float(r["radius"]) * 0.85 * _unit_px(w), 5.0)
-		if id == "saturn":
-			rad *= 1.6
-		elif id == "sun":
-			rad = 6.4 * _unit_px(w)  # its label clears the swarm
-		var here: bool = id == run.region and _move.get("kind", "") != "transfer"
+	if _zoom < 0.5:
+		_draw_survey(c, a)
+	var marks := _chart_marks()
+	var ship_at := INNER if _zoom_to < 0.5 and SolarMap.is_inner(run.region) else run.region
+	# Labels: under the planet, or the first side clear of the other planets and labels.
+	var taken: Array[Rect2] = []
+	for id: String in marks:
+		var rad := _chart_radius(id)
+		taken.append(Rect2(_chart_at(id) - Vector2.ONE * rad, Vector2.ONE * rad * 2.0))
+	if marks.has(ship_at):
+		taken.append(Rect2(_chart_at(ship_at) - Vector2(7, _chart_radius(ship_at) + 16.0), Vector2(14, 14)))
+	for id: String in marks:
+		var name: String = "Inner system" if id == INNER else SolarMap.region(id)["name"]
+		var at := _chart_at(id)
+		var rad := _chart_radius(id)
+		var here: bool = id == ship_at and _move.get("kind", "") != "transfer"
 		var hot := id == _hover
-		var col := UiStyle.ACCENT_TEXT if hot else UiStyle.TEXT
-		# Mercury and Venus above the Sun's line are labelled above, clear of the swarm.
-		var up: bool = float(r["ring"]) < 20.0 and at.y < _screen(Vector3.ZERO).y
-		var y := at.y - rad - 24.0 if up else at.y + rad + 20.0
-		UiStyle.draw_title(c, Vector2(at.x - 100.0, y), r["name"], Color(col, a), HORIZONTAL_ALIGNMENT_CENTER, 200.0, 12)
+		var w := maxf(UiStyle.text_width(name, 12) * 1.25 + 6.0, 60.0)
+		var gap := 6.0 + (12.0 if here else 0.0)
+		var spots: Array = [Rect2(at.x - w * 0.5, at.y + rad + 6.0, w, 30.0), Rect2(at.x - w * 0.5, at.y - rad - gap - 30.0, w, 30.0),
+			Rect2(at.x + rad + 6.0, at.y - 15.0, w, 30.0), Rect2(at.x - rad - 6.0 - w, at.y - 15.0, w, 30.0),
+			Rect2(at.x + rad, at.y + rad, w, 30.0), Rect2(at.x - rad - w, at.y + rad, w, 30.0), Rect2(at.x + rad, at.y - rad - 30.0, w, 30.0), Rect2(at.x - rad - w, at.y - rad - 30.0, w, 30.0)]
+		var box: Rect2 = spots[0]
+		for s: Rect2 in spots:
+			if not taken.any(func(t: Rect2) -> bool: return t.intersects(s)):
+				box = s
+				break
+		taken.append(box)
+		UiStyle.draw_title(c, box.position + Vector2(-40, 13), name, Color(UiStyle.ACCENT_TEXT if hot else UiStyle.TEXT, a), HORIZONTAL_ALIGNMENT_CENTER, w + 80.0, 12)
 		if here:
-			UiStyle.draw_label(c, Vector2(at.x - 100.0, y + 15.0), "Flagship", Color(UiStyle.GOOD, a), HORIZONTAL_ALIGNMENT_CENTER, 200.0, 9)
-			_draw_flag_mark(c, at + Vector2(0, -rad - (50.0 if up else 11.0)), a)
-		elif _move.is_empty():
-			UiStyle.draw_label(c, Vector2(at.x - 100.0, y + 15.0), SolarMap.fmt_hours(run.hours_to_region(id)), Color(UiStyle.TEXT, 0.8 * a), HORIZONTAL_ALIGNMENT_CENTER, 200.0, 9)
+			UiStyle.draw_label(c, box.position + Vector2(-40, 27), "Flagship", Color(UiStyle.GOOD, a), HORIZONTAL_ALIGNMENT_CENTER, w + 80.0, 9)
+			_draw_flag_mark(c, at + Vector2(0, -rad - 9.0), a)
+		elif _move.is_empty() and id != INNER:
+			UiStyle.draw_label(c, box.position + Vector2(-40, 27), SolarMap.fmt_hours(run.hours_to_region(id)), Color(UiStyle.TEXT, 0.8 * a), HORIZONTAL_ALIGNMENT_CENTER, w + 80.0, 9)
 		if hot:
 			_draw_bracket(c, at, rad + 8.0, Color(UiStyle.ACCENT, a))
 
@@ -892,17 +1169,31 @@ func _draw_places(c: Control, a: float) -> void:
 	if hov and hov.has_meta("place"):
 		lit = hov.get_meta("place")
 	var hub := _screen(Vector3.ZERO, true)
-	for p: Dictionary in _shown_places():
+	for p: Dictionary in _marks():
 		_draw_trail(c, p, a)
 	var taken: Array[Rect2] = []
 	if _flagship.visible:
 		var fr := 0.12 * _unit_px(_flagship.position, true)
 		taken.append(Rect2(_screen(_flagship.position, true) - Vector2.ONE * fr, Vector2.ONE * fr * 2.0))
-	for p: Dictionary in _shown_places():
-		var at := _screen(_spot(p), true)
-		var rad := maxf(_drawn_radius(p) * _unit_px(_spot(p), true), 8.0)
+	# In the overview what circles a body closely is a row of ticks under its name.
+	var chosen_id := _selected
+	var labels := _marks()
+	if _body == "":
+		for id: String in [lit, _selected]:
+			var q := run.map.place(_view, id)
+			if not q.is_empty() and not _in_picture(q):
+				if id == lit:
+					lit = q["body"]
+				if id == _selected:
+					chosen_id = q["body"]
+		labels.push_front({"id": _view, "name": SolarMap.body(_view, _view)["name"], "type": "moon"})
+	for p: Dictionary in labels:
+		var centre: bool = p["id"] == _view
+		var at := hub if centre else _screen(_spot(p), true)
+		var rad := maxf(_centre_r * _unit_px(Vector3.ZERO, true) if centre else _drawn_radius(p) * _unit_px(_spot(p), true), 8.0)
 		var hot: bool = p["id"] == lit
-		var chosen: bool = p["id"] == _selected
+		var chosen: bool = p["id"] == chosen_id
+		var ticks: Array = _shown_places().filter(func(o: Dictionary) -> bool: return o["body"] == p["id"]) if _body == "" else []
 		var col := UiStyle.ACCENT_TEXT if hot or chosen else (UiStyle.HOSTILE.lightened(0.15) if SolarMap.guarded(p) else UiStyle.TEXT)
 		# Label on the side away from the planet, or the first side clear of the others.
 		var w := UiStyle.text_width(p["name"], 13)
@@ -921,9 +1212,13 @@ func _draw_places(c: Control, a: float) -> void:
 		var align := HORIZONTAL_ALIGNMENT_LEFT if box == right else (HORIZONTAL_ALIGNMENT_RIGHT if box == left else HORIZONTAL_ALIGNMENT_CENTER)
 		var tx := box.position.x - (60.0 if align == HORIZONTAL_ALIGNMENT_RIGHT else (30.0 if align == HORIZONTAL_ALIGNMENT_CENTER else 0.0))
 		var tw := w + 60.0
-		c.draw_rect(box.grow_individual(6.0, 3.0, 6.0, 3.0 if _place_tag(p) != "" else -9.0), Color(0.01, 0.016, 0.02, 0.45 * a), true)
+		c.draw_rect(box.grow_individual(6.0, 3.0, 6.0, 3.0 if _place_tag(p) != "" or not ticks.is_empty() else -9.0), Color(0.01, 0.016, 0.02, 0.45 * a), true)
 		UiStyle.draw_text(c, Vector2(tx, box.position.y + 13.0), p["name"], Color(col, a), 13, align, tw)
 		UiStyle.draw_label(c, Vector2(tx, box.position.y + 26.0), _place_tag(p), Color(UiStyle.TEXT_MUTED, a), align, tw, 9)
+		var row := ticks.size() * 9.0 - 4.0
+		var x := box.position.x + (0.0 if align == HORIZONTAL_ALIGNMENT_LEFT else (w - row if align == HORIZONTAL_ALIGNMENT_RIGHT else (w - row) * 0.5))
+		for i in ticks.size():
+			c.draw_rect(Rect2(x + i * 9.0, box.position.y + 20.0, 5, 5), Color(_place_color(ticks[i]), a), true)
 		if hot or chosen:
 			_draw_bracket(c, at, rad + 7.0, Color(UiStyle.ACCENT if hot else UiStyle.ACCENT_TEXT, a))
 	if _flagship.visible:
@@ -951,26 +1246,25 @@ func _draw_survey(c: Control, a: float) -> void:
 ## The stretch of orbit a place has just flown, dashed and fading behind it.
 func _draw_trail(c: Control, p: Dictionary, a: float) -> void:
 	var col := _place_color(p).lerp(UiStyle.TEXT, 0.25)
-	var orbit := float(p["orbit"])
-	var from := _drawn_radius(p) + 0.12
-	var length := minf(orbit * 1.5, 5.2)
+	var orbit := float(p["orbit"]) * _scale
+	var from := _drawn_radius(p) + 0.08
+	var length := minf(orbit * 1.9, 5.2)
 	var hub := _screen(Vector3.ZERO, true)
-	var disc := SolarMap.near_radius(SolarMap.region(_view)) * _unit_px(Vector3.ZERO, true)
-	var step := 0.17
+	var disc := _centre_r * _unit_px(Vector3.ZERO, true)
+	var step := minf(0.17, orbit * 0.12)
 	for i in int((length - from) / step):
 		var back := from + i * step
-		var w := SolarMap.on_orbit(p, run.hours, back)
+		var w := _spot(p, back)
 		var at := _screen(w, true)
-		if w.z < 0.0 and at.distance_to(hub) < disc:
+		if w.dot(_cam_region.position) < 0.0 and at.distance_to(hub) < disc:
 			continue  # behind the planet
-		c.draw_line(at, _screen(SolarMap.on_orbit(p, run.hours, back + step * 0.55), true), Color(col, 0.75 * a * pow(1.0 - back / length, 1.3)), 1.5, true)
+		c.draw_line(at, _screen(_spot(p, back + step * 0.55), true), Color(col, 0.75 * a * pow(1.0 - back / length, 1.3)), 1.5, true)
 
 
 ## The transfer: the flagship and the course ahead.
 func _draw_transfer(c: Control) -> void:
 	var at := _screen(_flagship_pos())
-	var to := _screen(_move_target())
-	c.draw_dashed_line(at, to, Color(UiStyle.GOOD, 0.8), 1.0, 6.0)
+	c.draw_dashed_line(at, _screen(_move_target()), Color(UiStyle.GOOD, 0.8), 1.0, 6.0)
 	_draw_flag_mark(c, at, 1.0)
 
 

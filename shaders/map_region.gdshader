@@ -15,6 +15,7 @@ uniform float radius = 1.7;
 uniform float aspect = 1.78;
 uniform vec2 pixel = vec2(0.0004, 0.0007); // one pixel in UV
 uniform vec3 sun = vec3(0.6, 0.65, 0.25);
+uniform vec3 axis_n = vec3(0.0, 0.64, 0.77); // the body's axis, likewise: its bands and rings
 uniform bool rings = false;
 uniform float sunlight = 1.0; // how strongly the Sun reaches this region (Earth 1)
 
@@ -102,7 +103,7 @@ vec3 star(vec2 at, vec2 q, float r) {
 		float cells = 1.0 - abs(2.0 * fbm(p * 26.0 + w * 0.6, 5) - 0.95);
 		float heat = smoothstep(0.28, 0.68, big) * 0.6 + cells * 0.45;
 		// Spots, in a belt either side of the equator.
-		float lat = abs(dot(p, plane_n));
+		float lat = abs(dot(p, axis_n));
 		float spot = smoothstep(0.665, 0.72, fbm(p * 6.5 + seed + 30.0, 5)) * smoothstep(0.65, 0.35, lat);
 		vec3 c = mix(vec3(0.62, 0.105, 0.012), vec3(1.25, 0.50, 0.13), clamp(heat * heat * 1.25, 0.0, 1.0));
 		c = mix(c, vec3(1.9, 1.20, 0.58), smoothstep(0.80, 1.08, heat));
@@ -128,7 +129,7 @@ vec3 shade(vec2 at) {
 	float pr = length(pl);
 	float dust = (0.35 + 0.65 * noise(vec3(pr * 13.0, seed, 1.0))) * (0.3 + 1.1 * fbm(vec3(pl * 2.6, seed), 6));
 	float side = 0.5 + 0.5 * dot(normalize(pl + 0.0001), normalize(l.xy));
-	col += mix(tint, vec3(0.30, 0.50, 0.62), 0.55) * dust * (0.010 + 0.034 * side) * sunlight * smoothstep(radius * 0.9, radius * 1.5, pr) * exp(-pr * 1.7) * 1.8;
+	col += mix(tint, vec3(0.30, 0.50, 0.62), 0.55) * dust * (0.010 + 0.034 * side) * sunlight * smoothstep(radius * 0.9, radius * 1.5 + 0.35, pr) * exp(-pr * 1.7) * 1.8;
 	col += vec3(0.010, 0.024, 0.036) * pow(fbm(vec3(at * 1.1, seed + 4.0), 7), 3.5) * 0.9;
 	vec2 cell = floor(at * 46.0);
 	vec3 h = hash3(vec3(cell, seed + 2.0));
@@ -140,7 +141,7 @@ vec3 shade(vec2 at) {
 	// The air glowing past the edge on the lit side.
 	float edge_lit = smoothstep(-0.25, 0.75, dot(vec3(q / max(r, 0.001), 0.0), l));
 	{
-		float k = max(r - 1.0, 0.0) * radius;
+		float k = max(r - 1.0, 0.0) * 0.24; // the glow keeps its proportion to the planet
 		col += mix(tint, vec3(0.45, 0.70, 0.78), 0.4) * edge_lit * edge_lit * air * sunlight * (0.55 * exp(-k * 60.0) + 0.12 * exp(-k * 16.0) + 0.022 * exp(-k * 4.5));
 	}
 
@@ -148,7 +149,7 @@ vec3 shade(vec2 at) {
 	if (r < 1.0) {
 		vec3 n = vec3(q, zs);
 		// Poles near the orbits' axis, leaning a little (exactly on it with rings).
-		vec3 ay = normalize(plane_n + (rings ? vec3(0.0) : vec3(0.22, 0.12, -0.25)));
+		vec3 ay = normalize(axis_n);
 		vec3 ax = normalize(cross(ay, vec3(0.0, 0.0, 1.0)));
 		mat3 tilt = mat3(ax, ay, cross(ax, ay));
 		vec3 p = normalize(n * tilt);
@@ -177,7 +178,7 @@ vec3 shade(vec2 at) {
 			c += vec3(0.5, 0.6, 0.65) * pow(max(dot(n, hv), 0.0), 60.0) * sea * (1.0 - cl) * 0.6;
 		}
 		if (rings) {
-			float k = -dot(n, plane_n) / dot(l, plane_n);
+			float k = -dot(n, axis_n) / dot(l, axis_n);
 			if (k > 0.0) {
 				light *= 1.0 - ring(length(n + l * k)).y;
 			}
@@ -192,7 +193,7 @@ vec3 shade(vec2 at) {
 		col = mix(col, surf, aa);
 	}
 	if (rings) {
-		float z = -(plane_n.x * q.x + plane_n.y * q.y) / plane_n.z;
+		float z = -(axis_n.x * q.x + axis_n.y * q.y) / axis_n.z;
 		vec3 rp = vec3(q, z);
 		float rr = length(rp);
 		vec2 g = ring(rr);

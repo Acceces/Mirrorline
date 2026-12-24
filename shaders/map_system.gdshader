@@ -8,6 +8,7 @@ uniform vec3 cam_pos;
 uniform mat3 cam_basis;
 uniform vec2 tan_half; // half the view's size at distance 1
 uniform float seed = 0.0;
+uniform float zoom = 1.0; // the inner view sees the same dust from nearer
 
 const vec3 WARM = vec3(1.0, 0.62, 0.34);
 
@@ -23,7 +24,7 @@ void fragment() {
 	vec3 plane = cam_pos + rd * (-cam_pos.y / rd.y);
 	float mottled = 0.45 + 1.1 * fbm(plane * 0.055 + seed + 3.0, 5);
 	float pr = length(plane.xz);
-	col += WARM * (0.30 * exp(-pr / 7.0) + 0.060 * exp(-pr / 21.0) * mottled + 0.9 * exp(-d / 1.6));
+	col += WARM * (0.30 * exp(-pr * zoom / 7.0) + 0.060 * exp(-pr * zoom / 21.0) * mottled + 0.9 * exp(-d * zoom / 1.6));
 
 	// Haze: ground-up mirrors, warm on the side the Sun reaches.
 	float out_k = smoothstep(72.0, 125.0, pr);

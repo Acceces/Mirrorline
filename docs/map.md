@@ -5,18 +5,42 @@
 ## Built: first step (2026-12-24)
 Both layers, moving about and the clock, with **no economy** yet. Code: `SolarMap` (data and
 positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
-- **Two fixed pictures** (2026-12-24, user: size, orientation and position fixed, "make it
-  impossible to move the map"). The **system** from above: ten regions: the **Sun**
+- **Fixed pictures at three depths** (2026-12-24, user: size, orientation and position fixed, "make it
+  impossible to move the map"; the system chart's two zoom views are the one exception). The **system** from above: ten regions: the **Sun**
   itself (2026-12-24, user) in its mirror swarm, then Mercury to Neptune with the asteroid belt. Clicking a region dives through the dark into
-  its **region** picture, zoomed out the same way (user, with a reference picture): the planet in
-  the middle, its real moons, 1-2 stations and 2-3 guarded places on orbits around it, each with a
-  dashed trail. Ships and stations are made like the mirror swarm (user, 2026-12-24;
+  its **region**, which opens on an **overview**: the planet and its moons with stations and guarded
+  places far out. Clicking a body goes on into its **close-up** (user, 2026-12-24: at true scale "most
+  of the screen is empty"), the planet or moon large in the middle with what circles it. Mercury,
+  Venus, the belt (Ceres) and the Sun have one world and open straight on its close-up. In the
+  overview, places in low orbit are ticks under their body's name; the region's list on the right
+  names everything, grouped by body, and picking from it goes to the right picture. A region has 1-2
+  stations and 2-3 guarded places. Ships and stations are made like the mirror swarm (user, 2026-12-24;
   they were clear models, then bare specks): small clusters of glinting flakes round a point of
   light, a patchy ring for a station, a file of darts for a convoy, one long cold dart for the
-  flagship, a dim ragged drift for a derelict (`MapModels`). Moons stay small bodies. Esc or right click goes back. (For an hour the region was the planet's edge up
+  flagship, a dim ragged drift for a derelict (`MapModels`). Moons stay small bodies. Esc or right click goes back one
+  picture. (For an hour the region was the planet's edge up
   close, filling the screen, with places at fixed spots; the user wanted the zoomed-out view.)
-- **Orbits are to scale in time, not in size:** real periods (planets and moons) and transfer
-  distances (AU), drawn on evenly spaced rings with enlarged bodies. Everything moves with the clock.
+- **System chart: orbits to scale** (user, 2026-12-24; evenly spaced before): real distances
+  (`SolarMap.AU_UNITS` per AU) and periods, planets enlarged. Everything inside Jupiter's orbit lies
+  within a few dozen pixels of the Sun there, so the chart has **two views** the mouse wheel zooms
+  between (user, 2026-12-24; for an hour the inner system was a window in the corner): the **inner
+  system** (Sun to the belt) and the **outer system** (Jupiter to Neptune, the inner one a single mark
+  that zooms in when clicked). Only these two, nothing in between. It opens on the view of the region
+  just left; a transfer is shown in the inner view when both ends are there, else in the outer.
+  `MapView.INNER_VIEW` / `OUTER_VIEW`, one backdrop for each, faded over while the camera moves.
+- **Labels only on a still picture** (user, 2026-12-24: they drifted while zooming): names, times,
+  trails, marks and bearings are gone the moment the picture starts to move and fade in once it
+  stands still (`MapView._labels`), zooming and going in or out of regions and bodies alike.
+- **Region pictures: true to life** (user, 2026-12-24): one linear scale for distances and the
+  planet (`SolarMap.picture_scale`; a softened, square-root scale was compared and turned down),
+  periods from Kepler's third law, real axis tilts (Uranus's moons circle nearly upright, Triton
+  runs backwards), distances in km in the place's panel. Places circle the planet or a moon closely
+  (`body`), or sit on a far synchronous orbit or at a moon's Lagrange point (overview only). Phobos
+  and Deimos are too light to hold anything. In the overview moons, ships and stations are
+  marks, larger than life. Real figures are in `SolarMap.REGIONS`.
+- **Travel inside a region** takes the real distance at 1g plus an hour (Earth to the Moon ~4.5 h). It is
+  watched in the close-up when both ends circle the same body, else in the overview, and ends in the
+  close-up of where the flagship arrives.
 - **Look** (user's reference pictures, 2026-12-24): a small hard Sun in warm dust, fine rings of points; detailed planets with
   glowing air, **lit from where the Sun really is** on the system chart (user; it was always the top
   right), drawn again as the planet moves round it (`MapView._aim_sun`). Its strength falls with the region's

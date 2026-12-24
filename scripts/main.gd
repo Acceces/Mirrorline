@@ -234,13 +234,13 @@ func start_run() -> void:
 	else:
 		show_map(true)
 		if v != "" and v != "map":
-			# system, or a region id: open the map there (screenshots).
+			# system, a region id or region.body: open the map there (screenshots).
 			(_current as MapView).open_at(v)
 			if _args.has("run-act"):
 				(_current as MapView).act()
 
 
-## The solar map (docs/map.md). `intro`: open on the whole system and fly down to the flagship.
+## The solar map (docs/map.md). `intro`: open on the whole system and fly down to the flagship's region.
 func show_map(intro := false) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var m := MapView.new()

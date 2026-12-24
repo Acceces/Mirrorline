@@ -80,3 +80,10 @@ The three ability keys can be changed in the loadout menu: each ability slot has
   `bindings_changed`.
 - The HUD ability chips, the F1 controls list and the key buttons show the current keys.
 
+
+## Map (a run, `map.md`)
+| Input | Action |
+|---|---|
+| Left click | Open a region, a planet or moon; select a place |
+| Mouse wheel | On the system chart: inner (up) or outer (down) system |
+| Right click / Esc | One picture back out (Esc on the system chart: abandon the run, asks first) |
