@@ -13,7 +13,7 @@ Pass after `--` (parsed in `scripts/main.gd`):
 | `--log` | Print one line of every ship's state every 2 s (I=integrity, H=heat, d=distance to player, then the AI intent and relative speed) |
 | `--run` | Start a run (`run.md`) instead of the main menu; `--seed=N` sets the run seed |
 | `--run-view=V` | With `--run`: open `system` (or its `inner` / `outer` view), a region id (`jupiter`), a body in it (`jupiter.Io`), `reward` or `end` (screenshots; reward and end fake a result) |
-| `--run-act` | With `--run-view=REGION`: press the panel's action (a transfer there) |
+| `--run-act` | With `--run-view=REGION`: do the view's action (a transfer there) |
 | `--run-autoplay` | With `--run --autopilot`: play unattended through the map (next guarded place, first reward, leave each battle 1 s after it ends) until lost or `--run-fights=N` wins (6); `--kill-at=3` makes every fight a quick win; `--max-time` caps each fight |
 | `--post=N` | Start with post-processing grade N (0 Baseline, 1 Jupiter; F2 cycles in battle, `visual_style.md`) |
 | `--gear=interceptors,swarm,flares,kick` | Fit this gear in the player's gear slots, in key order (`docs/abilities.md`; repeats and unknown ids dropped). Replaced `--cells` and `--boosters` 2026-12-23 with the open gear slots |

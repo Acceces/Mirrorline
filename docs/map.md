@@ -13,7 +13,7 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   of the screen is empty"), the planet or moon large in the middle with what circles it. Mercury,
   Venus, the belt (Ceres) and Sol have one world and open straight on its close-up; so does Mars, with
   Phobos and Deimos circling in the same picture (`one_view`), each with a close-up of its own. In the
-  overview, places in low orbit are ticks under their body's name; the region's list on the right
+  overview, places in low orbit are ticks under their body's name; the region's list on the right (removed 2026-12-25)
   names everything, grouped by body, and picking from it goes to the right picture. A region has 1-2
   stations and 2-3 guarded places. Ships and stations are made like the mirror swarm (user, 2026-12-24;
   they were clear models, then bare specks): small clusters of glinting flakes round a point of
@@ -26,7 +26,8 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   within a few dozen pixels of Sol there, so the chart has **two views** the mouse wheel zooms
   between (user, 2026-12-24; for an hour the inner system was a window in the corner): the **inner
   system** (Sol to the belt) and the **outer system** (Jupiter to Neptune, the inner one a single mark
-  that zooms in when clicked). Only these two, nothing in between. It opens on the view of the region
+  that zooms in when clicked). Only these two, nothing in between. The inner planets are hidden in the
+  outer view, where they were dark specks against Sol's glow (user, 2026-12-25), and grow in with the zoom. It opens on the view of the region
   just left; a transfer is shown in the inner view when both ends are there, else in the outer.
   `MapView.INNER_VIEW` / `OUTER_VIEW`, one backdrop for each, faded over while the camera moves.
 - **Earth after the strike** (user, 2026-12-24; `docs/lore.md` "The strike on Earth"): a line of black glass
@@ -80,20 +81,26 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   salvage, outposts past Neptune and the Launch's destination star. Kept: the next three.
 - **Quiet screen** (user, same day): names, times and corner ticks show near the mouse and fade away
   from it (`MapView.FOCUS_NEAR` / `FOCUS_FAR`; ticks keep `REST`); the flagship's region is always
-  named. The ship panel is its header and Integrity until the mouse is over it.
+  named.
 - **Beyond Neptune** (user, same day): the outer view reaches farther, and the debris and survey lines
   fade into the dark.
+- **Blank slate** (user, 2026-12-25): nothing is fixed to the screen but an empty ribbon, the thin bar across the
+  top that the first screens had (`MapView._draw_ribbon`). Removed: the ship panel, the region's list, the
+  place's panel with its buttons, the clock and the key hints. Names, ticks and marks on the map itself
+  stay, and so does the "Abandon run" question. **Until new controls exist a player can look round but not
+  travel, transfer, engage or repair**; the actions wait in `MapView.action()` / `act()`, which
+  `--run-autoplay` uses.
 - **Long transfers** (user, same day): the flagship is a spark crossing the empty chart for 4 to 9
-  seconds by the trip's length, names and panels away; a click hurries it.
+  seconds by the trip's length, names away; a click hurries it.
 - **Corner ticks round everything clickable** (user, 2026-12-24), on the chart and in the regions: grey,
-  orange under the mouse (or over its row in the list), and lighter orange for the selected place (`MapView.BRACKET`).
+  orange under the mouse, and lighter orange for the selected place (`MapView.BRACKET`).
 - **Labels only on a still picture** (user, 2026-12-24: they drifted while zooming): names, times,
   trails, marks and bearings are gone the moment the picture starts to move and fade in once it
   stands still (`MapView._labels`), zooming and going in or out of regions and bodies alike.
 - **Region pictures: true to life** (user, 2026-12-24): one linear scale for distances and the
   planet (`SolarMap.picture_scale`; a softened, square-root scale was compared and turned down),
   periods from Kepler's third law, real axis tilts (Uranus's moons circle nearly upright, Triton
-  runs backwards), distances in km in the place's panel. Places circle the planet or a moon closely
+  runs backwards). Places circle the planet or a moon closely
   (`body`), or sit on a far synchronous orbit or at a moon's Lagrange point (overview only). Phobos
   and Deimos came back 2026-12-25 (user; left out the day before because they gave Mars an overview to
   click through): nothing orbits them, and Mars is drawn smaller to fit Deimos's orbit. In the overview moons, ships and stations are

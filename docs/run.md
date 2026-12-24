@@ -12,7 +12,10 @@ Code: `scripts/run/run_state.gd` (`RunState`), `scripts/run/solar_map.gd` (`Sola
 `scripts/main.gd` ("run" section).
 
 ## Flow
-Main menu **NEW GAME** -> map -> travel to a guarded place -> ENGAGE -> duel -> (win) reward -> map.
+**The map has no buttons since 2026-12-25** (blank slate, `map.md`): travel, transfer, engage and repair only work
+through `MapView.act()` (`--run-autoplay`) until new controls are designed.
+
+Main menu **NEW GAME** -> map -> travel to a guarded place -> engage -> duel -> (win) reward -> map.
 A lost duel, or one aborted from the pause menu ("Abort (ends the run)"), ends the run ("RUN
 LOST"). Esc on the outer system asks before abandoning the run (it isn't saved). Watching a replay
 after a duel works as usual: the fight is settled when the replay starts.
@@ -41,11 +44,11 @@ After every won duel: **pick 1 of 3** (`OFFERS`) or **skip**.
   loadout menu.
 
 ## Checks
-- `--run --run-autoplay --autopilot` plays unattended through the map's own controls (next guarded
+- `--run --run-autoplay --autopilot` plays unattended through `MapView.act()` (next guarded
   place, first reward, on to the next region when one is cleared) until lost or `--run-fights=N`
   wins (6); `--kill-at=2` makes every fight a quick win.
-- `--run-view=system|<region id>[.<body>]|reward|end` opens a view for screenshots; `--run-act` presses the
-  panel's action (a transfer to that region).
+- `--run-view=system|<region id>[.<body>]|reward|end` opens a view for screenshots; `--run-act` does the
+  view's action (a transfer to that region).
 - The autopilot isn't a player and takes the first offer: not a balance signal.
 
 ## Open

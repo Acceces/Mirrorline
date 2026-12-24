@@ -259,7 +259,7 @@ func show_map(intro := false) -> void:
 		m.add_child(t)
 
 
-## --run-autoplay: goes for the next guarded place through the map's own controls, repairing at the
+## --run-autoplay: goes for the next guarded place through MapView.act, repairing at the
 ## region's station when badly damaged and moving on to the next region once this one is cleared.
 func _autoplay_map(m: MapView) -> void:
 	if run == null or m != _current or m.busy():

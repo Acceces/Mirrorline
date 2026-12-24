@@ -6,16 +6,13 @@ extends Control
 ## each of those bodies with what circles it. Click to go in, Esc or right-click to go back out.
 ## Each picture is a backdrop rendered once in detail (map_system / map_region.gdshader) with 3D models
 ## over it. The flagship travels between places and transfers between regions while the clock runs
-## and everything orbits. Panels: the ship (left), the region or the selected place with what can be
-## done there (right). Field Console style (docs/ui_style.md). Reads and moves RunState; duels are
-## Main's (fight_requested).
+## and everything orbits. Fixed to the screen there is only an empty ribbon (2026-12-25, user: a blank
+## slate); what can be done at the selected place is `action()`, with nothing on screen to press yet.
+## Field Console style (docs/ui_style.md). Reads and moves RunState; duels are Main's (fight_requested).
 
 signal fight_requested
 signal leave_requested
 
-const MARGIN := 16.0
-const SHIP_WIDTH := 300.0
-const INFO_WIDTH := 330.0
 const FOV := 30.0
 ## The cameras' angle above the orbits' plane.
 const PITCH := SolarMap.VIEW_PITCH
@@ -135,13 +132,7 @@ var _move: Dictionary = {}
 var _transfer_to := ""
 var _travel_to := ""
 
-var _info_box: VBoxContainer
-var _action: Button
-var _action_fn := Callable()
-var _ship_panel: ConsolePanel
-var _ship_bar: Control
-var _ship_details: Control       # the ship panel's lists, shown under the mouse
-var _integrity_shown := 0.0
+var _ribbon: Control
 var _hurry := false              # a click hurries the transfer under way
 var _confirm: Control
 
@@ -171,16 +162,12 @@ func _ready() -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
-	_build_ship_panel()
-	_info_box = VBoxContainer.new()
-	_info_box.anchor_left = 1.0
-	_info_box.anchor_right = 1.0
-	_info_box.offset_left = -MARGIN - INFO_WIDTH
-	_info_box.offset_right = -MARGIN
-	_info_box.offset_top = MARGIN
-	_info_box.add_theme_constant_override("separation", 10)
-	add_child(_info_box)
-	_refresh_info()
+	_ribbon = Control.new()
+	_ribbon.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_ribbon.custom_minimum_size = Vector2(0, UiStyle.HEADER_HEIGHT)
+	_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ribbon.draw.connect(_draw_ribbon)
+	add_child(_ribbon)
 
 
 # ------------------------------------------------------------------ the 3D scene
@@ -528,29 +515,7 @@ func _process(delta: float) -> void:
 	_fit_resolution()
 	_hover = _pick(get_local_mouse_position()) if _over_map() and _move.is_empty() and _confirm == null else ""
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _hover != "" else Control.CURSOR_ARROW
-	_step_panels(delta)
 	_overlay.queue_redraw()
-	if _integrity_shown != run.integrity:  # a repair changes it while the panel is up
-		_integrity_shown = run.integrity
-		_ship_panel.tag = "INTEGRITY %d%%" % roundi(run.integrity * 100.0)
-		_ship_panel.tag_color = UiStyle.health_color(run.integrity)
-		_ship_panel.queue_redraw()
-		_ship_bar.queue_redraw()
-
-
-## The ship panel is its header and Integrity until the mouse is over it; a transfer has the screen to
-## itself.
-func _step_panels(delta: float) -> void:
-	var alone: bool = _move.get("kind", "") == "transfer" or _transfer_to != ""
-	_ship_panel.modulate.a = move_toward(_ship_panel.modulate.a, 0.0 if alone else 1.0, delta / 0.25)
-	_ship_panel.visible = _ship_panel.modulate.a > 0.0
-	var open: bool = _ship_panel.visible and not alone and _confirm == null and _ship_panel.get_global_rect().has_point(get_global_mouse_position())
-	if open != _ship_details.visible:
-		_ship_details.visible = open
-		_ship_details.modulate.a = 0.0
-		_ship_panel.update_minimum_size()
-		_ship_panel.reset_size.call_deferred()
-	_ship_details.modulate.a = move_toward(_ship_details.modulate.a, 1.0, delta / 0.15)
 
 
 func _step_camera(delta: float) -> void:
@@ -609,14 +574,18 @@ func _step_move(delta: float) -> void:
 			show_region(run.region)
 		"repair":
 			run.finish_repair(end)
-	_refresh_info()
 
 
 ## Puts every body and the flagship where the clock says, and shows the right picture.
 func _place_all(delta: float) -> void:
+	# The inner planets grow out of nothing on the way in: in the outer view they were dark specks
+	# against Sol's glow (2026-12-25, user).
+	var inner := smoothstep(0.05, 0.5, _ease(_zoom))
 	for id: String in _bodies:
 		(_bodies[id] as Node3D).position = run.map.region_pos(id, run.hours)
-		(_bodies[id] as Node3D).scale = Vector3.ONE * _mark_scale(id)
+		var grown := inner if id != "sun" and SolarMap.is_inner(id) else 1.0
+		(_bodies[id] as Node3D).visible = grown > 0.0
+		(_bodies[id] as Node3D).scale = Vector3.ONE * _mark_scale(id) * maxf(grown, 0.001)
 		if id != "sun":
 			var ball := (_bodies[id] as Node3D).get_child(0) as Node3D
 			ball.basis = (ball.get_meta("pole") as Basis) * Basis(Vector3.UP, _turned(id, id))
@@ -866,7 +835,7 @@ func _chart_radius(id: String) -> float:
 ## What can be clicked in the system chart's view: the outer planets and the inner system as one, or
 ## the inner regions and any outer planet that is in sight.
 func _chart_marks() -> Array:
-	var clear := Rect2(SHIP_WIDTH + 60.0, 70.0, size.x - SHIP_WIDTH - 120.0, size.y - 130.0)
+	var clear := Rect2(60.0, 70.0, size.x - 120.0, size.y - 130.0)
 	var out: Array = []
 	for r: Dictionary in SolarMap.REGIONS:
 		var id: String = r["id"]
@@ -1027,7 +996,6 @@ func show_system() -> void:
 	if _transfer_to != "" or _travel_to != "" or not _move.is_empty():
 		return
 	_leave_region(SolarMap.is_inner(_view))
-	_refresh_info()
 
 
 ## Out of the region to the system chart, in its inner or outer view.
@@ -1052,7 +1020,6 @@ func open_at(what: String) -> void:
 		show_region(what.get_slice(".", 0))
 		if what.contains("."):
 			_open_region(_view, what.get_slice(".", 1))
-			_refresh_info()
 	_layer = _layer_to
 	_intro_left = 0.0
 
@@ -1068,7 +1035,6 @@ func show_region(id: String) -> void:
 	if from_chart:
 		_match_chart()
 	_layer_to = 1.0
-	_refresh_info()
 
 
 ## Goes to a body's close-up in the open region, or ("") to the picture the region opens on.
@@ -1095,11 +1061,10 @@ func show_body(id: String) -> void:
 	elif way < 0:
 		_set_match(_body_at(from), _mark_px(from), r)
 	_dive = {"way": way, "t": 0.0}
-	_refresh_info()
 
 
 ## Selects a place in the open region and goes to the picture it is seen in; the region's own id is
-## its planet ("" none: the panel shows the region).
+## its planet ("" none).
 func select(id: String) -> void:
 	_selected = "" if id == _view else id
 	if id == _view:
@@ -1108,14 +1073,34 @@ func select(id: String) -> void:
 		var p := run.map.place(_view, id)
 		if p["type"] == "moon" or not _in_picture(p):
 			show_body(SolarMap.home(p))
-	_refresh_info()
 
 
-## Presses the panel's action, if it has one (also used by --run-autoplay).
+## What can be done at the selected place, or in the open region with none selected: "engage", "repair",
+## "travel", "transfer", or "" (nothing). Nothing on screen offers it yet (2026-12-25).
+func action() -> String:
+	if not _in_region():
+		return ""
+	if _view != run.region:
+		return "transfer"
+	if _selected == "":
+		return ""
+	if _selected != run.place:
+		return "travel"
+	if SolarMap.guarded(run.here()):
+		return "engage"
+	return "repair" if run.can_repair() else ""
+
+
+## Does it (--run-autoplay, --run-act).
 func act() -> bool:
-	if not _action_fn.is_valid() or busy():
+	var what := action()
+	if what == "" or busy():
 		return false
-	_action_fn.call()
+	match what:
+		"engage": fight_requested.emit()
+		"repair": _repair()
+		"travel": _travel(_selected)
+		"transfer": _transfer()
 	return true
 
 
@@ -1131,7 +1116,6 @@ func _still() -> bool:
 func _begin_move(kind: String, id: String, hours: float, time: float) -> void:
 	var start := run.map.region_pos(run.region, run.hours) if kind == "transfer" else _flagship_pos()
 	_move = {"kind": kind, "id": id, "t": 0.0, "time": time, "from": run.hours, "hours": hours, "start": start}
-	_refresh_info()
 
 
 ## The trip is watched in the close-up of the body both ends are at, else in the overview.
@@ -1139,176 +1123,18 @@ func _travel(id: String) -> void:
 	var from := SolarMap.home(run.here())
 	_travel_to = id
 	show_body(from if from == SolarMap.home(run.map.place(_view, id)) else "")
-	_refresh_info()
 
 
 func _transfer() -> void:
 	_transfer_to = _view
 	_leave_region(SolarMap.is_inner(_view) and SolarMap.is_inner(run.region))
-	_refresh_info()
 
 
 func _repair() -> void:
 	_begin_move("repair", run.place, run.repair_hours(), REPAIR_TIME)
 
 
-# ------------------------------------------------------------------ panels
-
-func _build_ship_panel() -> void:
-	var panel := ConsolePanel.new("Ship", "INTEGRITY %d%%" % roundi(run.integrity * 100.0), UiStyle.health_color(run.integrity))
-	panel.position = Vector2(MARGIN, MARGIN)
-	panel.custom_minimum_size = Vector2(SHIP_WIDTH, 0)
-	panel.add_child(_ship_list())
-	add_child(panel)
-	_ship_panel = panel
-
-
-## Modules, gear and weapons, one line each.
-func _ship_list() -> VBoxContainer:
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 4)
-	var bar := Control.new()
-	bar.custom_minimum_size = Vector2(0, 10)
-	bar.draw.connect(func() -> void: UiStyle.draw_bar(bar, Rect2(Vector2.ZERO, bar.size), run.integrity, UiStyle.health_color(run.integrity)))
-	v.add_child(bar)
-	_ship_bar = bar
-	var all := v
-	v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 4)
-	v.visible = false
-	all.add_child(v)
-	_ship_details = v
-	var hull := GameDB.get_hull(String(run.ship["hull"]))
-	v.add_child(ConsoleSection.new("Hardpoints"))
-	for hp: Dictionary in hull.hardpoints:
-		var w := GameDB.get_weapon(String((run.ship["loadout"] as Dictionary).get(hp["id"], "")))
-		if w:
-			v.add_child(_line(w.display_name, String(hp["id"]).capitalize(), InfoText.weapon(w)))
-	v.add_child(ConsoleSection.new("Modules"))
-	var mods: Dictionary = run.ship["modules"]
-	for group: String in ModuleDef.SLOTS:
-		for mid: String in mods.get(group, []):
-			var m := GameDB.get_module(mid)
-			if m:
-				v.add_child(_line(m.display_name, String(RewardView.GROUP_NAMES.get(group, group)), Tooltips.compose(m.description, Array(m.pros), [], Array(m.cons))))
-	var gear: Array = run.ship["abilities"]
-	v.add_child(ConsoleSection.new("Gear", "%d / %d" % [gear.size(), hull.gear_slots]))
-	for id: String in gear:
-		v.add_child(_line(String(Ability.DEFS[id]["name"]), "", RewardView.gear_tooltip(id)))
-	for k in hull.gear_slots - gear.size():
-		v.add_child(_line("Empty", "", "", true))
-	return all
-
-
-func _line(text: String, caption: String, tooltip := "", faint := false) -> Control:
-	var h := HBoxContainer.new()
-	var l := UiStyle.body_label(text, 13, UiStyle.TEXT_FAINT if faint else UiStyle.TEXT)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(l)
-	if caption != "":
-		h.add_child(UiStyle.caps_label(caption, 9, UiStyle.TEXT_MUTED))
-	if tooltip != "":
-		Tooltips.attach(l, tooltip)
-	return h
-
-
-## Rebuilds the right panel: the selected place, the open region, or nothing on the system chart.
-func _refresh_info() -> void:
-	for c in _info_box.get_children():
-		c.queue_free()
-	_action = null
-	_action_fn = Callable()
-	if not _move.is_empty() or _transfer_to != "" or _travel_to != "" or not _in_region():
-		return
-	# The region's list stays put on top; the selected place and what can be done there under it.
-	var p := run.map.place(_view, _selected) if _selected != "" else {}
-	_info_box.add_child(_region_panel(p.is_empty()))
-	if p.is_empty():
-		return
-	var panel := _place_panel(p)
-	_info_box.add_child(panel)
-	panel.modulate.a = 0.0
-	panel.create_tween().tween_property(panel, "modulate:a", 1.0, 0.15)
-
-
-func _region_panel(with_action: bool) -> ConsolePanel:
-	var r := SolarMap.region(_view)
-	var here := _view == run.region
-	var panel := ConsolePanel.new(r["name"], "FLAGSHIP HERE" if here else "", UiStyle.GOOD)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 3)
-	panel.add_child(v)
-	# Each world with what circles it, then what is far out.
-	var all := _shown_places()
-	if SolarMap.has_overview(_view):
-		for b: Dictionary in SolarMap.bodies(_view):
-			v.add_child(_place_row({"id": b["id"], "name": b["name"], "type": "moon"}))
-			for p: Dictionary in all:
-				if p["body"] == b["id"]:
-					v.add_child(_place_row(p, 14.0))
-	for p: Dictionary in all:
-		if (p["type"] != "moon" and p["body"] == "") or not SolarMap.has_overview(_view):
-			v.add_child(_place_row(p))
-	if with_action and not here:
-		_add_action(v, "Transfer", SolarMap.fmt_hours(run.hours_to_region(_view)), _transfer)
-	return panel
-
-
-## A body or place in the region's list: its name and what it is; hovering marks it on the map.
-func _place_row(p: Dictionary, indent := 0.0) -> Button:
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(0, 30)
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.set_meta("place", p["id"])
-	b.draw.connect(func() -> void:
-		var on: bool = b.is_hovered() or p["id"] == _selected or (p["type"] == "moon" and p["id"] == _body)
-		b.draw_rect(Rect2(indent, 0, 3, b.size.y), UiStyle.ACCENT if on else _place_color(p), true)
-		UiStyle.draw_text(b, Vector2(14 + indent, 20), p["name"], UiStyle.ACCENT_TEXT if on else UiStyle.TEXT, 13)
-		UiStyle.draw_label(b, Vector2(0, 19), _place_tag(p), _place_color(p) if SolarMap.guarded(p) else UiStyle.TEXT_MUTED, HORIZONTAL_ALIGNMENT_RIGHT, b.size.x - 10.0, 9))
-	b.pressed.connect(select.bind(String(p["id"])))
-	return b
-
-
-func _place_panel(p: Dictionary) -> ConsolePanel:
-	var here: bool = _view == run.region and p["id"] == run.place
-	var panel := ConsolePanel.new(p["name"], "FLAGSHIP HERE" if here else "", UiStyle.GOOD)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
-	panel.add_child(v)
-	v.add_child(_line(TYPE_NAMES[p["type"]], String(p["where"])))
-	v.add_child(_line("%s km" % UiStyle.fmt_int(snappedf(float(p["orbit"]), 100.0)), "Orbit"))
-	if SolarMap.guarded(p):
-		# Examining an enemy (docs/map.md): the ship's type and who flies it, never its gear.
-		var pers := GameDB.get_personality(String(p["personality"]))
-		var skill := GameDB.get_skill(String(p["skill"]))
-		v.add_child(ConsoleSection.new("Guarded by" if p["type"] == "derelict" else "Escort"))
-		v.add_child(_line(GameDB.get_hull("harrow").display_name, "Ship"))
-		v.add_child(_line(pers.display_name, "Style", pers.description))
-		v.add_child(_line(skill.display_name, "Skill"))
-	elif p.has("skill"):
-		v.add_child(_line("Cleared", "", "", true))
-	if here:
-		if SolarMap.guarded(p):
-			_add_action(v, "Engage", "", func() -> void: fight_requested.emit())
-			UiStyle.make_red(_action, self)
-		elif run.can_repair():
-			_add_action(v, "Repair to 100%", SolarMap.fmt_hours(run.repair_hours()), _repair)
-	elif _view == run.region:
-		_add_action(v, "Travel", SolarMap.fmt_hours(run.hours_to_place(p["id"])), _travel.bind(String(p["id"])))
-	else:
-		_add_action(v, "Transfer to %s" % SolarMap.region(_view)["name"], SolarMap.fmt_hours(run.hours_to_region(_view)), _transfer)
-	return panel
-
-
-func _add_action(v: VBoxContainer, text: String, cost: String, fn: Callable) -> void:
-	_action = Button.new()
-	_action.custom_minimum_size = Vector2(0, 38)
-	_action.text = text.to_upper() + ("   %s" % cost if cost != "" else "")
-	_action.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_action.pressed.connect(func() -> void: act())
-	_action_fn = fn
-	v.add_child(_action)
-
+# ------------------------------------------------------------------ names and dialogs
 
 func _place_color(p: Dictionary) -> Color:
 	if SolarMap.guarded(p):
@@ -1380,28 +1206,13 @@ func _draw_overlay() -> void:
 			_draw_places(c, _labels)
 	if _move.get("kind", "") == "transfer":
 		_draw_transfer(c)
-		UiStyle.draw_label(c, Vector2(MARGIN, size.y - MARGIN), "Click  |  Hurry", UiStyle.TEXT_FAINT)
-	_draw_clock(c)
-	# Where we are and how to go back, bottom left.
-	if busy():
-		return
-	var keys := Controls.action_text("pause").to_upper()
-	var back := "Abandon run" if _zoom_to < 0.5 else "Outer system"
-	if _in_region():
-		back = "System" if _body == _default_body(_view) else String(SolarMap.region(_view)["name"])
-	UiStyle.draw_label(c, Vector2(MARGIN, size.y - MARGIN), "%s  |  %s" % [keys, back], UiStyle.TEXT_FAINT)
-	if not _in_region():
-		UiStyle.draw_label(c, Vector2(MARGIN, size.y - MARGIN - 18.0), "Scroll  |  %s" % ("Sol / Outer system" if _zoom_to > 0.5 else "Inner system"), UiStyle.TEXT_MUTED)
 
 
-## Day and hour since the run began, top centre.
-func _draw_clock(c: Control) -> void:
-	var h := int(run.hours)
-	var title := "Inner system" if _zoom_to > 0.5 else "Outer system"
-	if _in_region():
-		title = SolarMap.region(_view)["name"] if _body == "" or _body == _view else SolarMap.body(_view, _body)["name"]
-	UiStyle.draw_title(c, Vector2(0, MARGIN + 18.0), title, UiStyle.TEXT_STRONG, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20)
-	UiStyle.draw_label(c, Vector2(0, MARGIN + 38.0), "Day %d  %02d:00" % [h / 24 + 1, h % 24], UiStyle.ACCENT_TEXT if not _move.is_empty() else UiStyle.TEXT, HORIZONTAL_ALIGNMENT_CENTER, size.x, 11)
+## The bar across the top (2026-12-25, user: the first version's ribbon back, for the map), left empty.
+func _draw_ribbon() -> void:
+	var h := UiStyle.HEADER_HEIGHT
+	_ribbon.draw_rect(Rect2(0, 0, _ribbon.size.x, h), UiStyle.RIBBON, true)
+	_ribbon.draw_rect(Rect2(0, h - 1.0, _ribbon.size.x, 1.0), UiStyle.FRAME, true)
 
 
 func _draw_regions(c: Control, a: float) -> void:
@@ -1452,9 +1263,6 @@ func _focus(at: Vector2, rad := 0.0) -> float:
 
 func _draw_places(c: Control, a: float) -> void:
 	var lit := _hover
-	var hov := get_viewport().gui_get_hovered_control()
-	if hov and hov.has_meta("place"):
-		lit = hov.get_meta("place")
 	var hub := _screen(Vector3.ZERO, true)
 	for p: Dictionary in _marks():
 		_draw_trail(c, p, a * lerpf(0.4, 1.0, 1.0 if p["id"] == lit else _focus(_screen(_spot(p), true))))
@@ -1523,7 +1331,7 @@ func _draw_survey(c: Control, a: float) -> void:
 	for deg in range(0, 360, 30):
 		var dir := Vector3(cos(deg_to_rad(deg)), 0, -sin(deg_to_rad(deg)))
 		var at := _screen(dir * 84.5)
-		if clear.has_point(at) and not (at.x < SHIP_WIDTH + 60.0 and at.y < 480.0) and at.y > 66.0:
+		if clear.has_point(at) and at.y > 66.0:
 			UiStyle.draw_label(c, at + Vector2(5, -4), "%03d" % deg, col, HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
 	for i in 2:
 		var at := _screen(Vector3(cos(0.17), 0, -sin(0.17)) * (82.0 + 22.0 * i))
