@@ -122,6 +122,7 @@ var _layer := 0.0
 var _zoom := 0.0
 var _zoom_to := 0.0
 var _wheeled := -10000  # when the wheel last turned, ms
+var _wheel_next: Dictionary = {}  # a turn of it made during a zoom: {"in", "at"}
 ## How visible the labels and marks over the map are: none while the picture moves, or they would
 ## drift across the screen with it; they come back once it stands still.
 var _labels := 0.0
@@ -518,6 +519,10 @@ func _process(delta: float) -> void:
 	_step_camera(delta)
 	_step_dive(delta)
 	_step_move(delta)
+	if not _wheel_next.is_empty() and _still():
+		var turn := _wheel_next
+		_wheel_next = {}
+		_wheel_step(turn["in"], turn["at"])
 	_labels = move_toward(_labels, 1.0, delta / LABEL_TIME) if _still() else 0.0
 	_place_all(delta)
 	_fit_resolution()
@@ -936,24 +941,40 @@ func _gui_input(event: InputEvent) -> void:
 	elif mb.button_index == MOUSE_BUTTON_RIGHT:
 		go_back()
 	elif mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-		_wheel(mb.button_index == MOUSE_BUTTON_WHEEL_UP)
+		_wheel(mb.button_index == MOUSE_BUTTON_WHEEL_UP, mb.position)
 
 
-## The wheel: in from the outer system to the inner and to Sol, out from any picture to the one round
-## it. One turn of it goes one step, however many notches.
-func _wheel(inwards: bool) -> void:
+## The wheel: in from the outer system to the inner and to Sol, and from a region to the moon under
+## the mouse or else its planet; out from any picture to the one round it. One turn of it goes one
+## step, however many notches; a turn made while the picture zooms is kept for when it stands still.
+func _wheel(inwards: bool, at: Vector2) -> void:
 	var now := Time.get_ticks_msec()
 	var same := now - _wheeled < WHEEL_GAP
 	_wheeled = now
-	if same or busy() or _confirm != null:
+	if same or _confirm != null:
 		return
-	if not _in_region():
-		if inwards and _zoom == 1.0:
+	if not _still() and _move.is_empty():
+		_wheel_next = {"in": inwards, "at": at}
+	else:
+		_wheel_step(inwards, at)
+
+
+func _wheel_step(inwards: bool, at: Vector2) -> void:
+	if busy():
+		return
+	if not inwards:
+		go_back()
+	elif not _in_region():
+		if _zoom == 1.0:
 			show_region("sun")
 		else:
-			zoom_system(inwards)
-	elif not inwards:
-		go_back()
+			zoom_system(true)
+	elif _body == _default_body(_view):
+		var id := _pick(at)
+		if run.map.place(_view, id).get("type", "") != "moon":
+			id = _view
+		if id != _body:
+			select(id)
 
 
 func _click(at: Vector2) -> void:
