@@ -19,8 +19,8 @@ const INFO_WIDTH := 330.0
 const FOV := 30.0
 ## The cameras' angle above the orbits' plane.
 const PITCH := SolarMap.VIEW_PITCH
-## Seconds between the system and a region: into the dark and out again.
-const FLY_TIME := 0.8
+## Seconds between the system and a region.
+const FLY_TIME := 0.6
 ## Half the region picture's height at the planet (chart units), and the camera's shift down so the
 ## orbits' near half fits.
 const REGION_HALF := 5.0
@@ -34,14 +34,23 @@ const TRAVEL_TIME := 1.8
 const TRANSFER_TIME := 3.0
 const REPAIR_TIME := 1.0
 const PICK_RADIUS := 24.0
+## The corner ticks round everything that can be clicked, until the mouse is over it.
+const BRACKET := Color(0.56, 0.59, 0.60, 0.7)
 ## Seconds between a region's overview and a body's close-up.
-const DIVE_TIME := 0.7
+const DIVE_TIME := 0.6
+## Seconds a cross-fade from one close-up to another takes.
+const CROSS_TIME := 0.35
+## The least a picture grows on the way in: a region's overview draws its planet no larger than the
+## system chart does.
+const LEAST_ZOOM := 7.0
+## Seconds a new run shows the system before flying to the flagship.
+const INTRO_WAIT := 0.6
 ## The system chart's two views: what each frames (chart units), and seconds to zoom between them.
 const OUTER_VIEW := 73.0
 const INNER_VIEW := 8.2
-const ZOOM_TIME := 0.7
+const ZOOM_TIME := 0.45
 ## Seconds the labels take to appear once the picture stands still.
-const LABEL_TIME := 0.18
+const LABEL_TIME := 0.1
 ## What stands for the whole inner system in the outer view (picked and labelled like a region).
 const INNER := "inner"
 ## The inner planets' marks are smaller, or at true distances they would run into each other.
@@ -54,11 +63,19 @@ var run: RunState
 ## Start on the system chart and fly down (a new run), instead of in the flagship's region.
 var intro := false
 
-var _container: SubViewportContainer
-var _viewport: SubViewport
+var _viewport: SubViewport       # the first of _views; its world is everyone's
+## Two pictures of the same scene, {"box", "port", "eye", "lens"}: the live one, and the one being left,
+## frozen on its last frame while the live one takes over.
+var _views: Array = []
+var _live := 0
+## How the two are laid over each other on the way: {"mark" (the body in the wide picture, on the
+## screen), "zoom" (how much larger the near one shows it)}; empty for a plain cross-fade.
+var _match: Dictionary = {}
+var _intro_left := 0.0
+var _opened := -10              # the frame the last picture was opened in
 var _cam_system: Camera3D
 var _cam_region: Camera3D
-var _shade: ColorRect            # the dark between the two pictures
+var _shade: ColorRect            # space behind the pictures
 var _overlay: Control
 var _px := 1.0
 var _system_root: Node3D
@@ -79,11 +96,11 @@ var _sun_dir := Vector3.ZERO     # what the region picture was last lit from
 var _view := ""
 ## The body whose close-up is shown (SolarMap.bodies), "" the region's overview.
 var _body := ""
-## Going between the overview and a close-up: {"to": body, "t": 0-1} (the picture changes at 0.5).
+## Going between the overview and a close-up: {"way": 1 in, -1 out, 0 across, "t": 0-1}.
 var _dive: Dictionary = {}
 var _scale := 1.0                # chart units per km in the picture shown
 var _centre_r := 1.0             # the drawn radius of the body in its middle
-## 0 the system, 1 inside _view, and where it is heading (the picture changes at 0.5).
+## 0 the system, 1 inside _view, and where it is heading.
 var _layer := 0.0
 ## The system chart: 0 the outer view, 1 the inner one, and where it is heading.
 var _zoom := 0.0
@@ -116,6 +133,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_view = run.region
 	_layer = 0.0 if intro else 1.0
+	_layer_to = _layer
+	_intro_left = INTRO_WAIT if intro else 0.0
 	_selected = run.place
 	_zoom_to = 1.0 if SolarMap.is_inner(_view) else 0.0
 	_zoom = _zoom_to
@@ -126,6 +145,7 @@ func _ready() -> void:
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_shade)
+	move_child(_shade, 0)
 	_overlay = Control.new()
 	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -146,18 +166,35 @@ func _ready() -> void:
 # ------------------------------------------------------------------ the 3D scene
 
 func _build_world() -> void:
-	_container = SubViewportContainer.new()
-	_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_container.stretch = false
 	clip_contents = true
-	add_child(_container)
-	_viewport = SubViewport.new()
-	_viewport.own_world_3d = true
-	_viewport.msaa_3d = Viewport.MSAA_4X
-	_viewport.use_debanding = true
-	_viewport.positional_shadow_atlas_size = 0
-	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_container.add_child(_viewport)
+	for i in 2:
+		# Not a SubViewportContainer: that starts its viewport again whenever it is shown.
+		var box := TextureRect.new()
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		var lens := ShaderMaterial.new()
+		lens.shader = load("res://shaders/map_lens.gdshader")
+		box.material = lens
+		add_child(box)
+		var port := SubViewport.new()
+		if i == 0:
+			port.own_world_3d = true
+			_viewport = port
+		else:
+			port.world_3d = _viewport.find_world_3d()
+		port.msaa_3d = Viewport.MSAA_4X
+		port.use_debanding = true
+		port.positional_shadow_atlas_size = 0
+		port.render_target_update_mode = SubViewport.UPDATE_ALWAYS if i == _live else SubViewport.UPDATE_DISABLED
+		add_child(port)
+		box.texture = port.get_texture()
+		var eye := Camera3D.new()
+		eye.fov = FOV
+		eye.near = 0.5
+		eye.far = 1000.0
+		port.add_child(eye)
+		eye.current = true
+		_views.append({"box": box, "port": port, "eye": eye, "lens": lens})
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
@@ -230,7 +267,7 @@ func _build_world() -> void:
 			continue
 		_system_root.add_child(MapModels.orbit(SolarMap.ring(r["id"]), Color(0.62, 0.72, 0.78, 0.075)))
 		if r["id"] == "belt":
-			_system_root.add_child(MapModels.flakes(9000, 2.1 * SolarMap.AU_UNITS, 3.3 * SolarMap.AU_UNITS, 0.15, Vector2(0.012, 0.042), Color(0.42, 0.42, 0.42), rng))
+			_system_root.add_child(MapModels.belt(13000, 1.75 * SolarMap.AU_UNITS, 2.75 * SolarMap.AU_UNITS, 4.5 * SolarMap.AU_UNITS, run.seed))
 		var holder := Node3D.new()
 		var look := int(r["look"])
 		var b := MapModels.body(0 if look == 5 else look, r["a"], r["b"], _mark(r), rng.randf() * 40.0, 0.0 if look == 0 else 0.9)
@@ -442,8 +479,13 @@ func _process(delta: float) -> void:
 
 
 func _step_camera(delta: float) -> void:
+	delta = _steady(delta)
+	if _intro_left > 0.0:
+		_intro_left -= delta
+		if _intro_left <= 0.0:
+			show_region(run.region)
 	_zoom = move_toward(_zoom, _zoom_to, delta / ZOOM_TIME)
-	var eased := smoothstep(0.0, 1.0, _zoom)
+	var eased := _ease(_zoom)
 	_aim_system(eased)
 	_sky.set_shader_parameter("blend", eased)
 	_plane.set_shader_parameter("gain", lerpf(1.0, 0.45, eased))
@@ -454,13 +496,14 @@ func _step_camera(delta: float) -> void:
 		_begin_move("transfer", id, run.hours_to_region(id), TRANSFER_TIME)
 
 
+## Opening a picture takes a moment: the motion waits for it and never skips ahead.
+func _steady(delta: float) -> float:
+	return 0.0 if Engine.get_process_frames() < _opened + 3 else minf(delta, 0.034)
+
+
 func _step_dive(delta: float) -> void:
 	if not _dive.is_empty():
-		var was := float(_dive["t"])
-		_dive["t"] = minf(was + delta / DIVE_TIME, 1.0)
-		if was < 0.5 and float(_dive["t"]) >= 0.5:
-			_dive["from"] = _body
-			_open_region(_view, _dive["to"])
+		_dive["t"] = minf(float(_dive["t"]) + _steady(delta) / (DIVE_TIME if int(_dive["way"]) != 0 else CROSS_TIME), 1.0)
 		if float(_dive["t"]) < 1.0:
 			return
 		_dive = {}
@@ -486,9 +529,7 @@ func _step_move(delta: float) -> void:
 			show_body(SolarMap.home(run.here()))
 		"transfer":
 			run.arrive_region(m["id"], end)
-			_open_region(run.region, _default_body(run.region))
-			_selected = run.place
-			_layer_to = 1.0
+			show_region(run.region)
 		"repair":
 			run.finish_repair(end)
 	_refresh_info()
@@ -515,30 +556,107 @@ func _place_all(delta: float) -> void:
 	_place_flagship()
 	if _layer > 0.0:
 		_aim_sun()
-	var region := _layer >= 0.5
+	var region := _in_region()
 	_system_root.visible = not region
 	_region_root.visible = region
-	(_cam_region if region else _cam_system).current = true
-	# The dive: the system swells towards the region going under, the region settles out of it.
-	var dark := 1.0 - absf(_layer - 0.5) * 2.0
-	var grow := 1.0 + 0.05 * (1.0 - UiStyle.ease_out((_layer - 0.5) * 2.0)) if region else 1.0 + 1.1 * pow(_layer * 2.0, 2.0)
-	var pivot := size * 0.5 if region else _chart_at(_view)
-	if not _dive.is_empty():
-		# The same between the overview and a close-up, and backwards on the way out.
-		var t := float(_dive["t"])
-		dark = 1.0 - absf(t - 0.5) * 2.0
-		var into: bool = _dive["to"] != ""
-		if into and t < 0.5:
-			grow = 1.0 + 1.1 * pow(t * 2.0, 2.0)
-			pivot = _body_at(_dive["to"])
-		elif not into and t >= 0.5:
-			grow = 1.0 + 0.6 * (1.0 - UiStyle.ease_out((t - 0.5) * 2.0))
-			pivot = _body_at(_dive["from"])
-		elif t >= 0.5:
-			grow = 1.0 + 0.05 * (1.0 - UiStyle.ease_out((t - 0.5) * 2.0))
-	_shade.modulate.a = smoothstep(0.0, 1.0, dark)
-	_container.scale = Vector2.ONE * grow / _px
-	_container.position = pivot * (1.0 - grow)
+	var c := _cam_region if region else _cam_system
+	var eye: Camera3D = _views[_live]["eye"]
+	eye.transform = c.transform
+	eye.v_offset = c.v_offset
+	_compose()
+
+
+## Starts and stops without a jolt: speed and acceleration are both nothing at the ends.
+static func _ease(t: float) -> float:
+	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+
+
+## Lays the pictures over each other (2026-12-24, user: a transition, not a black screen). Going in, the
+## wide picture grows round the body gone to while the near one, the body the same size on top of
+## it, opens out of it; going out is the same backwards. Across (one close-up to another) they
+## cross-fade.
+func _compose() -> void:
+	var live: Dictionary = _views[_live]
+	var old: Dictionary = _views[1 - _live]
+	var moving := _layer != _layer_to or not _dive.is_empty()
+	(live["box"] as Control).visible = true
+	(old["box"] as Control).visible = moving
+	if not moving:
+		_lay(live, Vector2.ZERO, 1.0)
+		_look(live, 1.0, 1.0)
+		return
+	var way := (1 if _in_region() else -1) if _layer != _layer_to else int(_dive["way"])
+	var t := absf(_layer - 1.0 + _layer_to) if _layer != _layer_to else float(_dive["t"])
+	var even := t  # the dissolve keeps an even pace, slower than the motion's middle
+	t = _ease(t)
+	var wide := live if way < 0 else old
+	var near := old if way < 0 else live
+	move_child(wide["box"], 1)
+	move_child(near["box"], 2)
+	if way == 0:
+		_lay(wide, Vector2.ZERO, 1.0)
+		_look(wide, 1.0, 1.0)
+		_lay(near, Vector2.ZERO, 1.0)
+		_look(near, t, 1.0)
+		return
+	var u := t if way > 0 else 1.0 - t  # 0 the wide picture, 1 the near one
+	var zoom: float = _match["zoom"]
+	var mark: Vector2 = _match["mark"]
+	var hub := _screen(Vector3.ZERO, true)
+	var grow := pow(zoom, u)
+	# The body glides to the middle at an even pace; a zoom about a fixed point would leave nearly
+	# all of the way to the last moment.
+	var at := mark.lerp(hub, u)
+	_lay(wide, at - mark * grow, grow)
+	_look(wide, 1.0, 1.0)
+	_lay(near, at - hub * grow / zoom, grow / zoom)
+	_look(near, 1.0, even if way > 0 else 1.0 - even)
+
+
+func _lay(view: Dictionary, at: Vector2, grow: float) -> void:
+	(view["box"] as Control).scale = Vector2.ONE * grow / _px
+	(view["box"] as Control).position = at
+
+
+## `dissolve`: how far the picture has come in, 0 to 1.
+func _look(view: Dictionary, alpha: float, dissolve: float) -> void:
+	var m: ShaderMaterial = view["lens"]
+	m.set_shader_parameter("alpha", alpha)
+	m.set_shader_parameter("center", _screen(Vector3.ZERO, true) / size)
+	m.set_shader_parameter("dissolve", dissolve)
+	m.set_shader_parameter("spread", 5.0)
+
+
+## Freezes the picture shown and lets the other take over; the scene can change right after.
+func _change_view() -> void:
+	_opened = Engine.get_process_frames()
+	(_views[_live]["port"] as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_live = 1 - _live
+	(_views[_live]["port"] as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS
+
+
+## Notes where the wide picture has the body (`at`) and how large (`r`), against the near one's `r_near`.
+func _set_match(at: Vector2, r: float, r_near: float) -> void:
+	_match = {"mark": at, "zoom": maxf(r_near / maxf(r, 1.0), LEAST_ZOOM)}
+
+
+## The drawn radius on the screen of the body in the middle of the region picture, and of another
+## body's mark in it.
+func _centre_px() -> float:
+	return _centre_r * _unit_px(Vector3.ZERO, true)
+
+
+func _mark_px(id: String) -> float:
+	var p := run.map.place(_view, id)
+	return _centre_px() if p.is_empty() else _drawn_radius(p) * _unit_px(_spot(p), true)
+
+
+## The open region's planet on the system chart, for _set_match.
+func _match_chart() -> void:
+	_aim_system(_ease(_zoom))
+	var r := SUN_MARK * _unit_px(Vector3.ZERO) if _view == "sun" else _mark(SolarMap.region(_view)) * _mark_scale(_view) * _unit_px((_bodies[_view] as Node3D).position)
+	_set_match(_chart_at(_view), r, _centre_px())
+
 
 func _place_flagship() -> void:
 	_flagship.visible = _flagship_here()
@@ -615,8 +733,9 @@ func _fit_resolution() -> void:
 	_px = maxf(get_viewport().get_final_transform().get_scale().x, 0.25)
 	var want := Vector2i((size * _px).round())
 	if want.x > 1 and want.y > 1 and _viewport.size != want:
-		_viewport.size = want
-		_container.size = Vector2(want)
+		for v: Dictionary in _views:
+			(v["port"] as SubViewport).size = want
+			(v["box"] as Control).size = Vector2(want)
 		for k in 3:
 			_render_backdrop(k)
 
@@ -634,7 +753,7 @@ func _unit_px(world: Vector3, region := false) -> float:
 
 ## The outer planets' marks keep their size on the screen while the chart zooms in.
 func _mark_scale(id: String) -> float:
-	return 1.0 if SolarMap.is_inner(id) else _reach(smoothstep(0.0, 1.0, _zoom)) / OUTER_VIEW
+	return 1.0 if SolarMap.is_inner(id) else _reach(_ease(_zoom)) / OUTER_VIEW
 
 
 ## Where a region is on the system chart, on the screen, and its mark's radius there. INNER is the
@@ -780,16 +899,19 @@ func zoom_system(inner: bool) -> void:
 func show_system() -> void:
 	if _transfer_to != "" or _travel_to != "" or not _move.is_empty():
 		return
-	_cut_zoom(SolarMap.is_inner(_view))
-	_layer_to = 0.0
+	_leave_region(SolarMap.is_inner(_view))
 	_refresh_info()
 
 
-## Sets the system chart's view while it is out of sight.
-func _cut_zoom(inner: bool) -> void:
+## Out of the region to the system chart, in its inner or outer view.
+func _leave_region(inner: bool) -> void:
+	if not _in_region():
+		return
 	_zoom_to = 1.0 if inner else 0.0
-	if _layer >= 0.5:
-		_zoom = _zoom_to
+	_zoom = _zoom_to
+	_match_chart()
+	_change_view()
+	_layer_to = 0.0
 
 
 ## Jumps straight to a view, without the flight: "system" ("inner", "outer"), a region id or region.body (--run-view).
@@ -805,13 +927,19 @@ func open_at(what: String) -> void:
 			_open_region(_view, what.get_slice(".", 1))
 			_refresh_info()
 	_layer = _layer_to
+	_intro_left = 0.0
 
 
 func show_region(id: String) -> void:
 	_dive = {}
+	var from_chart := not _in_region()
+	if from_chart:
+		_change_view()
 	if id != _view or _body != _default_body(id):
 		_open_region(id, _default_body(id))
 	_selected = run.place if id == run.region else ""
+	if from_chart:
+		_match_chart()
 	_layer_to = 1.0
 	_refresh_info()
 
@@ -820,7 +948,24 @@ func show_region(id: String) -> void:
 func show_body(id: String) -> void:
 	if id == _body or not _dive.is_empty():
 		return
-	_dive = {"to": id, "from": _body, "t": 0.0}
+	var from := _body
+	var p := run.map.place(_view, id)
+	var r := _centre_px()
+	var way := 0
+	if id == "":
+		way = -1
+	elif from == "" or (not p.is_empty() and _in_picture(p)):
+		way = 1
+	if way > 0:
+		_match = {"mark": _body_at(id)}
+		r = _mark_px(id)
+	_change_view()
+	_open_region(_view, id)
+	if way > 0:
+		_set_match(_match["mark"], r, _centre_px())
+	elif way < 0:
+		_set_match(_body_at(from), _mark_px(from), r)
+	_dive = {"way": way, "t": 0.0}
 	_refresh_info()
 
 
@@ -846,7 +991,7 @@ func act() -> bool:
 
 
 func busy() -> bool:
-	return not _move.is_empty() or _transfer_to != "" or _travel_to != "" or not _still()
+	return not _move.is_empty() or _transfer_to != "" or _travel_to != "" or _intro_left > 0.0 or not _still()
 
 
 ## Whether the picture stands still: not zooming, and not on the way into or out of anything.
@@ -870,8 +1015,7 @@ func _travel(id: String) -> void:
 
 func _transfer() -> void:
 	_transfer_to = _view
-	_layer_to = 0.0
-	_cut_zoom(SolarMap.is_inner(_view) and SolarMap.is_inner(run.region))
+	_leave_region(SolarMap.is_inner(_view) and SolarMap.is_inner(run.region))
 	_refresh_info()
 
 
@@ -1144,8 +1288,8 @@ func _draw_regions(c: Control, a: float) -> void:
 		var hot := id == _hover
 		var w := maxf(UiStyle.text_width(name, 12) * 1.25 + 6.0, 60.0)
 		var gap := 6.0 + (12.0 if here else 0.0)
-		var spots: Array = [Rect2(at.x - w * 0.5, at.y + rad + 6.0, w, 30.0), Rect2(at.x - w * 0.5, at.y - rad - gap - 30.0, w, 30.0),
-			Rect2(at.x + rad + 6.0, at.y - 15.0, w, 30.0), Rect2(at.x - rad - 6.0 - w, at.y - 15.0, w, 30.0),
+		var spots: Array = [Rect2(at.x - w * 0.5, at.y + rad + 12.0, w, 30.0), Rect2(at.x - w * 0.5, at.y - rad - gap - 36.0, w, 30.0),
+			Rect2(at.x + rad + 14.0, at.y - 15.0, w, 30.0), Rect2(at.x - rad - 14.0 - w, at.y - 15.0, w, 30.0),
 			Rect2(at.x + rad, at.y + rad, w, 30.0), Rect2(at.x - rad - w, at.y + rad, w, 30.0), Rect2(at.x + rad, at.y - rad - 30.0, w, 30.0), Rect2(at.x - rad - w, at.y - rad - 30.0, w, 30.0)]
 		var box: Rect2 = spots[0]
 		for s: Rect2 in spots:
@@ -1159,8 +1303,7 @@ func _draw_regions(c: Control, a: float) -> void:
 			_draw_flag_mark(c, at + Vector2(0, -rad - 9.0), a)
 		elif _move.is_empty() and id != INNER:
 			UiStyle.draw_label(c, box.position + Vector2(-40, 27), SolarMap.fmt_hours(run.hours_to_region(id)), Color(UiStyle.TEXT, 0.8 * a), HORIZONTAL_ALIGNMENT_CENTER, w + 80.0, 9)
-		if hot:
-			_draw_bracket(c, at, rad + 8.0, Color(UiStyle.ACCENT, a))
+		_draw_bracket(c, at, rad + 8.0, Color(UiStyle.ACCENT if hot else BRACKET, a))
 
 
 func _draw_places(c: Control, a: float) -> void:
@@ -1197,10 +1340,10 @@ func _draw_places(c: Control, a: float) -> void:
 		var col := UiStyle.ACCENT_TEXT if hot or chosen else (UiStyle.HOSTILE.lightened(0.15) if SolarMap.guarded(p) else UiStyle.TEXT)
 		# Label on the side away from the planet, or the first side clear of the others.
 		var w := UiStyle.text_width(p["name"], 13)
-		var right := Rect2(at.x + rad + 10.0, at.y - 12.0, w, 28.0)
-		var left := Rect2(at.x - rad - 10.0 - w, at.y - 12.0, w, 28.0)
-		var below := Rect2(at.x - w * 0.5, at.y + rad + 6.0, w, 28.0)
-		var above := Rect2(at.x - w * 0.5, at.y - rad - 36.0, w, 28.0)
+		var right := Rect2(at.x + rad + 16.0, at.y - 12.0, w, 28.0)
+		var left := Rect2(at.x - rad - 16.0 - w, at.y - 12.0, w, 28.0)
+		var below := Rect2(at.x - w * 0.5, at.y + rad + 13.0, w, 28.0)
+		var above := Rect2(at.x - w * 0.5, at.y - rad - 42.0, w, 28.0)
 		var spots: Array = [right, left, below, above] if at.x >= hub.x else [left, right, below, above]
 		var box: Rect2 = spots[0]
 		for s: Rect2 in spots:
@@ -1219,8 +1362,7 @@ func _draw_places(c: Control, a: float) -> void:
 		var x := box.position.x + (0.0 if align == HORIZONTAL_ALIGNMENT_LEFT else (w - row if align == HORIZONTAL_ALIGNMENT_RIGHT else (w - row) * 0.5))
 		for i in ticks.size():
 			c.draw_rect(Rect2(x + i * 9.0, box.position.y + 20.0, 5, 5), Color(_place_color(ticks[i]), a), true)
-		if hot or chosen:
-			_draw_bracket(c, at, rad + 7.0, Color(UiStyle.ACCENT if hot else UiStyle.ACCENT_TEXT, a))
+		_draw_bracket(c, at, rad + 7.0, Color(UiStyle.ACCENT if hot else (UiStyle.ACCENT_TEXT if chosen else BRACKET), a))
 	if _flagship.visible:
 		var f := _screen(_flagship.position, true)
 		_draw_flag_mark(c, f + Vector2(0, -13.0), a)

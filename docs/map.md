@@ -7,7 +7,7 @@ Both layers, moving about and the clock, with **no economy** yet. Code: `SolarMa
 positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
 - **Fixed pictures at three depths** (2026-12-24, user: size, orientation and position fixed, "make it
   impossible to move the map"; the system chart's two zoom views are the one exception). The **system** from above: ten regions: the **Sun**
-  itself (2026-12-24, user) in its mirror swarm, then Mercury to Neptune with the asteroid belt. Clicking a region dives through the dark into
+  itself (2026-12-24, user) in its mirror swarm, then Mercury to Neptune with the asteroid belt. Clicking a region zooms into
   its **region**, which opens on an **overview**: the planet and its moons with stations and guarded
   places far out. Clicking a body goes on into its **close-up** (user, 2026-12-24: at true scale "most
   of the screen is empty"), the planet or moon large in the middle with what circles it. Mercury,
@@ -28,6 +28,22 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   that zooms in when clicked). Only these two, nothing in between. It opens on the view of the region
   just left; a transfer is shown in the inner view when both ends are there, else in the outer.
   `MapView.INNER_VIEW` / `OUTER_VIEW`, one backdrop for each, faded over while the camera moves.
+- **The asteroid belt** on the chart is scattered like the Cascade's debris (user, 2026-12-24; it was an
+  even ring): torn drifts and thin places from 1.75 to 4.5 AU, thickest at 2.75, a few larger rocks
+  (`MapModels.belt`, kept per run).
+- **One zoom between pictures** (user, 2026-12-24: "not just a black screen but a transition"; it faded
+  through black): going in, the picture left grows round the planet or moon clicked while the new one
+  dissolves in over it, the body the same size in both; going out runs backwards. **As smooth as
+  possible** (user, same day; 1.1 s with a soft-edged patch opening round the planet felt sudden):
+  0.6 s (1.9 s, then 1.2 s, were too slow for the user), eased to no speed and no acceleration at both ends (`_ease`), the body gliding to the middle at
+  an even pace, the dissolve spread over the whole way, and the motion waiting until the new
+  picture is ready (`_steady`). The chart's inner / outer zoom eases the same way (0.45 s). A region's overview draws
+  its planet no larger than the system chart does, so there the planet's own system unfolds from it
+  instead. One close-up to another cross-fades. The picture left is frozen on its last frame, so only
+  one is ever rendered (`MapView._views`, `_compose`; `shaders/map_lens.gdshader`). A new run shows the
+  system for a moment, then flies to the flagship.
+- **Corner ticks round everything clickable** (user, 2026-12-24), on the chart and in the regions: grey,
+  orange under the mouse (or over its row in the list), and lighter orange for the selected place (`MapView.BRACKET`).
 - **Labels only on a still picture** (user, 2026-12-24: they drifted while zooming): names, times,
   trails, marks and bearings are gone the moment the picture starts to move and fade in once it
   stands still (`MapView._labels`), zooming and going in or out of regions and bodies alike.

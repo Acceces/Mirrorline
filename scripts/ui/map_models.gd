@@ -46,8 +46,8 @@ static func flat(col: Color, transparent := false) -> StandardMaterial3D:
 	return mat
 
 
-## `n` small tilted flakes scattered over a flat ring: the mirror networks round the Sun and the
-## asteroid belt. Networks are clumped into `arcs` patches (docs/lore.md: a patchwork swarm).
+## `n` small tilted flakes scattered over a flat ring: the mirror networks round the Sun.
+## Networks are clumped into `arcs` patches (docs/lore.md: a patchwork swarm).
 static func flakes(n: int, r0: float, r1: float, thick: float, size: Vector2, col: Color, rng: RandomNumberGenerator, arcs := 0) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -151,6 +151,72 @@ static func _scatter_debris(n: int, r0: float, r1: float, key: int) -> MultiMesh
 		var b := Basis.from_euler(Vector3(rng.randf_range(-1.0, 1.0) - PI * 0.5, rng.randf() * TAU, 0.0)).scaled(Vector3(sizes[i], sizes[i] * rng.randf_range(0.4, 1.0), sizes[i]))
 		mm.set_instance_transform(i, Transform3D(b, pts[i]))
 		mm.set_instance_color(i, cols[i] * (0.55 if sizes[i] > 0.3 else 1.0))
+	return mm
+
+
+## The asteroid belt on the system chart: like the Cascade's debris, torn drifts and thin places
+## rather than an even ring, thickest at `mid` and trailing off to `r0` and `r1`. Kept per run (`key`).
+static var _belt_key := 0
+static var _belt_mesh: MultiMesh
+
+
+static func belt(n: int, r0: float, mid: float, r1: float, key: int) -> MultiMeshInstance3D:
+	if _belt_mesh == null or _belt_key != key:
+		_belt_key = key
+		_belt_mesh = _scatter_belt(n, r0, mid, r1, key)
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = _belt_mesh
+	var mat := flat(Color.WHITE)
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	return mi
+
+
+static func _scatter_belt(n: int, r0: float, mid: float, r1: float, key: int) -> MultiMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([key, "belt"])
+	var drift := FastNoiseLite.new()
+	drift.seed = rng.randi() % 100000
+	drift.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	drift.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	drift.fractal_octaves = 3
+	drift.frequency = 0.011
+	drift.domain_warp_enabled = true
+	drift.domain_warp_amplitude = 26.0
+	drift.domain_warp_frequency = 0.012
+	var lump := FastNoiseLite.new()
+	lump.seed = rng.randi() % 100000
+	lump.frequency = 0.016
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = QuadMesh.new()
+	(mm.mesh as QuadMesh).size = Vector2.ONE
+	mm.instance_count = n
+	var made := 0
+	var tries := 0
+	while made < n and tries < n * 14:
+		tries += 1
+		var a := rng.randf() * TAU
+		var r := lerpf(r0, r1, rng.randf())
+		# How far out of the middle, 0 to 1 at either edge.
+		var off := (r - mid) / (r1 - mid) if r > mid else (mid - r) / (mid - r0)
+		# Long round the Sun and narrow across, so the drifts read as arcs of the orbit.
+		var ridge := drift.get_noise_3d(cos(a) * 50.0, sin(a) * 50.0, r * 52.0)
+		var mass := lump.get_noise_2d(cos(a) * r * 13.0, sin(a) * r * 13.0)
+		var fill := pow(smoothstep(0.0, 0.85, ridge * 0.95 + mass * 0.75), 1.4) + 0.035
+		if rng.randf() > fill * exp(-off * off * 3.2) * (1.0 - smoothstep(0.75, 1.0, off)):
+			continue
+		var big := rng.randf()
+		var s := rng.randf_range(0.010, 0.036) if big < 0.985 else rng.randf_range(0.055, 0.12)
+		var k := (rng.randf_range(0.18, 0.52) + (0.6 if rng.randf() < 0.05 else 0.0)) * (0.6 if s > 0.05 else 1.0)  # a few catch the Sun
+		var col := Color(0.80, 0.78, 0.76).lerp(Color(1.15, 0.92, 0.72), exp(-(r - r0) / 2.2)) * k
+		var b := Basis.from_euler(Vector3(rng.randf_range(-1.0, 1.0) - PI * 0.5, rng.randf() * TAU, 0.0)).scaled(Vector3(s, s * rng.randf_range(0.5, 1.0), s))
+		mm.set_instance_transform(made, Transform3D(b, Vector3(cos(a) * r, rng.randfn(0.0, 0.16), sin(a) * r)))
+		mm.set_instance_color(made, Color(col.r, col.g, col.b))
+		made += 1
+	mm.visible_instance_count = made
 	return mm
 
 
