@@ -4,6 +4,7 @@ render_mode unshaded;
 // hard terminator and a thin lit rim. Unshaded so every body gets its own light direction.
 
 #include "res://shaders/map_noise.gdshaderinc"
+#include "res://shaders/map_ground.gdshaderinc"
 #include "res://shaders/map_earth.gdshaderinc"
 
 uniform int kind = 0; // 0 rock, 1 Earth (map_earth), 2 cloud, 3 banded giant, 4 ice giant
@@ -36,11 +37,13 @@ void fragment() {
 	vec3 glow = vec3(0.0);
 	if (kind == 1) {
 		vec3 b = burn(obj, 4.0);
-		float lod = earth_lod(length(fwidth(obj)));
-		float land = textureLod(earth_relief_map, earth_uv(obj), lod).b;
+		float lod = ground_lod(length(fwidth(obj)));
+		float land = textureLod(relief_map, ground_uv(obj), lod).b;
 		c = earth_ground(obj, land, b, col_a, lod);
 		glow = burn_glow(obj, b, land);
 		c = mix(c, vec3(0.66), smoothstep(0.52, 0.72, fbm(p * vec3(2.6, 5.0, 2.6) + 4.0, 5)) * 0.75 * (1.0 - 0.9 * b.z));
+	} else if (real_ground) {
+		c = bare_ground(obj, col_a.r > col_a.b * 1.6 ? 5 : 0, ground_lod(length(fwidth(obj))));
 	} else if (kind == 2) {
 		c = mix(col_b, col_a, fbm(vec3(p.x, p.y * 3.0, p.z) * 1.6 + fbm(p * 2.0, 5) * 1.5, 5));
 	} else if (kind == 3) {
@@ -60,7 +63,11 @@ void fragment() {
 	}
 	vec3 l = length(sun_dir) > 0.0 ? normalize(sun_dir) : normalize(-center);
 	vec3 n = normalize(wn);
-	if (kind == 0) {
+	if (real_ground) {
+		vec2 slope = ground_slope(obj, ground_lod(length(fwidth(obj))));
+		vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), obj));
+		n = normalize(n - mat3(MODEL_MATRIX) * (east * slope.x + cross(obj, east) * slope.y) / length(MODEL_MATRIX[0].xyz) * 1.1);
+	} else if (kind == 0) {
 		// Relief: craters and rough ground tip the normal.
 		float e = 0.01;
 		float h0 = relief(p);

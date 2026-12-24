@@ -4,6 +4,7 @@ shader_type canvas_item;
 // Saturn's rings, over faint dust in the orbital plane. Rendered once per region
 // and window size into a texture, so the surface can carry real detail. Linear HDR out.
 #include "res://shaders/map_noise.gdshaderinc"
+#include "res://shaders/map_ground.gdshaderinc"
 #include "res://shaders/map_earth.gdshaderinc"
 
 uniform int kind = 0; // 0 rock, 1 Earth (map_earth), 2 cloud, 3 banded giant, 4 ice giant, 5 desert, 6 the Sun
@@ -33,7 +34,7 @@ mat3 body_frame() {
 }
 
 float map_lod() {
-	return earth_lod(pixel.y / radius * (draft ? 2.0 : 1.0));
+	return ground_lod(pixel.y / radius * (draft ? 2.0 : 1.0));
 }
 
 float height(vec3 p) {
@@ -54,9 +55,12 @@ float cloud(vec3 p) {
 }
 
 vec3 albedo(vec3 p, float h) {
+	if (real_ground && kind != 1) {
+		return bare_ground(p, kind, map_lod());
+	}
 	if (kind == 1) {
 		float lod = map_lod();
-		return earth_ground(p, textureLod(earth_relief_map, earth_uv(p), lod).b, burn(p, 1.0), col_a, lod);
+		return earth_ground(p, textureLod(relief_map, ground_uv(p), lod).b, burn(p, 1.0), col_a, lod);
 	} else if (kind == 2) {
 		vec3 q = vec3(p.x, p.y * 2.6, p.z) * 1.7 + seed;
 		q += (vec3(fbm(q, 5), fbm(q + 3.0, 5), fbm(q + 6.0, 5)) - 0.47) * 2.2;
@@ -101,14 +105,14 @@ float smog(vec3 p) {
 	float drift = smoothstep(0.34, 0.68, fbm(q, 6));
 	// The city lights blurred over hundreds of kilometres, pushed about by the same winds.
 	vec3 w = normalize(p + (q - floor(q) - 0.5) * 0.05);
-	float towns = textureLod(earth_lights_map, earth_uv(w), 5.0).r + textureLod(earth_lights_map, earth_uv(w), 6.0).r;
-	return clamp(drift * (0.30 + 0.22 * textureLod(earth_relief_map, earth_uv(w), 6.0).b) + smoothstep(0.01, 0.22, towns) * (0.45 + 0.55 * drift), 0.0, 1.0);
+	float towns = textureLod(earth_lights_map, ground_uv(w), 5.0).r + textureLod(earth_lights_map, ground_uv(w), 6.0).r;
+	return clamp(drift * (0.30 + 0.22 * textureLod(relief_map, ground_uv(w), 6.0).b) + smoothstep(0.01, 0.22, towns) * (0.45 + 0.55 * drift), 0.0, 1.0);
 }
 
 // What lights are left on the night side: some of today's cities, none in the dead land.
 float lights(vec3 p, float dead, float lod) {
 	float left = 0.12 + 0.88 * smoothstep(0.50, 0.62, fbm(p * 16.0 + 60.0, 4));
-	return textureLod(earth_lights_map, earth_uv(p), lod).r * left * (1.0 - smoothstep(0.05, 0.4, dead));
+	return textureLod(earth_lights_map, ground_uv(p), lod).r * left * (1.0 - smoothstep(0.05, 0.4, dead));
 }
 
 // Ring brightness and cover at `r` planet radii.
@@ -156,7 +160,7 @@ vec3 shade(vec2 at) {
 		return star(at, q, r);
 	}
 	vec3 l = normalize(sun);
-	vec3 tint = mix(col_a, kind == 1 ? vec3(0.62, 0.68, 0.68) : vec3(0.55, 0.75, 0.85), 0.55); // Earth's air is dustier
+	vec3 tint = mix(col_a, kind == 1 ? vec3(0.62, 0.68, 0.68) : (kind == 5 ? vec3(0.72, 0.62, 0.54) : vec3(0.55, 0.75, 0.85)), 0.55); // Earth's air is dustier, Mars's all dust
 
 	// Space: deep blue-green, a little light from the Sun's side, sparse stars.
 	vec2 pl = vec2(q.x, q.y / plane_n.z) * radius; // where the orbital plane is under this pixel
@@ -190,7 +194,16 @@ vec3 shade(vec2 at) {
 		vec3 p = normalize(n * tilt);
 		vec3 nn = n;
 		float ht = 0.0;
-		if (kind == 0 || kind == 5) {
+		if (real_ground) {
+			// The ground's real slope, steepened to show from orbit; on Earth with fine roughness on land.
+			vec2 slope = ground_slope(p, map_lod());
+			vec3 east = normalize(cross(ay, n));
+			vec3 north = cross(n, east);
+			if (kind == 1) {
+				slope += (vec2(fbm(p * 60.0, 4), fbm(p * 60.0 + 9.0, 4)) - 0.47) * 0.35 * textureLod(relief_map, ground_uv(p), map_lod()).b;
+			}
+			nn = normalize(n - (east * slope.x + north * slope.y) * 1.3);
+		} else if (kind == 0 || kind == 5) {
 			ht = height(p);
 			float e = 0.0016;
 			vec3 tx = normalize(cross(vec3(0.0, 1.0, 0.0), n));
@@ -198,15 +211,6 @@ vec3 shade(vec2 at) {
 			float hx = height(normalize((n + tx * e) * tilt));
 			float hy = height(normalize((n + ty * e) * tilt));
 			nn = normalize(n - (tx * (hx - ht) + ty * (hy - ht)) / e * (kind == 0 ? 1.5 : 0.85));
-		}
-		if (kind == 1) {
-			// The ground's real slope, steepened to show from orbit, with fine roughness on land.
-			vec3 g = textureLod(earth_relief_map, earth_uv(p), map_lod()).rgb;
-			vec3 east = normalize(cross(ay, n));
-			vec3 north = cross(n, east);
-			vec2 slope = (g.rg - 128.0 / 255.0) * 2.0;
-			slope += (vec2(fbm(p * 60.0, 4), fbm(p * 60.0 + 9.0, 4)) - 0.47) * 0.35 * g.b;
-			nn = normalize(n - (east * slope.x + north * slope.y) * 1.3);
 		}
 		vec3 c = albedo(p, ht);
 		float day = dot(n, l);
@@ -216,7 +220,7 @@ vec3 shade(vec2 at) {
 			// Clouds, and the shadows they throw.
 			vec3 b = burn(p, 1.0);
 			float lod = map_lod();
-			float land = textureLod(earth_relief_map, earth_uv(p), lod).b;
+			float land = textureLod(relief_map, ground_uv(p), lod).b;
 			float dry = 1.0 - 0.85 * b.z; // little rain over the dead land
 			float sh = cloud(normalize((n + l * 0.012) * tilt)) * dry;
 			float cl = cloud(p) * dry;

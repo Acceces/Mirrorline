@@ -1,22 +1,7 @@
 // Earth after the mirrorline strike (docs/lore.md "The strike on Earth"), shared by the chart and the
-// region picture so both show the same planet. The ground is real: textures built by
-// tools/earth_maps.py. Needs map_noise.gdshaderinc first.
+// region picture so both show the same planet. Needs map_noise and map_ground first.
 // Directions are in the planet's own frame: +Y the north pole, +Z the prime face (SolarMap.turned 0).
-uniform sampler2D earth_land_map : source_color, filter_linear_mipmap, repeat_enable; // land colours
-uniform sampler2D earth_relief_map : filter_linear_mipmap, repeat_enable; // slope east, slope north, land
 uniform sampler2D earth_lights_map : filter_linear_mipmap, repeat_enable; // city lights
-
-const float FACING = -98.0; // the longitude at +Z, the middle of the burn: what the map looks at when a run starts
-const float TEXELS = 489.0; // texture pixels per radian
-
-vec2 earth_uv(vec3 p) {
-	return vec2(fract((atan(p.x, p.z) + radians(FACING)) / TAU + 0.5), acos(clamp(p.y, -1.0, 1.0)) / PI);
-}
-
-// The mip level for a picture this many radians of the globe per sample.
-float earth_lod(float per_sample) {
-	return max(log2(TEXELS * per_sample), 0.0);
-}
 
 // The burn: x the glassed line, y the ash along it, z the dead land around. The beam stood still
 // while Earth turned eastwards under it, so it runs west along a line of latitude, drifting a
@@ -45,7 +30,7 @@ vec3 burn_glow(vec3 p, vec3 b, float land) {
 vec3 earth_ground(vec3 p, float land, vec3 b, vec3 sea, float lod) {
 	float grain = fbm(p * 24.0 + 2.0, 6);
 	// The source is a pale printed-map tint; deepened to what the land looks like from orbit.
-	vec3 dirt = textureLod(earth_land_map, earth_uv(p), lod).rgb;
+	vec3 dirt = textureLod(land_map, ground_uv(p), lod).rgb;
 	dirt = pow(dirt, vec3(2.3, 2.1, 2.6)) * vec3(0.50, 0.46, 0.44) * (0.72 + 0.6 * grain);
 	dirt = mix(vec3(dot(dirt, vec3(0.3, 0.59, 0.11))) * vec3(1.08, 1.0, 0.86), dirt, 0.52); // muted, and drier than today
 	dirt = mix(dirt, vec3(0.135, 0.092, 0.062) * (0.5 + grain), b.z * 0.88);

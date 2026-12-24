@@ -11,7 +11,7 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   its **region**, which opens on an **overview**: the planet and its moons with stations and guarded
   places far out. Clicking a body goes on into its **close-up** (user, 2026-12-24: at true scale "most
   of the screen is empty"), the planet or moon large in the middle with what circles it. Mercury,
-  Venus, the belt (Ceres) and Sol have one world and open straight on its close-up. In the
+  Venus, Mars, the belt (Ceres) and Sol have one world and open straight on its close-up. In the
   overview, places in low orbit are ticks under their body's name; the region's list on the right
   names everything, grouped by body, and picking from it goes to the right picture. A region has 1-2
   stations and 2-3 guarded places. Ships and stations are made like the mirror swarm (user, 2026-12-24;
@@ -21,7 +21,7 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   picture. (For an hour the region was the planet's edge up
   close, filling the screen, with places at fixed spots; the user wanted the zoomed-out view.)
 - **System chart: orbits to scale** (user, 2026-12-24; evenly spaced before): real distances
-  (`SolarMap.AU_UNITS` per AU) and periods, planets enlarged. Everything inside Jupiter's orbit lies
+  (`SolarMap.AU_UNITS` per AU) and periods, planets enlarged (the outer ones only to points of light, `MapView.OUTER_MARK`). Everything inside Jupiter's orbit lies
   within a few dozen pixels of Sol there, so the chart has **two views** the mouse wheel zooms
   between (user, 2026-12-24; for an hour the inner system was a window in the corner): the **inner
   system** (Sol to the belt) and the **outer system** (Jupiter to Neptune, the inner one a single mark
@@ -33,12 +33,14 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   lights around, dust streaks, more ice, greyer air, and some of today's cities still lit on the
   otherwise black night side. **The ground is real** (user, same day: "make the planet terrain reflect real life"; it
   was made-up continents): coastlines, land colours, mountain slopes and city lights from public-domain maps
-  in `assets/map/` (`CREDITS.md` there; built by `tools/earth_maps.py`). `shaders/map_earth.gdshaderinc` draws it and the
+  in `assets/map/` (`CREDITS.md` there; built by `tools/planet_maps.py`). `shaders/map_earth.gdshaderinc` draws it and the
   burn for both the chart and the region picture; only the clouds and the smog change between runs. The burn gives off a **very
   faint ember-red glow** (user, same day; `burn_glow`), seen mostly at night: vents opened by the beam, still hot underneath (`docs/lore.md`). **Smog** (user, same day; first a
   blue-grey fog): brown haze smeared along the winds, thickest round the cities (their lights, blurred), thin over open sea,
-  denser towards the edge, day side only (`smog`). Every other
-  planet and moon is still procedural.
+  denser towards the edge, day side only (`smog`). **The
+  Moon and Mars have their real ground too** (user, same day): colours and slopes from lunar and Mars
+  orbiters' maps (`shaders/map_ground.gdshaderinc`, `MapModels.REAL_GROUND`), the Moon's near side always
+  to Earth, Mars's air dusty instead of blue. Every other planet and moon is still procedural.
 - **Worlds turn with the run's clock** (user, 2026-12-24; they always showed one face): real day lengths and
   directions (`SolarMap.TURN_HOURS`, `turned`), moons keeping one face to their planet. The clock only
   runs during travel, transfers and repairs, so they stand still otherwise. A move shows less than one
@@ -60,6 +62,20 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   instead. One close-up to another cross-fades. The picture left is frozen on its last frame, so only
   one is ever rendered (`MapView._views`, `_compose`; `shaders/map_lens.gdshader`). A new run shows the
   system for a moment, then flies to the flagship.
+- **Unexplained lights** (user, 2026-12-24: the map should feel "more open/mysterious/expansive"): 4 regions a run (never Earth) have a light close round the
+  planet with no name, box or list entry; half blink. It can be clicked, travelled to and **searched**:
+  half hold salvage (a reward pick without a fight), half nothing. Then the light is out. Something
+  also drifts past Neptune, against the way everything turns, and is never explained.
+- ~~Unknown contacts and aging reports~~ in other regions (unnamed until visited, convoys gone on arrival;
+  built and removed the same day, user): every place is known from the start.
+- **Quiet screen** (user, same day): names, times and corner ticks show near the mouse and fade away
+  from it (`MapView.FOCUS_NEAR` / `FOCUS_FAR`; ticks keep `REST`); the flagship's region is always
+  named. The ship panel is its header and Integrity until the mouse is over it.
+- **Beyond Neptune** (user, same day): the outer view reaches farther, the debris and survey lines fade
+  into the dark, and there are 3 **outposts** without beam service (seen, not reachable). (The star the
+  Launch is bound for was marked too; removed the same day, user: the Launch isn't on the map.)
+- **Long transfers** (user, same day): the flagship is a spark crossing the empty chart for 4 to 9
+  seconds by the trip's length, names and panels away; a click hurries it.
 - **Corner ticks round everything clickable** (user, 2026-12-24), on the chart and in the regions: grey,
   orange under the mouse (or over its row in the list), and lighter orange for the selected place (`MapView.BRACKET`).
 - **Labels only on a still picture** (user, 2026-12-24: they drifted while zooming): names, times,
@@ -70,7 +86,7 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   periods from Kepler's third law, real axis tilts (Uranus's moons circle nearly upright, Triton
   runs backwards), distances in km in the place's panel. Places circle the planet or a moon closely
   (`body`), or sit on a far synchronous orbit or at a moon's Lagrange point (overview only). Phobos
-  and Deimos are too light to hold anything. In the overview moons, ships and stations are
+  and Deimos are left out (user, 2026-12-24): too light to hold anything, they only gave Mars an overview to click through. In the overview moons, ships and stations are
   marks, larger than life. Real figures are in `SolarMap.REGIONS`.
 - **Travel inside a region** takes the real distance at 1g plus an hour (Earth to the Moon ~4.5 h). It is
   watched in the close-up when both ends circle the same body, else in the overview, and ends in the

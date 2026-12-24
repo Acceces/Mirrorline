@@ -22,16 +22,26 @@ static func body(look: int, a: Color, b: Color, radius: float, seed: float, air 
 	mat.set_shader_parameter("col_b", b)
 	mat.set_shader_parameter("seed", seed)
 	mat.set_shader_parameter("air", air)
-	if look == 1:
-		earth_maps(mat)
 	mi.material_override = mat
 	return mi
 
 
-## Gives a planet shader Earth's real ground (assets/map/, built by tools/earth_maps.py).
-static func earth_maps(mat: ShaderMaterial) -> void:
-	for id: String in ["land", "relief", "lights"]:
-		mat.set_shader_parameter("earth_%s_map" % id, load("res://assets/map/earth_%s.%s" % [id, "png" if id == "relief" else "webp"]))
+## The worlds with real ground (assets/map/, built by tools/planet_maps.py): body id -> the longitude
+## at their prime face. The Moon's near side has to face Earth (SolarMap.turned).
+const REAL_GROUND := {"earth": -98.0, "Moon": 90.0, "mars": -70.0}
+
+
+## Gives a planet shader (map_ground.gdshaderinc) a world's real ground, or none.
+static func real_ground(mat: ShaderMaterial, body_id: String) -> void:
+	mat.set_shader_parameter("real_ground", REAL_GROUND.has(body_id))
+	if not REAL_GROUND.has(body_id):
+		return
+	var at := "res://assets/map/" + body_id.to_lower()
+	mat.set_shader_parameter("prime_lon", REAL_GROUND[body_id])
+	mat.set_shader_parameter("land_map", load(at + "_land.webp"))
+	mat.set_shader_parameter("relief_map", load(at + "_relief.webp"))
+	if body_id == "earth":
+		mat.set_shader_parameter("earth_lights_map", load(at + "_lights.webp"))
 
 
 static func sun(radius: float) -> MeshInstance3D:
@@ -145,7 +155,8 @@ static func _scatter_debris(n: int, r0: float, r1: float, key: int) -> MultiMesh
 		pts.append(Vector3(cos(a) * r, rng.randfn(0.0, 0.5) * high * 0.5, sin(a) * r))
 		var near := exp(-(r - r0) / 30.0)
 		var bright := rng.randf_range(0.22, 0.75) + (1.1 if rng.randf() < 0.06 else 0.0)  # a few catch the Sun
-		var c := Color(0.42, 0.56, 0.66).lerp(Color(1.35, 0.92, 0.58), near) * bright * (0.55 + 0.75 * near)
+		# Dimmer and dimmer towards the edge of the picture: the map fades out, it doesn't end.
+		var c := Color(0.42, 0.56, 0.66).lerp(Color(1.35, 0.92, 0.58), near) * bright * (0.55 + 0.75 * near) * (1.0 - 0.94 * smoothstep(88.0, 132.0, r))
 		cols.append(Color(c.r, c.g, c.b))
 		var big := rng.randf()
 		sizes.append(rng.randf_range(0.05, 0.19) if big < 0.992 else rng.randf_range(0.35, 0.8))
@@ -331,6 +342,19 @@ static func derelict(rng: RandomNumberGenerator) -> Node3D:
 		for i in rng.randi_range(12, 26):
 			pts.append([at + Vector3(rng.randfn(0.0, 0.035), rng.randfn(0.0, 0.012), rng.randfn(0.0, 0.03)), rng.randf_range(0.18, 0.55)])
 	return _cluster(pts, Color(0.95, 0.88, 0.80), rng, [], 1.0)
+
+
+## A light nobody explains: one point, nothing round it.
+static func sight() -> Node3D:
+	var l := MeshInstance3D.new()
+	var m := SphereMesh.new()
+	m.radius = 0.02
+	m.height = 0.04
+	m.radial_segments = 12
+	m.rings = 6
+	l.mesh = m
+	l.material_override = flat(Color(1.5, 1.7, 1.6))
+	return l
 
 
 ## A convoy: a loose file of ships, each a short dart of flakes, the escort leading.

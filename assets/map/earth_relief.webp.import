@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dp1pttk7emt8t"
-path="res://.godot/imported/earth_relief.png-aea8d54d9a9f29bb14f560ec855532ae.ctex"
+uid="uid://dkrky5j4v700l"
+path="res://.godot/imported/earth_relief.webp-be52b33afc769d733035e89229693e3b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/map/earth_relief.png"
-dest_files=["res://.godot/imported/earth_relief.png-aea8d54d9a9f29bb14f560ec855532ae.ctex"]
+source_file="res://assets/map/earth_relief.webp"
+dest_files=["res://.godot/imported/earth_relief.webp-be52b33afc769d733035e89229693e3b.ctex"]
 
 [params]
 

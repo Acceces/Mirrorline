@@ -22,8 +22,9 @@ const REGIONS := [
 		"look": 2, "a": Color("#cbb98f"), "b": Color("#97825a"), "km": 6052, "skim": 1.44, "tilt": 3.0, "sync": 0.0, "reach": 16.0, "moons": []},
 	{"id": "earth", "name": "Earth", "au": 1.0, "days": 365.2, "radius": 1.1, "skills": ["rookie", "regular"], "gear": 2,
 		"look": 1, "a": Color("#1d4258"), "b": Color("#75735a"), "km": 6378, "skim": 1.408, "tilt": 5.0, "sync": 6.61, "reach": 60.3, "moons": [["Moon", 60.3, 0.2727, 3.34, 0, "#a19d95", "#55524d", 0.03]]},
+	# Phobos and Deimos are left out: too light to hold anything, so Mars needs no overview (2026-12-24, user).
 	{"id": "mars", "name": "Mars", "au": 1.52, "days": 687.0, "radius": 0.85, "skills": ["regular", "regular", "veteran"], "gear": 3,
-		"look": 5, "a": Color("#a8714e"), "b": Color("#5e3b2c"), "km": 3396, "skim": 1.67, "tilt": 25.0, "sync": 6.03, "reach": 9.5, "moons": [["Phobos", 2.76, 0.0033, 1.87, 0, "#7d7066", "#40382f", 0.0], ["Deimos", 6.91, 0.0018, 1.47, 0, "#8c7f70", "#51483d", 0.0]]},
+		"look": 5, "a": Color("#a8714e"), "b": Color("#5e3b2c"), "km": 3396, "skim": 1.67, "tilt": 25.0, "sync": 0.0, "reach": 14.0, "moons": []},
 	{"id": "belt", "name": "Asteroid belt", "body": "Ceres", "au": 2.77, "days": 1682.0, "radius": 0.42, "skills": ["regular", "veteran"], "gear": 3,
 		"look": 0, "a": Color("#7d7a74"), "b": Color("#3f3d3a"), "km": 473, "skim": 2.25, "tilt": 4.0, "sync": 1.52, "reach": 14.0, "moons": []},
 	{"id": "jupiter", "name": "Jupiter", "au": 5.2, "days": 4331.0, "radius": 2.3, "skills": ["veteran", "elite"], "gear": 4,
@@ -54,7 +55,8 @@ const NETWORK_NAMES := ["Helion", "Argent", "Morrow", "Sunward", "Calder", "Vant
 ## fleet), "name", "where" (words), "body" (what it circles closely: the region's id or a moon's; ""
 ## for moons and places far out, which belong to the overview), "dist" (its orbit in the radii of the
 ## body it circles), "orbit" (the same, km), "angle", "period" (hours, negative backwards), "lean",
-## and for guarded places "skill", "personality", "gear", "cleared"}.
+## and for guarded places "skill", "personality", "gear", "cleared"}. A "sight" is a
+## light nobody explains: "blink", "salvage", "searched".
 var places: Dictionary = {}
 ## Region id -> its planet's angle at hour 0.
 var _phase: Dictionary = {}
@@ -252,6 +254,23 @@ static func _shuffled(a: Array, rng: RandomNumberGenerator) -> Array:
 		out[i] = out[j]
 		out[j] = t
 	return out
+
+
+## Puts a light nobody explains in some regions (docs/map.md "Unexplained lights"), close round the
+## planet; never where a run starts. Every other one blinks, and half have something to salvage.
+const SIGHTS := 4
+
+
+func add_sights(rng: RandomNumberGenerator) -> void:
+	var ids: Array = _shuffled(REGIONS.map(func(r: Dictionary) -> String: return r["id"]).filter(func(id: String) -> bool: return id != START), rng)
+	for i in SIGHTS:
+		var r := region(ids[i])
+		var b := body(r["id"], r["id"])
+		var lo := 2.6 if r["id"] == "saturn" else 1.7
+		var d := rng.randf_range(lo, float(b["reach"]) * 0.94)
+		(places[r["id"]] as Array).append({"type": "sight", "id": "sight", "name": "Unknown light", "body": r["id"], "where": "%s orbit" % b["name"],
+			"dist": d, "orbit": d * float(b["km"]), "period": float(b["skim"]) * pow(d, 1.5), "lean": lean(r),
+			"angle": _free_angle(places[r["id"]], r["id"], d, rng), "blink": i % 2 == 1, "salvage": rng.randf() < 0.5, "searched": false})
 
 
 static func region(id: String) -> Dictionary:

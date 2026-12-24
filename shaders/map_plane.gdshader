@@ -35,7 +35,7 @@ void fragment() {
 	vec3 col = light * band * (0.070 * exp(-r / 25.0) + 0.013 * exp(-r / 80.0)) * smoothstep(0.0, 17.0, r) * gain;
 
 	// Survey lines, only beyond the planets.
-	float out_k = smoothstep(72.0, 92.0, r) * smoothstep(190.0, 120.0, r);
+	float out_k = smoothstep(72.0, 92.0, r) * smoothstep(128.0, 84.0, r);
 	if (out_k > 0.0) {
 		float grid = max(line(p.x / 12.5, 0.4), line(p.y / 12.5, 0.4));
 		float deg = degrees(a);

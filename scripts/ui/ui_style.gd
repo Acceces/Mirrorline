@@ -156,7 +156,7 @@ static func draw_rule(canvas: CanvasItem, start: Vector2, width: float) -> void:
 
 ## Small spaced caps label (captions, section names).
 static func draw_label(canvas: CanvasItem, baseline: Vector2, text: String, color := TEXT_MUTED, alignment := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, font_size := 10) -> void:
-	canvas.draw_string(label_font(), baseline + Vector2(0, 1), text.to_upper(), alignment, width, font_size, Color(0, 0, 0, 0.35))
+	canvas.draw_string(label_font(), baseline + Vector2(0, 1), text.to_upper(), alignment, width, font_size, Color(0, 0, 0, 0.35 * color.a))
 	canvas.draw_string(label_font(), baseline, text.to_upper(), alignment, width, font_size, color)
 
 

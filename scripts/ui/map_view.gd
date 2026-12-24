@@ -12,6 +12,8 @@ extends Control
 
 signal fight_requested
 signal leave_requested
+## An unexplained light had something to salvage (RunState.offers).
+signal salvage_found
 
 const MARGIN := 16.0
 const SHIP_WIDTH := 300.0
@@ -31,7 +33,11 @@ const MARK_SCALE := 0.55
 const SUN_ENERGY := 2.6
 ## Seconds the clock animation of a move takes: within a region, between regions, docked repair.
 const TRAVEL_TIME := 1.8
+## A transfer takes TRANSFER_TIME and more by its length in days, up to TRANSFER_MOST; a click hurries it.
 const TRANSFER_TIME := 3.0
+const TRANSFER_DAY := 0.4
+const TRANSFER_MOST := 9.0
+const HURRY := 5.0
 const REPAIR_TIME := 1.0
 const PICK_RADIUS := 24.0
 ## The corner ticks round everything that can be clicked, until the mouse is over it.
@@ -46,7 +52,7 @@ const LEAST_ZOOM := 7.0
 ## Seconds a new run shows the system before flying to the flagship.
 const INTRO_WAIT := 0.6
 ## The system chart's two views: what each frames (chart units), and seconds to zoom between them.
-const OUTER_VIEW := 73.0
+const OUTER_VIEW := 84.0
 const INNER_VIEW := 8.2
 const ZOOM_TIME := 0.45
 ## Seconds the labels take to appear once the picture stands still.
@@ -56,8 +62,17 @@ const INNER := "inner"
 ## The inner planets' marks are smaller, or at true distances they would run into each other.
 const INNER_MARK := 0.30
 const SUN_MARK := 0.16
-const MARK_SIZE := {"station": 0.42, "derelict": 0.30, "fleet": 0.38}
-const TYPE_NAMES := {"station": "Station", "moon": "Moon", "derelict": "Derelict network", "fleet": "Convoy"}
+## The outer planets are little more than points of light.
+const OUTER_MARK := 0.30
+## Names and marks are for what the mouse is near (pixels): whole within FOCUS_NEAR of it, gone at
+## FOCUS_FAR, where the corner ticks keep only REST of their strength.
+const FOCUS_NEAR := 70.0
+const FOCUS_FAR := 260.0
+const REST := 0.55
+## Past Neptune: a few outposts no beam goes to, as distance (AU) and angle (degrees).
+const OUTPOSTS := [[43.0, 12.0], [50.0, 166.0], [47.0, 203.0]]
+const MARK_SIZE := {"sight": 0.10, "station": 0.42, "derelict": 0.30, "fleet": 0.38}
+const TYPE_NAMES := {"station": "Station", "moon": "Moon", "derelict": "Derelict network", "fleet": "Convoy", "sight": "Unidentified"}
 
 var run: RunState
 ## Start on the system chart and fly down (a new run), instead of in the flagship's region.
@@ -124,7 +139,12 @@ var _action: Button
 var _action_fn := Callable()
 var _ship_panel: ConsolePanel
 var _ship_bar: Control
+var _ship_details: Control       # the ship panel's lists, shown under the mouse
 var _integrity_shown := 0.0
+var _outposts: Array = []        # {"name", "au", "at" (chart units)}
+var _wanderer: Node3D            # something moving past Neptune
+var _hurry := false              # a click hurries the transfer under way
+var _clock := 0.0                # seconds, for blinking lights
 var _confirm: Control
 
 
@@ -273,6 +293,7 @@ func _build_world() -> void:
 		var holder := Node3D.new()
 		var look := int(r["look"])
 		var b := MapModels.body(0 if look == 5 else look, r["a"], r["b"], _mark(r), rng.randf() * 40.0, 0.0 if look == 0 else 0.9)
+		MapModels.real_ground(b.material_override, r["id"])
 		# Seen from above, so the poles lean up the screen or every planet would show its cap.
 		var pole := Vector3(-0.6, 0, 0.12)
 		holder.add_child(b)
@@ -281,12 +302,30 @@ func _build_world() -> void:
 			var rg := MapModels.rings(_mark(r))
 			rg.rotation = pole
 			holder.add_child(rg)
+		if not SolarMap.is_inner(r["id"]):
+			# Small enough to be a light more than a ball.
+			var spark := MapModels.sun(_mark(r) * 0.62)
+			spark.material_override = MapModels.flat((r["a"] as Color).lightened(0.25) * 1.5)
+			spark.position = Vector3(0, sin(PITCH), cos(PITCH)) * _mark(r)
+			holder.add_child(spark)
 		b.rotation = pole
 		b.set_meta("pole", b.basis)
 		_system_root.add_child(holder)
 		_bodies[r["id"]] = holder
 	_debris = MapModels.debris(30000, 75.0, 158.0, run.seed)
 	_system_root.add_child(_debris)
+	var names := SolarMap.STATION_NAMES.duplicate()
+	for o: Array in OUTPOSTS:
+		var au := float(o[0]) + rng.randf_range(-2.0, 2.0)
+		var way := deg_to_rad(float(o[1]) + rng.randf_range(-7.0, 7.0))
+		var dot := MapModels.sun(0.16)
+		dot.material_override = MapModels.flat(Color(0.75, 0.62, 0.45))
+		dot.position = Vector3(cos(way), 0, -sin(way)) * au * SolarMap.AU_UNITS
+		_system_root.add_child(dot)
+		_outposts.append({"name": "%s Outpost" % names.pop_at(rng.randi() % names.size()), "au": au, "at": dot.position})
+	_wanderer = MapModels.sun(0.15)
+	_wanderer.material_override = MapModels.flat(Color.BLACK)
+	_system_root.add_child(_wanderer)
 	var sheet := MeshInstance3D.new()
 	sheet.mesh = PlaneMesh.new()
 	(sheet.mesh as PlaneMesh).size = Vector2(400, 400)
@@ -389,8 +428,7 @@ func _open_region(id: String, body := "") -> void:
 	for kv: Array in [["kind", b["look"]], ["col_a", b["a"]], ["col_b", b["b"]], ["seed", rng.randf() * 60.0], ["air", b["air"]],
 			["center", Vector2(0, REGION_DROP / REGION_HALF)], ["radius", disc], ["rings", b["id"] == "saturn"], ["axis_n", _cam_region.basis.inverse() * (SolarMap.lean(r) * Vector3.UP)]]:
 		m.set_shader_parameter(kv[0], kv[1])
-	if int(b["look"]) == 1:
-		MapModels.earth_maps(m)
+	MapModels.real_ground(m, b["id"])
 	# At the Sun the light comes from the middle; anywhere else _aim_sun sets it, below.
 	_light.visible = id != "sun"
 	if id == "sun":
@@ -404,6 +442,10 @@ func _open_region(id: String, body := "") -> void:
 	for p: Dictionary in run.map.places[id]:
 		if not _in_picture(p):
 			continue
+		if p["type"] == "sight":
+			_place_nodes[p["id"]] = MapModels.sight()  # no orbit drawn, no label: only the light
+			_region_root.add_child(_place_nodes[p["id"]])
+			continue
 		var line := MapModels.orbit(float(p["orbit"]) * _scale, Color(0.62, 0.74, 0.80, 0.075))
 		line.basis = p["lean"]
 		_region_root.add_child(line)
@@ -414,6 +456,7 @@ func _open_region(id: String, body := "") -> void:
 			"moon":
 				var w := SolarMap.body(id, p["id"])
 				model = MapModels.body(0 if int(w["look"]) == 5 else int(w["look"]), w["a"], w["b"], _drawn_radius(p), rng.randf() * 40.0)
+				MapModels.real_ground((model as MeshInstance3D).material_override, p["id"])
 			"station":
 				model = MapModels.station(rng)
 			"derelict":
@@ -432,11 +475,9 @@ func _open_region(id: String, body := "") -> void:
 
 
 ## Whether a place has a mark of its own in the picture shown: in the overview the moons and what is
-## far out, in a close-up what circles that body (a planet's nearest moons too).
+## far out, in a close-up what circles that body.
 func _in_picture(p: Dictionary) -> bool:
-	if p["body"] != _body:
-		return p["type"] == "moon" and _body == _view and float(p["dist"]) <= float(SolarMap.body(_view, _view)["reach"])
-	return true
+	return p["body"] == _body
 
 
 ## Lights the region picture from where the Sun really is, seen from its planet (2026-12-24, user;
@@ -475,6 +516,7 @@ func _aim_sun() -> void:
 
 
 func _process(delta: float) -> void:
+	_clock += delta
 	_step_camera(delta)
 	_step_dive(delta)
 	_step_move(delta)
@@ -483,6 +525,7 @@ func _process(delta: float) -> void:
 	_fit_resolution()
 	_hover = _pick(get_local_mouse_position()) if _over_map() and _move.is_empty() and _confirm == null else ""
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _hover != "" else Control.CURSOR_ARROW
+	_step_panels(delta)
 	_overlay.queue_redraw()
 	if _integrity_shown != run.integrity:  # a repair changes it while the panel is up
 		_integrity_shown = run.integrity
@@ -490,6 +533,21 @@ func _process(delta: float) -> void:
 		_ship_panel.tag_color = UiStyle.health_color(run.integrity)
 		_ship_panel.queue_redraw()
 		_ship_bar.queue_redraw()
+
+
+## The ship panel is its header and Integrity until the mouse is over it; a transfer has the screen to
+## itself.
+func _step_panels(delta: float) -> void:
+	var alone: bool = _move.get("kind", "") == "transfer" or _transfer_to != ""
+	_ship_panel.modulate.a = move_toward(_ship_panel.modulate.a, 0.0 if alone else 1.0, delta / 0.25)
+	_ship_panel.visible = _ship_panel.modulate.a > 0.0
+	var open: bool = _ship_panel.visible and not alone and _confirm == null and _ship_panel.get_global_rect().has_point(get_global_mouse_position())
+	if open != _ship_details.visible:
+		_ship_details.visible = open
+		_ship_details.modulate.a = 0.0
+		_ship_panel.update_minimum_size()
+		_ship_panel.reset_size.call_deferred()
+	_ship_details.modulate.a = move_toward(_ship_details.modulate.a, 1.0, delta / 0.15)
 
 
 func _step_camera(delta: float) -> void:
@@ -507,7 +565,8 @@ func _step_camera(delta: float) -> void:
 	if _layer == 0.0 and _transfer_to != "":
 		var id := _transfer_to
 		_transfer_to = ""
-		_begin_move("transfer", id, run.hours_to_region(id), TRANSFER_TIME)
+		var hours := run.hours_to_region(id)
+		_begin_move("transfer", id, hours, minf(TRANSFER_TIME + hours / 24.0 * TRANSFER_DAY, TRANSFER_MOST))
 
 
 ## Opening a picture takes a moment: the motion waits for it and never skips ahead.
@@ -530,13 +589,14 @@ func _step_dive(delta: float) -> void:
 func _step_move(delta: float) -> void:
 	if _move.is_empty():
 		return
-	_move["t"] = minf(float(_move["t"]) + delta / float(_move["time"]), 1.0)
+	_move["t"] = minf(float(_move["t"]) + delta * (HURRY if _hurry else 1.0) / float(_move["time"]), 1.0)
 	var end := float(_move["from"]) + float(_move["hours"])
 	run.hours = lerpf(float(_move["from"]), end, smoothstep(0.0, 1.0, float(_move["t"])))
 	if float(_move["t"]) < 1.0:
 		return
 	var m := _move
 	_move = {}
+	_hurry = false
 	match String(m["kind"]):
 		"travel":
 			run.arrive_place(m["id"], end)
@@ -562,7 +622,9 @@ func _place_all(delta: float) -> void:
 			continue
 		var n: Node3D = _place_nodes[p["id"]]
 		n.position = _spot(p)
-		if p["type"] == "station":
+		if p["type"] == "sight":
+			_glimmer(n, p)
+		elif p["type"] == "station":
 			(n.get_child(0) as Node3D).rotate_object_local(Vector3.UP, delta * 0.1)
 		elif p["type"] == "moon":
 			n.basis = (p["lean"] as Basis) * Basis(Vector3.UP, run.map.turned(_view, p["id"], run.hours))
@@ -572,6 +634,10 @@ func _place_all(delta: float) -> void:
 	_spin += delta * 0.006
 	_plane.set_shader_parameter("turn", _spin + TAU * run.hours / (24.0 * 25.0))
 	_debris.rotation.y = _spin * 0.12
+	# Something crosses the dark past Neptune against the way everything turns, fading in and out.
+	var far := 2.0 + float(run.seed % 61) * 0.1 - _spin * 0.35 - run.hours * 0.0007
+	_wanderer.position = Vector3(cos(far) * 112.0, 0, -sin(far) * 92.0)
+	((_wanderer as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(0.5, 0.75, 0.8) * maxf(sin(_clock * 0.19 + run.seed), 0.0) * 1.2
 	_place_flagship()
 	if _layer > 0.0:
 		_aim_sun()
@@ -583,6 +649,16 @@ func _place_all(delta: float) -> void:
 	eye.transform = c.transform
 	eye.v_offset = c.v_offset
 	_compose()
+
+
+## An unexplained light: some burn steadily, some blink in no rhythm; one that was searched is out.
+func _glimmer(n: Node3D, p: Dictionary) -> void:
+	var k := 0.8 + 0.2 * sin(_clock * 0.7)
+	if bool(p["blink"]):
+		var beat := int(_clock * 3.0)
+		k = 1.0 if hash([beat, run.seed]) % 5 == 0 or hash([beat / 7, run.seed]) % 6 == 0 else 0.12
+	n.visible = not bool(p["searched"])
+	((n as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(1.5, 1.7, 1.6) * k
 
 
 ## How far a world has turned. While a move runs the clock, whole turns are left out: Jupiter would
@@ -782,7 +858,7 @@ func _unit_px(world: Vector3, region := false) -> float:
 
 ## The outer planets' marks keep their size on the screen while the chart zooms in.
 func _mark_scale(id: String) -> float:
-	return 1.0 if SolarMap.is_inner(id) else _reach(_ease(_zoom)) / OUTER_VIEW
+	return 1.0 if SolarMap.is_inner(id) else OUTER_MARK * _reach(_ease(_zoom)) / OUTER_VIEW
 
 
 ## Where a region is on the system chart, on the screen, and its mark's radius there. INNER is the
@@ -797,7 +873,7 @@ func _chart_radius(id: String) -> float:
 	var w: Vector3 = (_bodies[id] as Node3D).position
 	if id == "sun":
 		return 0.72 * _unit_px(w)  # its swarm
-	return maxf(_mark(SolarMap.region(id)) * _mark_scale(id) * _unit_px(w), 5.0) * (1.6 if id == "saturn" else 1.0)
+	return maxf(_mark(SolarMap.region(id)) * _mark_scale(id) * _unit_px(w), 6.0) * (1.6 if id == "saturn" else 1.0)
 
 
 ## What can be clicked in the system chart's view: the outer planets and the inner system as one, or
@@ -841,7 +917,7 @@ func _pick(at: Vector2) -> String:
 	var best := ""
 	var best_d := INF
 	if _in_region():
-		for p: Dictionary in _marks():
+		for p: Dictionary in _marks() + _lights():
 			var d := _screen(_spot(p), true).distance_to(at)
 			if d < maxf(PICK_RADIUS, _drawn_radius(p) * _unit_px(_spot(p), true) + 6.0) and d < best_d:
 				best_d = d
@@ -861,7 +937,12 @@ func _pick(at: Vector2) -> String:
 ## The open region's places that exist (a beaten convoy is gone unless the flagship is still there).
 func _shown_places() -> Array:
 	return (run.map.places[_view] as Array).filter(func(p: Dictionary) -> bool:
-		return p["type"] != "fleet" or SolarMap.guarded(p) or (_view == run.region and p["id"] == run.place))
+		return p["type"] != "sight" and (p["type"] != "fleet" or SolarMap.guarded(p) or (_view == run.region and p["id"] == run.place)))
+
+
+## Unexplained lights in this picture: they can be clicked, but nothing points them out.
+func _lights() -> Array:
+	return (run.map.places[_view] as Array).filter(func(p: Dictionary) -> bool: return p["type"] == "sight" and _in_picture(p) and not bool(p["searched"]))
 
 
 ## Those of them with a mark of their own in this picture.
@@ -884,6 +965,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _click(at: Vector2) -> void:
+	_hurry = _hurry or _move.get("kind", "") == "transfer"
 	if busy():
 		return
 	var id := _pick(at)
@@ -978,12 +1060,11 @@ func show_body(id: String) -> void:
 	if id == _body or not _dive.is_empty():
 		return
 	var from := _body
-	var p := run.map.place(_view, id)
 	var r := _centre_px()
 	var way := 0
 	if id == "":
 		way = -1
-	elif from == "" or (not p.is_empty() and _in_picture(p)):
+	elif from == "":
 		way = 1
 	if way > 0:
 		_match = {"mark": _body_at(id)}
@@ -1072,6 +1153,12 @@ func _ship_list() -> VBoxContainer:
 	bar.draw.connect(func() -> void: UiStyle.draw_bar(bar, Rect2(Vector2.ZERO, bar.size), run.integrity, UiStyle.health_color(run.integrity)))
 	v.add_child(bar)
 	_ship_bar = bar
+	var all := v
+	v = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	v.visible = false
+	all.add_child(v)
+	_ship_details = v
 	var hull := GameDB.get_hull(String(run.ship["hull"]))
 	v.add_child(ConsoleSection.new("Hardpoints"))
 	for hp: Dictionary in hull.hardpoints:
@@ -1091,7 +1178,7 @@ func _ship_list() -> VBoxContainer:
 		v.add_child(_line(String(Ability.DEFS[id]["name"]), "", RewardView.gear_tooltip(id)))
 	for k in hull.gear_slots - gear.size():
 		v.add_child(_line("Empty", "", "", true))
-	return v
+	return all
 
 
 func _line(text: String, caption: String, tooltip := "", faint := false) -> Control:
@@ -1181,10 +1268,14 @@ func _place_panel(p: Dictionary) -> ConsolePanel:
 		v.add_child(_line(skill.display_name, "Skill"))
 	elif p.has("skill"):
 		v.add_child(_line("Cleared", "", "", true))
+	elif p["type"] == "sight" and bool(p["searched"]):
+		v.add_child(_line("Salvaged" if bool(p["salvage"]) else "Nothing there", "", "", true))
 	if here:
 		if SolarMap.guarded(p):
 			_add_action(v, "Engage", "", func() -> void: fight_requested.emit())
 			UiStyle.make_red(_action, self)
+		elif p["type"] == "sight" and not bool(p["searched"]):
+			_add_action(v, "Search", "", _search)
 		elif run.can_repair():
 			_add_action(v, "Repair to 100%", SolarMap.fmt_hours(run.repair_hours()), _repair)
 	elif _view == run.region:
@@ -1202,6 +1293,13 @@ func _add_action(v: VBoxContainer, text: String, cost: String, fn: Callable) -> 
 	_action.pressed.connect(func() -> void: act())
 	_action_fn = fn
 	v.add_child(_action)
+
+
+func _search() -> void:
+	if run.search():
+		salvage_found.emit()
+		return
+	_refresh_info()
 
 
 func _place_color(p: Dictionary) -> Color:
@@ -1274,6 +1372,7 @@ func _draw_overlay() -> void:
 			_draw_places(c, _labels)
 	if _move.get("kind", "") == "transfer":
 		_draw_transfer(c)
+		UiStyle.draw_label(c, Vector2(MARGIN, size.y - MARGIN), "Click  |  Hurry", UiStyle.TEXT_FAINT)
 	_draw_clock(c)
 	# Where we are and how to go back, bottom left.
 	if busy():
@@ -1300,6 +1399,9 @@ func _draw_clock(c: Control) -> void:
 func _draw_regions(c: Control, a: float) -> void:
 	if _zoom < 0.5:
 		_draw_survey(c, a)
+		_draw_far(c, a)
+	if _move.get("kind", "") == "transfer":
+		return  # alone in the dark
 	var marks := _chart_marks()
 	var ship_at := INNER if _zoom_to < 0.5 and SolarMap.is_inner(run.region) else run.region
 	# Labels: under the planet, or the first side clear of the other planets and labels.
@@ -1315,6 +1417,7 @@ func _draw_regions(c: Control, a: float) -> void:
 		var rad := _chart_radius(id)
 		var here: bool = id == ship_at and _move.get("kind", "") != "transfer"
 		var hot := id == _hover
+		var near := 1.0 if hot else _focus(at, rad)
 		var w := maxf(UiStyle.text_width(name, 12) * 1.25 + 6.0, 60.0)
 		var gap := 6.0 + (12.0 if here else 0.0)
 		var spots: Array = [Rect2(at.x - w * 0.5, at.y + rad + 12.0, w, 30.0), Rect2(at.x - w * 0.5, at.y - rad - gap - 36.0, w, 30.0),
@@ -1326,13 +1429,28 @@ func _draw_regions(c: Control, a: float) -> void:
 				box = s
 				break
 		taken.append(box)
-		UiStyle.draw_title(c, box.position + Vector2(-40, 13), name, Color(UiStyle.ACCENT_TEXT if hot else UiStyle.TEXT, a), HORIZONTAL_ALIGNMENT_CENTER, w + 80.0, 12)
+		UiStyle.draw_title(c, box.position + Vector2(-40, 13), name, Color(UiStyle.ACCENT_TEXT if hot else UiStyle.TEXT, a * (1.0 if here else near)), HORIZONTAL_ALIGNMENT_CENTER, w + 80.0, 12)
 		if here:
 			UiStyle.draw_label(c, box.position + Vector2(-40, 27), "Flagship", Color(UiStyle.GOOD, a), HORIZONTAL_ALIGNMENT_CENTER, w + 80.0, 9)
 			_draw_flag_mark(c, at + Vector2(0, -rad - 9.0), a)
 		elif _move.is_empty() and id != INNER:
-			UiStyle.draw_label(c, box.position + Vector2(-40, 27), SolarMap.fmt_hours(run.hours_to_region(id)), Color(UiStyle.TEXT, 0.8 * a), HORIZONTAL_ALIGNMENT_CENTER, w + 80.0, 9)
-		_draw_bracket(c, at, rad + 8.0, Color(UiStyle.ACCENT if hot else BRACKET, a))
+			UiStyle.draw_label(c, box.position + Vector2(-40, 27), SolarMap.fmt_hours(run.hours_to_region(id)), Color(UiStyle.TEXT, 0.8 * a * near * near), HORIZONTAL_ALIGNMENT_CENTER, w + 80.0, 9)
+		_draw_bracket(c, at, rad + 8.0, Color(UiStyle.ACCENT if hot else BRACKET, a * (1.0 if hot else BRACKET.a * lerpf(REST, 1.0, near))))
+
+
+## How near the mouse is to something `rad` wide on the screen: 1 at it, 0 far off.
+func _focus(at: Vector2, rad := 0.0) -> float:
+	return smoothstep(FOCUS_FAR, FOCUS_NEAR, get_local_mouse_position().distance_to(at) - rad)
+
+
+## Past Neptune: the outposts, named only near the mouse.
+func _draw_far(c: Control, a: float) -> void:
+	for o: Dictionary in _outposts:
+		var at := _screen(o["at"])
+		var k := _focus(at) * a
+		UiStyle.draw_text(c, at + Vector2(12, -2), o["name"], Color(UiStyle.TEXT_MUTED, k), 12)
+		UiStyle.draw_label(c, at + Vector2(12, 11), "%d AU  |  No beam service" % roundi(o["au"]), Color(UiStyle.TEXT_MUTED, 0.8 * k), HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
+
 
 
 func _draw_places(c: Control, a: float) -> void:
@@ -1342,7 +1460,7 @@ func _draw_places(c: Control, a: float) -> void:
 		lit = hov.get_meta("place")
 	var hub := _screen(Vector3.ZERO, true)
 	for p: Dictionary in _marks():
-		_draw_trail(c, p, a)
+		_draw_trail(c, p, a * lerpf(0.4, 1.0, 1.0 if p["id"] == lit else _focus(_screen(_spot(p), true))))
 	var taken: Array[Rect2] = []
 	if _flagship.visible:
 		var fr := 0.12 * _unit_px(_flagship.position, true)
@@ -1366,6 +1484,8 @@ func _draw_places(c: Control, a: float) -> void:
 		var hot: bool = p["id"] == lit
 		var chosen: bool = p["id"] == chosen_id
 		var ticks: Array = _shown_places().filter(func(o: Dictionary) -> bool: return o["body"] == p["id"]) if _body == "" else []
+		var near := 1.0 if hot or chosen else _focus(at, rad)
+		var words := a * near
 		var col := UiStyle.ACCENT_TEXT if hot or chosen else (UiStyle.HOSTILE.lightened(0.15) if SolarMap.guarded(p) else UiStyle.TEXT)
 		# Label on the side away from the planet, or the first side clear of the others.
 		var w := UiStyle.text_width(p["name"], 13)
@@ -1384,14 +1504,17 @@ func _draw_places(c: Control, a: float) -> void:
 		var align := HORIZONTAL_ALIGNMENT_LEFT if box == right else (HORIZONTAL_ALIGNMENT_RIGHT if box == left else HORIZONTAL_ALIGNMENT_CENTER)
 		var tx := box.position.x - (60.0 if align == HORIZONTAL_ALIGNMENT_RIGHT else (30.0 if align == HORIZONTAL_ALIGNMENT_CENTER else 0.0))
 		var tw := w + 60.0
-		c.draw_rect(box.grow_individual(6.0, 3.0, 6.0, 3.0 if _place_tag(p) != "" or not ticks.is_empty() else -9.0), Color(0.01, 0.016, 0.02, 0.45 * a), true)
-		UiStyle.draw_text(c, Vector2(tx, box.position.y + 13.0), p["name"], Color(col, a), 13, align, tw)
-		UiStyle.draw_label(c, Vector2(tx, box.position.y + 26.0), _place_tag(p), Color(UiStyle.TEXT_MUTED, a), align, tw, 9)
+		c.draw_rect(box.grow_individual(6.0, 3.0, 6.0, 3.0 if _place_tag(p) != "" or not ticks.is_empty() else -9.0), Color(0.01, 0.016, 0.02, 0.45 * words), true)
+		UiStyle.draw_text(c, Vector2(tx, box.position.y + 13.0), p["name"], Color(col, words), 13, align, tw)
+		UiStyle.draw_label(c, Vector2(tx, box.position.y + 26.0), _place_tag(p), Color(UiStyle.TEXT_MUTED, words), align, tw, 9)
 		var row := ticks.size() * 9.0 - 4.0
 		var x := box.position.x + (0.0 if align == HORIZONTAL_ALIGNMENT_LEFT else (w - row if align == HORIZONTAL_ALIGNMENT_RIGHT else (w - row) * 0.5))
 		for i in ticks.size():
-			c.draw_rect(Rect2(x + i * 9.0, box.position.y + 20.0, 5, 5), Color(_place_color(ticks[i]), a), true)
-		_draw_bracket(c, at, rad + 7.0, Color(UiStyle.ACCENT if hot else (UiStyle.ACCENT_TEXT if chosen else BRACKET), a))
+			c.draw_rect(Rect2(x + i * 9.0, box.position.y + 20.0, 5, 5), Color(_place_color(ticks[i]), words), true)
+		_draw_bracket(c, at, rad + 7.0, Color(UiStyle.ACCENT if hot else (UiStyle.ACCENT_TEXT if chosen else BRACKET), a if hot or chosen else a * BRACKET.a * lerpf(REST, 1.0, near)))
+	for p: Dictionary in _lights():
+		if p["id"] == _selected:
+			_draw_bracket(c, _screen(_spot(p), true), 15.0, Color(UiStyle.ACCENT_TEXT, a))
 	if _flagship.visible:
 		var f := _screen(_flagship.position, true)
 		_draw_flag_mark(c, f + Vector2(0, -13.0), a)
@@ -1435,8 +1558,16 @@ func _draw_trail(c: Control, p: Dictionary, a: float) -> void:
 ## The transfer: the flagship and the course ahead.
 func _draw_transfer(c: Control) -> void:
 	var at := _screen(_flagship_pos())
-	c.draw_dashed_line(at, _screen(_move_target()), Color(UiStyle.GOOD, 0.8), 1.0, 6.0)
-	_draw_flag_mark(c, at, 1.0)
+	var to := _screen(_move_target())
+	var from := _screen(_move["start"])
+	c.draw_line(at, to, Color(UiStyle.GOOD, 0.13), 1.0, true)
+	# A spark, with a short wake as long as it is fast.
+	var fast := sin(PI * float(_move["t"]))
+	var wake := (from - at).limit_length(70.0 * fast)
+	for i in 14:
+		c.draw_line(at + wake * i / 14.0, at + wake * (i + 1) / 14.0, Color(MapModels.COLD, 0.55 * pow(1.0 - i / 14.0, 2.0)), 1.5, true)
+	c.draw_circle(at, 5.0, Color(MapModels.COLD, 0.10), true, -1.0, true)
+	c.draw_circle(at, 1.7, Color(0.92, 0.97, 1.0), true, -1.0, true)
 
 
 func _draw_flag_mark(c: Control, at: Vector2, a: float) -> void:

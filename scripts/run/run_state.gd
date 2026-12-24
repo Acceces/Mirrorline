@@ -48,7 +48,23 @@ static func create(p_seed: int) -> RunState:
 		"armour_thickness": 0}
 	r.map = SolarMap.create(r.rng)
 	r.place = r.map.arrival(r.region)
+	# Its own generator, so the map's other rolls don't depend on it.
+	var lights := RandomNumberGenerator.new()
+	lights.seed = hash([p_seed, "lights"])
+	r.map.add_sights(lights)
 	return r
+
+
+## Goes through an unexplained light: true if there was something to salvage (then `offers` has it).
+## Either way the light is out afterwards.
+func search() -> bool:
+	var p := here()
+	if p.get("type", "") != "sight" or bool(p["searched"]):
+		return false
+	p["searched"] = true
+	if bool(p["salvage"]):
+		_roll_offers()
+	return bool(p["salvage"])
 
 
 func here() -> Dictionary:
