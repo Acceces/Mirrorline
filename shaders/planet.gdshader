@@ -4,6 +4,7 @@ render_mode unshaded;
 // hard terminator and a thin lit rim. Unshaded so every body gets its own light direction.
 
 #include "res://shaders/map_noise.gdshaderinc"
+#include "res://shaders/map_shape.gdshaderinc"
 #include "res://shaders/map_ground.gdshaderinc"
 #include "res://shaders/map_earth.gdshaderinc"
 
@@ -26,6 +27,8 @@ float relief(vec3 p) {
 
 void vertex() {
 	obj = normalize(VERTEX);
+	VERTEX = obj * axes * (1.0 + lump(obj));
+	NORMAL = shape_normal(obj);
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	center = MODEL_MATRIX[3].xyz;

@@ -14,7 +14,7 @@ Code: `scripts/run/run_state.gd` (`RunState`), `scripts/run/solar_map.gd` (`Sola
 ## Flow
 Main menu **NEW GAME** -> map -> travel to a guarded place -> ENGAGE -> duel -> (win) reward -> map.
 A lost duel, or one aborted from the pause menu ("Abort (ends the run)"), ends the run ("RUN
-LOST"). Esc on the system chart asks before abandoning the run (it isn't saved). Watching a replay
+LOST"). Esc on the outer system asks before abandoning the run (it isn't saved). Watching a replay
 after a duel works as usual: the fight is settled when the replay starts.
 
 - Opponents are rolled per place from the region's `skills` and carry its `gear` count

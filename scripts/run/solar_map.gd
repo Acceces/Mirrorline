@@ -22,9 +22,9 @@ const REGIONS := [
 		"look": 2, "a": Color("#cbb98f"), "b": Color("#97825a"), "km": 6052, "skim": 1.44, "tilt": 3.0, "sync": 0.0, "reach": 16.0, "moons": []},
 	{"id": "earth", "name": "Earth", "au": 1.0, "days": 365.2, "radius": 1.1, "skills": ["rookie", "regular"], "gear": 2,
 		"look": 1, "a": Color("#1d4258"), "b": Color("#75735a"), "km": 6378, "skim": 1.408, "tilt": 5.0, "sync": 6.61, "reach": 60.3, "moons": [["Moon", 60.3, 0.2727, 3.34, 0, "#a19d95", "#55524d", 0.03]]},
-	# Phobos and Deimos are left out: too light to hold anything, so Mars needs no overview (2026-12-24, user).
+	# "one_view": its moons circle in the planet's own close-up instead of an overview to click through (2026-12-25, user).
 	{"id": "mars", "name": "Mars", "au": 1.52, "days": 687.0, "radius": 0.85, "skills": ["regular", "regular", "veteran"], "gear": 3,
-		"look": 5, "a": Color("#a8714e"), "b": Color("#5e3b2c"), "km": 3396, "skim": 1.67, "tilt": 25.0, "sync": 0.0, "reach": 14.0, "moons": []},
+		"look": 5, "a": Color("#a8714e"), "b": Color("#5e3b2c"), "km": 3396, "skim": 1.67, "tilt": 25.0, "sync": 0.0, "reach": 7.3, "one_view": true, "moons": [["Phobos", 2.76, 0.00332, 1.88, 0, "#7d6f66", "#453c37", 0.0], ["Deimos", 6.91, 0.00183, 1.47, 0, "#8a7a6c", "#51463e", 0.0]]},
 	{"id": "belt", "name": "Asteroid belt", "body": "Ceres", "au": 2.77, "days": 1682.0, "radius": 0.42, "skills": ["regular", "veteran"], "gear": 3,
 		"look": 0, "a": Color("#7d7a74"), "b": Color("#3f3d3a"), "km": 473, "skim": 2.25, "tilt": 4.0, "sync": 1.52, "reach": 14.0, "moons": []},
 	{"id": "jupiter", "name": "Jupiter", "au": 5.2, "days": 4331.0, "radius": 2.3, "skills": ["veteran", "elite"], "gear": 4,
@@ -96,9 +96,9 @@ const OUTER := 4.7
 const TALL := 3.6
 ## The map cameras' angle above the planets' plane (MapView).
 const VIEW_PITCH := deg_to_rad(50.0)
-## How far a body's close-up reaches, in its radii (Saturn's rings and the Sun's swarm need more).
+## How far a body's close-up reaches, in its radii (Saturn's rings, the Sun's swarm and Mars's moons need more).
 const CLOSE_REACH := 3.0
-const CLOSE_REACHES := {"saturn": 3.4, "sun": 4.5}
+const CLOSE_REACHES := {"saturn": 3.4, "sun": 4.5, "mars": 7.3}
 
 
 ## How large a region's outermost orbit is drawn: a leaning one can stand taller than a flat one.
@@ -134,9 +134,26 @@ static func body(region_id: String, body_id: String) -> Dictionary:
 	return {}
 
 
+## The regions whose worlds show city lights at night (Earth has a map of its own).
+const SETTLED := ["mercury", "earth", "mars", "belt", "jupiter", "saturn"]
+
+
+## Worlds as settled as another region's moons (2026-12-25, user).
+const TOWNS_LIKE := {"Ganymede": "saturn", "Callisto": "saturn", "Phobos": "jupiter", "Deimos": "jupiter"}
+
+
+## How settled a world is, for its city lights: 1 on Mercury, as many as Earth has, thinning with
+## the distance from Sol to barely any on Saturn's moons (2026-12-25, user).
+static func town_lights(region_id: String, body_id: String) -> float:
+	if not region_id in SETTLED or body_id in ["earth", "jupiter", "saturn"]:
+		return 0.0
+	return exp(-0.38 * (float(region(TOWNS_LIKE.get(body_id, region_id))["au"]) - 0.39))
+
+
 ## Whether a region opens on an overview of several worlds; one with a single world has only its close-up.
 static func has_overview(region_id: String) -> bool:
-	return not (region(region_id)["moons"] as Array).is_empty()
+	var r := region(region_id)
+	return not (r["moons"] as Array).is_empty() and not r.get("one_view", false)
 
 
 ## Chart units per km in a region's picture: the overview (`body_id` "") or a body's close-up. One
@@ -159,12 +176,13 @@ static func home(p: Dictionary) -> String:
 static func _place(list: Array, r: Dictionary, rng: RandomNumberGenerator) -> void:
 	var worlds := bodies(r["id"])
 	var spots: Array = []
+	var wide := has_overview(r["id"])
 	for m: Dictionary in list:
 		if m["type"] == "moon":
 			m["id"] = m["name"]
-			m["body"] = ""
+			m["body"] = "" if wide else String(r["id"])
 			m["where"] = "Moon of %s" % r["name"]
-			m["angle"] = _free_angle(list, "", float(m["dist"]), rng)
+			m["angle"] = _free_angle(list, m["body"], float(m["dist"]), rng)
 	var rest := list.filter(func(p: Dictionary) -> bool: return p["type"] != "moon")
 	var sync := float(r["sync"])
 	for b: Dictionary in worlds:
@@ -173,7 +191,7 @@ static func _place(list: Array, r: Dictionary, rng: RandomNumberGenerator) -> vo
 			continue  # too light to hold anything in orbit
 		# Clear of the ground, and of Saturn's rings.
 		var lo := 2.55 if b["id"] == "saturn" else 1.55
-		var n := rest.size() if worlds.size() == 1 else (3 if main else 2)
+		var n := rest.size() if not wide else (3 if main else 2)
 		var near: Array = []
 		for i in n:
 			near.append({"body": b["id"], "dist": lerpf(lo, float(b["reach"]) * 0.96, (float(i) + rng.randf_range(0.15, 0.85)) / n),
@@ -187,7 +205,7 @@ static func _place(list: Array, r: Dictionary, rng: RandomNumberGenerator) -> vo
 				near[0] = at
 		spots.append_array(near)
 	for m: Dictionary in list:
-		if m["type"] == "moon" and absf(float(m["dist"])) > 4.0:
+		if wide and m["type"] == "moon" and absf(float(m["dist"])) > 4.0:
 			var side := 1.0 if rng.randf() < 0.5 else -1.0
 			spots.append({"body": "", "dist": m["dist"], "angle": float(m["angle"]) + side * signf(float(m["dist"])) * PI / 3.0,
 				"where": "%s L%d" % [m["name"], 4 if side > 0.0 else 5]})

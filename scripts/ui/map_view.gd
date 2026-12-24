@@ -36,6 +36,8 @@ const TRANSFER_TIME := 3.0
 const TRANSFER_DAY := 0.28
 const TRANSFER_MOST := 9.0
 const HURRY := 5.0
+## Wheel notches closer together than this (ms) are one turn.
+const WHEEL_GAP := 180
 const REPAIR_TIME := 1.0
 const PICK_RADIUS := 24.0
 ## The corner ticks round everything that can be clicked, until the mouse is over it.
@@ -119,6 +121,7 @@ var _layer := 0.0
 ## The system chart: 0 the outer view, 1 the inner one, and where it is heading.
 var _zoom := 0.0
 var _zoom_to := 0.0
+var _wheeled := -10000  # when the wheel last turned, ms
 ## How visible the labels and marks over the map are: none while the picture moves, or they would
 ## drift across the screen with it; they come back once it stands still.
 var _labels := 0.0
@@ -290,6 +293,7 @@ func _build_world() -> void:
 		var look := int(r["look"])
 		var b := MapModels.body(0 if look == 5 else look, r["a"], r["b"], _mark(r), rng.randf() * 40.0, 0.0 if look == 0 else 0.9)
 		MapModels.real_ground(b.material_override, r["id"])
+		MapModels.shape(b.material_override, r["id"])
 		# Seen from above, so the poles lean up the screen or every planet would show its cap.
 		var pole := Vector3(-0.6, 0, 0.12)
 		holder.add_child(b)
@@ -413,7 +417,6 @@ func _open_region(id: String, body := "") -> void:
 	_centre_r = float(b["km"]) * _scale
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([run.seed, "look", id, b["id"]])
-	_planet.scale = Vector3.ONE * _centre_r * 0.99
 	# The camera sees a ball this near a touch larger than its radius.
 	var far := REGION_HALF / tan(deg_to_rad(FOV * 0.5))
 	var disc := _centre_r / REGION_HALF / sqrt(1.0 - pow(_centre_r / far, 2.0))
@@ -422,6 +425,12 @@ func _open_region(id: String, body := "") -> void:
 			["center", Vector2(0, REGION_DROP / REGION_HALF)], ["radius", disc], ["rings", b["id"] == "saturn"], ["axis_n", _cam_region.basis.inverse() * (SolarMap.lean(r) * Vector3.UP)]]:
 		m.set_shader_parameter(kv[0], kv[1])
 	MapModels.real_ground(m, b["id"])
+	MapModels.shape(m, b["id"])
+	# What hides things behind it: flattened like the world, or inside a lumpy one.
+	var wide: Vector3 = (MapModels.SHAPES.get(b["id"], {}) as Dictionary).get("axes", Vector3.ONE)
+	_planet.basis = SolarMap.lean(r) * Basis.from_scale((wide if wide.x == wide.z else Vector3.ONE * wide.y) * _centre_r * 0.99)
+	m.set_shader_parameter("town_share", SolarMap.town_lights(id, b["id"]))
+	m.set_shader_parameter("town_seed", float(String(b["id"]).hash() % 500))
 	# At the Sun the light comes from the middle; anywhere else _aim_sun sets it, below.
 	_light.visible = id != "sun"
 	if id == "sun":
@@ -446,6 +455,7 @@ func _open_region(id: String, body := "") -> void:
 				var w := SolarMap.body(id, p["id"])
 				model = MapModels.body(0 if int(w["look"]) == 5 else int(w["look"]), w["a"], w["b"], _drawn_radius(p), rng.randf() * 40.0)
 				MapModels.real_ground((model as MeshInstance3D).material_override, p["id"])
+				MapModels.shape((model as MeshInstance3D).material_override, p["id"])
 			"station":
 				model = MapModels.station(rng)
 			"derelict":
@@ -758,9 +768,9 @@ func _along(p: Dictionary) -> Vector3:
 	return _spot(p) - _spot(p, 0.02)
 
 
-## Whether the flagship is in the picture: always in its region's overview, else at that body.
+## Whether the flagship is in the picture: always in the one its region opens on, else at that body.
 func _flagship_here() -> bool:
-	return run.region == _view and _move.get("kind", "") != "transfer" and (_body == "" or SolarMap.home(run.here()) == _body)
+	return run.region == _view and _move.get("kind", "") != "transfer" and (_body == _default_body(_view) or SolarMap.home(run.here()) == _body)
 
 
 ## A place's spot in the region picture, or `back` chart units behind it on its orbit.
@@ -923,12 +933,27 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if mb.button_index == MOUSE_BUTTON_LEFT:
 		_click(mb.position)
-	elif mb.button_index == MOUSE_BUTTON_RIGHT and _in_region():
+	elif mb.button_index == MOUSE_BUTTON_RIGHT:
 		go_back()
-	elif mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-		zoom_system(true)
-	elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-		zoom_system(false)
+	elif mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		_wheel(mb.button_index == MOUSE_BUTTON_WHEEL_UP)
+
+
+## The wheel: in from the outer system to the inner and to Sol, out from any picture to the one round
+## it. One turn of it goes one step, however many notches.
+func _wheel(inwards: bool) -> void:
+	var now := Time.get_ticks_msec()
+	var same := now - _wheeled < WHEEL_GAP
+	_wheeled = now
+	if same or busy() or _confirm != null:
+		return
+	if not _in_region():
+		if inwards and _zoom == 1.0:
+			show_region("sun")
+		else:
+			zoom_system(inwards)
+	elif not inwards:
+		go_back()
 
 
 func _click(at: Vector2) -> void:
@@ -950,22 +975,25 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if _confirm != null:
 		_close_confirm()
-	elif _in_region():
-		go_back()
-	elif _move.is_empty() and _transfer_to == "":
+	elif not go_back() and not busy():
 		_ask_leave()
 
 
-## One picture out: a close-up, its region's overview, the system.
-func go_back() -> void:
+## One picture out: a close-up, its region's overview, the inner system, the outer. False if there is none.
+func go_back() -> bool:
 	if busy():
-		return
-	if _body != _default_body(_view):
+		return false
+	if not _in_region():
+		if _zoom == 0.0:
+			return false
+		zoom_system(false)
+	elif _body != _default_body(_view):
 		if _selected != "" and _body != "":
 			_selected = ""
 		show_body("")
 	else:
 		show_system()
+	return true
 
 
 ## Zooms the system chart to its inner or outer view.
@@ -1022,16 +1050,19 @@ func show_region(id: String) -> void:
 	_refresh_info()
 
 
-## Goes to a body's close-up in the open region, or its overview ("").
+## Goes to a body's close-up in the open region, or ("") to the picture the region opens on.
 func show_body(id: String) -> void:
+	var top := _default_body(_view)
+	if id == "":
+		id = top
 	if id == _body or not _dive.is_empty():
 		return
 	var from := _body
 	var r := _centre_px()
 	var way := 0
-	if id == "":
+	if id == top:
 		way = -1
-	elif from == "":
+	elif from == top:
 		way = 1
 	if way > 0:
 		_match = {"mark": _body_at(id)}
@@ -1195,7 +1226,7 @@ func _region_panel(with_action: bool) -> ConsolePanel:
 				if p["body"] == b["id"]:
 					v.add_child(_place_row(p, 14.0))
 	for p: Dictionary in all:
-		if p["type"] != "moon" and (p["body"] == "" or not SolarMap.has_overview(_view)):
+		if (p["type"] != "moon" and p["body"] == "") or not SolarMap.has_overview(_view):
 			v.add_child(_place_row(p))
 	if with_action and not here:
 		_add_action(v, "Transfer", SolarMap.fmt_hours(run.hours_to_region(_view)), _transfer)
@@ -1334,12 +1365,12 @@ func _draw_overlay() -> void:
 	if busy():
 		return
 	var keys := Controls.action_text("pause").to_upper()
-	var back := "Abandon run"
+	var back := "Abandon run" if _zoom_to < 0.5 else "Outer system"
 	if _in_region():
 		back = "System" if _body == _default_body(_view) else String(SolarMap.region(_view)["name"])
 	UiStyle.draw_label(c, Vector2(MARGIN, size.y - MARGIN), "%s  |  %s" % [keys, back], UiStyle.TEXT_FAINT)
 	if not _in_region():
-		UiStyle.draw_label(c, Vector2(MARGIN, size.y - MARGIN - 18.0), "Scroll  |  %s" % ("Outer system" if _zoom_to > 0.5 else "Inner system"), UiStyle.TEXT_MUTED)
+		UiStyle.draw_label(c, Vector2(MARGIN, size.y - MARGIN - 18.0), "Scroll  |  %s" % ("Sol / Outer system" if _zoom_to > 0.5 else "Inner system"), UiStyle.TEXT_MUTED)
 
 
 ## Day and hour since the run began, top centre.

@@ -44,6 +44,30 @@ static func real_ground(mat: ShaderMaterial, body_id: String) -> void:
 		mat.set_shader_parameter("earth_lights_map", load(at + "_lights.webp"))
 
 
+## The worlds that aren't balls (map_shape.gdshaderinc), in their own radii from their real sizes:
+## "axes" half their width along x, the pole and the prime face, "lumps" how uneven they are, "dent" the
+## way to their one great hollow and its size (radians), "deep". Planets are flattened by their spin (radius
+## at the equator); Phobos and Deimos point their long ends at Mars, Phobos with its crater Stickney.
+const SHAPES := {
+	"Phobos": {"axes": Vector3(1.03, 0.82, 1.17), "lumps": 0.075, "dent": Vector4(-0.755, 0.02, 0.656, 0.42), "deep": 0.13},
+	"Deimos": {"axes": Vector3(0.96, 0.81, 1.24), "lumps": 0.060, "dent": Vector4(0.25, -1.0, 0.2, 0.85), "deep": 0.10},
+	"belt": {"axes": Vector3(1.02, 0.943, 1.02)},
+	"jupiter": {"axes": Vector3(1.0, 0.935, 1.0)},
+	"saturn": {"axes": Vector3(1.0, 0.902, 1.0)},
+	"uranus": {"axes": Vector3(1.0, 0.977, 1.0)},
+	"neptune": {"axes": Vector3(1.0, 0.983, 1.0)},
+}
+
+
+## Gives a planet shader a world's shape, or a ball's.
+static func shape(mat: ShaderMaterial, body_id: String) -> void:
+	var s: Dictionary = SHAPES.get(body_id, {})
+	mat.set_shader_parameter("axes", s.get("axes", Vector3.ONE))
+	mat.set_shader_parameter("lumps", s.get("lumps", 0.0))
+	mat.set_shader_parameter("dent", s.get("dent", Vector4.ZERO))
+	mat.set_shader_parameter("dent_deep", s.get("deep", 0.0))
+
+
 static func sun(radius: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var m := SphereMesh.new()
@@ -240,14 +264,9 @@ static func _scatter_belt(n: int, r0: float, mid: float, r1: float, key: int) ->
 
 ## Small lit rocks drifting over a disc: the belt from inside.
 static func rocks(n: int, r: float, rng: RandomNumberGenerator) -> MultiMeshInstance3D:
-	var m := SphereMesh.new()
-	m.radius = 0.5
-	m.height = 1.0
-	m.radial_segments = 7
-	m.rings = 4
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = m
+	mm.mesh = _rock_mesh()
 	mm.instance_count = n
 	for i in n:
 		var a := rng.randf() * TAU
@@ -259,6 +278,25 @@ static func rocks(n: int, r: float, rng: RandomNumberGenerator) -> MultiMeshInst
 	mi.multimesh = mm
 	mi.material_override = _lit(Color(0.36, 0.34, 0.32))
 	return mi
+
+
+## A lumpy, faceted stone, half a unit in radius; each rock squeezes and turns it its own way.
+static func _rock_mesh() -> ArrayMesh:
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 12
+	ball.rings = 7
+	var bumps := FastNoiseLite.new()
+	bumps.seed = 5
+	bumps.frequency = 1.1
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for v: Vector3 in ball.get_faces():
+		st.add_vertex(v * (1.0 + 0.75 * bumps.get_noise_3dv(v * 2.0)))
+	st.generate_normals()
+	return st.commit()
 
 
 ## A thin circle in the chart plane.

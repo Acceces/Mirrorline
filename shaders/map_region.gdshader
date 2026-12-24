@@ -4,8 +4,10 @@ shader_type canvas_item;
 // Saturn's rings, over faint dust in the orbital plane. Rendered once per region
 // and window size into a texture, so the surface can carry real detail. Linear HDR out.
 #include "res://shaders/map_noise.gdshaderinc"
+#include "res://shaders/map_shape.gdshaderinc"
 #include "res://shaders/map_ground.gdshaderinc"
 #include "res://shaders/map_earth.gdshaderinc"
+#include "res://shaders/map_towns.gdshaderinc"
 
 uniform int kind = 0; // 0 rock, 1 Earth (map_earth), 2 cloud, 3 banded giant, 4 ice giant, 5 desert, 6 the Sun
 uniform vec3 col_a : source_color = vec3(0.5);
@@ -156,6 +158,12 @@ vec3 star(vec2 at, vec2 q, float r) {
 vec3 shade(vec2 at) {
 	vec2 q = (at - center) / radius;
 	float r = length(q);
+	if (kind != 6 && axes.y < 1.0 && lumps <= 0.0) {
+		// A flattened world's outline: measured as if it were a ball.
+		vec2 up = normalize(axis_n.xy + vec2(0.0, 1e-5));
+		float tall = sqrt(axes.y * axes.y * (1.0 - axis_n.z * axis_n.z) + axis_n.z * axis_n.z);
+		r = length(vec2(dot(q, vec2(up.y, -up.x)), dot(q, up) / tall) / axes.x);
+	}
 	if (kind == 6) {
 		return star(at, q, r);
 	}
@@ -185,13 +193,25 @@ vec3 shade(vec2 at) {
 		col += mix(tint, vec3(0.45, 0.70, 0.78), 0.4) * edge_lit * edge_lit * air * sunlight * (0.55 * exp(-k * 60.0) + 0.12 * exp(-k * 16.0) + 0.022 * exp(-k * 4.5));
 	}
 
-	float zs = r < 1.0 ? sqrt(1.0 - r * r) : -9.0;
-	if (r < 1.0) {
-		vec3 n = vec3(q, zs);
+	bool plain = lumps <= 0.0 && axes == vec3(1.0);
+	mat3 tilt = body_frame();
+	vec3 u = vec3(0.0);
+	float zs = -9.0; // how near the ground is here
+	bool hit = r < 1.0;
+	if (plain) {
+		zs = hit ? sqrt(1.0 - r * r) : -9.0;
+	} else {
+		float t;
+		hit = meets(vec3(q, 0.0) * tilt, vec3(0.0, 0.0, -1.0) * tilt, t, u);
+		zs = hit ? -t : -9.0;
+	}
+	if (hit) {
+		vec3 at_ground = vec3(q, zs);
+		vec3 n = plain ? at_ground : tilt * shape_normal(u);
 		// Poles near the orbits' axis, leaning a little (exactly on it with rings).
 		vec3 ay = normalize(axis_n);
-		mat3 tilt = body_frame();
-		vec3 p = normalize(n * tilt);
+		vec3 p = plain ? normalize(n * tilt) : u;
+		vec3 ball = tilt * p; // the same spot on a round world
 		vec3 nn = n;
 		float ht = 0.0;
 		if (real_ground) {
@@ -206,10 +226,10 @@ vec3 shade(vec2 at) {
 		} else if (kind == 0 || kind == 5) {
 			ht = height(p);
 			float e = 0.0016;
-			vec3 tx = normalize(cross(vec3(0.0, 1.0, 0.0), n));
-			vec3 ty = cross(n, tx);
-			float hx = height(normalize((n + tx * e) * tilt));
-			float hy = height(normalize((n + ty * e) * tilt));
+			vec3 tx = normalize(cross(vec3(0.0, 1.0, 0.0), ball));
+			vec3 ty = cross(ball, tx);
+			float hx = height(normalize((ball + tx * e) * tilt));
+			float hy = height(normalize((ball + ty * e) * tilt));
 			nn = normalize(n - (tx * (hx - ht) + ty * (hy - ht)) / e * (kind == 0 ? 1.5 : 0.85));
 		}
 		vec3 c = albedo(p, ht);
@@ -233,16 +253,19 @@ vec3 shade(vec2 at) {
 			glow = vec3(1.0, 0.62, 0.28) * lights(p, b.z, lod) * smoothstep(0.02, -0.12, day) * (1.0 - cl);
 			glow += burn_glow(p, b, land) * (1.0 - 0.8 * cl) * mix(1.0, 0.25, smoothstep(-0.05, 0.25, day));
 		}
+		else if (town_share > 0.0 && day < 0.02) {
+			glow = vec3(1.0, 0.62, 0.28) * town_lights(p) * smoothstep(0.02, -0.12, day);
+		}
 		if (rings) {
-			float k = -dot(n, axis_n) / dot(l, axis_n);
+			float k = -dot(at_ground, axis_n) / dot(l, axis_n);
 			if (k > 0.0) {
-				light *= 1.0 - ring(length(n + l * k)).y;
+				light *= 1.0 - ring(length(at_ground + l * k)).y;
 			}
 		}
 		vec3 surf = c * (light * sunlight * vec3(0.84, 0.82, 0.78)) + glow;
 		// No fill light: what the Sun doesn't reach is black (2026-12-24, user).
 		// Air over the ground: thicker towards the edge, only where the Sun reaches it.
-		float limb = pow(1.0 - zs, 3.4);
+		float limb = pow(clamp(1.0 - n.z, 0.0, 1.0), 3.4);
 		float reach = smoothstep(-0.12, 0.65, day);
 		if (kind == 1) {
 			// Thicker the more air the line of sight crosses, so the edge fades into it.

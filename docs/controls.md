@@ -85,5 +85,5 @@ The three ability keys can be changed in the loadout menu: each ability slot has
 | Input | Action |
 |---|---|
 | Left click | Open a region, a planet or moon; select a place |
-| Mouse wheel | On the system chart: inner (up) or outer (down) system |
-| Right click / Esc | One picture back out (Esc on the system chart: abandon the run, asks first) |
+| Mouse wheel | Up: from the outer system to the inner, then to Sol. Down: one picture back out, from close-ups and regions too. One step per turn of the wheel |
+| Right click / Esc | One picture back out, from the inner system to the outer too (Esc on the outer system: abandon the run, asks first) |

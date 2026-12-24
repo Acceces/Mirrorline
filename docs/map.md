@@ -11,7 +11,8 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   its **region**, which opens on an **overview**: the planet and its moons with stations and guarded
   places far out. Clicking a body goes on into its **close-up** (user, 2026-12-24: at true scale "most
   of the screen is empty"), the planet or moon large in the middle with what circles it. Mercury,
-  Venus, Mars, the belt (Ceres) and Sol have one world and open straight on its close-up. In the
+  Venus, the belt (Ceres) and Sol have one world and open straight on its close-up; so does Mars, with
+  Phobos and Deimos circling in the same picture (`one_view`), each with a close-up of its own. In the
   overview, places in low orbit are ticks under their body's name; the region's list on the right
   names everything, grouped by body, and picking from it goes to the right picture. A region has 1-2
   stations and 2-3 guarded places. Ships and stations are made like the mirror swarm (user, 2026-12-24;
@@ -41,6 +42,17 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   Moon and Mars have their real ground too** (user, same day): colours and slopes from lunar and Mars
   orbiters' maps (`shaders/map_ground.gdshaderinc`, `MapModels.REAL_GROUND`), the Moon's near side always
   to Earth, Mars's air dusty instead of blue. Every other planet and moon is still procedural.
+- **City lights on the settled worlds** (user, 2026-12-25): night sides of Mercury, the Moon, Mars, Ceres (the
+  asteroid belt) and the moons of Mars, Jupiter and Saturn, thinning with the distance from Sol: Mercury about as lit as
+  Earth's busiest side, Saturn's moons a few points of light (`SolarMap.town_lights`, e^(-0.38 per AU)). By hand (`TOWNS_LIKE`, user, same day): Ganymede and
+  Callisto are as sparse as Saturn's moons, Phobos and Deimos as lit as Io and Europa. Made-up
+  cities, towns and lit lines between them, the same in every run (`shaders/map_towns.gdshaderinc`). Close-ups
+  only, like Earth's; Venus, Uranus and Neptune have none.
+- **Real shapes** (user, 2026-12-25: "a more irregular shape like real life"): Phobos and Deimos are lumpy stones in
+  their real proportions, long end towards Mars, Phobos with its crater Stickney, Deimos with its southern
+  hollow; Jupiter, Saturn, Uranus, Neptune and Ceres are flattened by their spin as much as the real ones; the
+  belt's rocks are lumpy too. The other worlds really are round. Sizes in `MapModels.SHAPES`, drawn by
+  `shaders/map_shape.gdshaderinc` in both the close-ups and the small balls.
 - **Worlds turn with the run's clock** (user, 2026-12-24; they always showed one face): real day lengths and
   directions (`SolarMap.TURN_HOURS`, `turned`), moons keeping one face to their planet. The clock only
   runs during travel, transfers and repairs, so they stand still otherwise. A move shows less than one
@@ -82,7 +94,8 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   periods from Kepler's third law, real axis tilts (Uranus's moons circle nearly upright, Triton
   runs backwards), distances in km in the place's panel. Places circle the planet or a moon closely
   (`body`), or sit on a far synchronous orbit or at a moon's Lagrange point (overview only). Phobos
-  and Deimos are left out (user, 2026-12-24): too light to hold anything, they only gave Mars an overview to click through. In the overview moons, ships and stations are
+  and Deimos came back 2026-12-25 (user; left out the day before because they gave Mars an overview to
+  click through): nothing orbits them, and Mars is drawn smaller to fit Deimos's orbit. In the overview moons, ships and stations are
   marks, larger than life. Real figures are in `SolarMap.REGIONS`.
 - **Travel inside a region** takes the real distance at 0.5 g plus an hour (Earth to the Moon ~6 h; 1g until 2026-12-24, user). It is
   watched in the close-up when both ends circle the same body, else in the overview, and ends in the
