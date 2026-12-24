@@ -34,7 +34,8 @@ lore must cover): **Core** is one page of pillars, the few things everything els
    fight (nobody moves about at 40-80 g, so nothing mid-fight is done on foot). **How they survive
    the g differs from faction to faction**, and whatever the method, a hit can kill them.
 5. **Beams aren't weapons.** Too slow to aim at moving ships across light delay, and stations swing
-   mirrors into the path; betrayal of a ship riding a beam is the exception.
+   mirrors into the path; inhabited worlds, which can't dodge, keep **mirror guards** in orbit.
+   Betrayal of a ship riding a beam is the exception.
 
 # Notes
 
@@ -222,6 +223,41 @@ So the whole served system, out to Neptune, is **days to about two weeks apart**
   - The exception is a ship **riding** a network's beam: it is cooperating, on a predictable
     track, with its sail in the beam. Betrayal mid-transfer is possible and is the stuff of
     stories (a strong scenario hook).
+  - **Planets** can't dodge either; see "If a mirrorline hits a planet".
+
+### If a mirrorline hits a planet (2026-12-24, user asked) [Canon: the mirror guards and the burn scar; the rest Tentative]
+**The planet survives; whoever is under the beam doesn't.** Rough figures for a 1,000 t ship's
+beam (1.5 PW, a 100 m spot):
+- **How strong:** about a third of a megaton of TNT a second. In all only ~1% of the sunlight Earth
+  receives, but in the spot over 100 million times brighter than noon.
+- **A stray beam sweeps.** One not tracking the planet slides over it at ~30 km/s (Earth's own speed
+  round the Sun) and crosses it in ~7 minutes. Each spot is lit for a few milliseconds, enough to
+  flash the top centimetre or so of rock to vapour: a glowing line up to ~12,000 km long, with
+  fires and shockwaves on both sides.
+- **A held beam** turns the ground to plasma, which partly shields what is below and throws the
+  blast outwards. A city is gone in seconds; an hour is over 1,000 megatons; days could raise
+  enough dust and soot to cool the climate. Breaking up the planet would take over 4 billion years.
+- **Other worlds:** Moon and Mercury, a clean glassy trench (no air to soften it); Venus, the clouds
+  take it; Jupiter, a bright boiling storm and little lasting harm; an ocean, a steam explosion
+  for as long as the beam stays.
+
+**Why it doesn't happen.** A planet's path is known centuries ahead, so light delay doesn't protect it
+as it does a ship. What does is the settlements' defence, planet-sized: mirrors in the way.
+- **Mirror guards** (Canon, user, 2026-12-24): inhabited worlds keep large mirrors in orbit to turn a
+  beam aside. Losing the guard is an existential threat, so it is watched, funded and fought over
+  like nothing else.
+- **Corridors keep clear of worlds** (Tentative). No law says so (there is none system-wide): each world's guard
+  sets its own keep-out distance, and a network that cuts it close loses that world's business.
+
+**The burn scar** (Canon, user, 2026-12-24): one accident early in the gold rush drew a line across a
+continent on Earth, still visible from orbit. The mirror guards date from it. Where it runs and whose beam it
+was are open.
+
+**Hooks (Tentative):**
+- **A world without its guard:** a failed or sabotaged guard, and everyone who could take
+  advantage.
+- **A rogue mind aiming at a planet:** a late-run crisis. The re-alignment is slow and visible, so
+  there is time to stop it.
 
 ## Minds
 
@@ -267,7 +303,8 @@ A scattered faction of **feral derelict-network intelligences**, not one rogue A
 - **Uncrewed ships:** with no crew to protect, their ships take **higher acceleration**, field
   **drone swarms** (`frontline.md`, phase 2 drones) and fight differently from human-crewed ships.
 - **The beam:** with no customers or reputation to lose, a rogue mind might actually try a beam
-  attack. The aiming problems still apply, so it is a rare, dramatic event, not a standing threat.
+  attack. The aiming problems still apply, so it is a rare, dramatic event, not a standing threat
+  (a planet can't dodge: "If a mirrorline hits a planet").
 
 ## Society
 
@@ -411,6 +448,7 @@ work, and what each type does. Hooks: rumours and theories, factions trying to c
 minds that might know.
 
 ## Open questions (user) [Open]
+- **The burn scar** (2026-12-24): which continent it crosses, and whose beam it was.
 - **Why combat is fought at high g** (2026-12-20): suggested reasons, not adopted yet: the duel
   custom's terms (a witnessed ring, a time limit), slugs only hitting at short range (so close in
   and dodge), short fights because propellant is costly, and an arms race with rogue minds' high-g
