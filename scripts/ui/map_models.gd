@@ -272,6 +272,57 @@ static func _scatter_belt(n: int, r0: float, mid: float, r1: float, key: int) ->
 	return mm
 
 
+## Faint fog lying among scattered pieces (the belt, the swarm; 2026-12-25, user), thick where they are:
+## map_haze.gdshader. Without `among` it lies evenly. The map of where they are is
+## kept under `key`.
+static var _haze_maps: Dictionary = {}
+
+
+static func haze(among: MultiMesh, reach: float, grain: float, strength: float, near: Color, far: Color, seed_at: float, key: String) -> MeshInstance3D:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/map_haze.gdshader")
+	mat.render_priority = -1  # under the orbits' lines
+	if among:
+		if not _haze_maps.has(key):
+			if _haze_maps.size() > 8:  # from earlier runs
+				_haze_maps.clear()
+			_haze_maps[key] = _thickness(among, reach)
+		mat.set_shader_parameter("thick", _haze_maps[key])
+	for kv: Array in [["reach", reach], ["grain", grain], ["strength", strength], ["seed", seed_at],
+			["near_col", Vector3(near.r, near.g, near.b)], ["far_col", Vector3(far.r, far.g, far.b)]]:
+		mat.set_shader_parameter(kv[0], kv[1])
+	var mi := MeshInstance3D.new()
+	mi.mesh = PlaneMesh.new()
+	(mi.mesh as PlaneMesh).size = Vector2.ONE * reach * 2.0
+	mi.material_override = mat
+	return mi
+
+
+## How densely the pieces lie over a square `reach` to each side, blurred; the thickest tenth is 1.
+static func _thickness(mm: MultiMesh, reach: float) -> Texture2D:
+	const N := 96
+	var grid := PackedFloat32Array()
+	grid.resize(N * N)
+	for i in (mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count):
+		var o := mm.get_instance_transform(i).origin
+		var x := int((o.x / reach * 0.5 + 0.5) * N)
+		var y := int((o.z / reach * 0.5 + 0.5) * N)
+		if x > 0 and y > 0 and x < N - 1 and y < N - 1:
+			grid[y * N + x] += 1.0
+	for step: int in [1, N, 1, N, 1, N, 1, N, 1, N]:
+		var soft := grid.duplicate()
+		for i in range(N, N * N - N):
+			soft[i] = grid[i] * 0.5 + (grid[i - step] + grid[i + step]) * 0.25
+		grid = soft
+	var filled := Array(grid).filter(func(v: float) -> bool: return v > 0.05)
+	filled.sort()
+	var top: float = filled[filled.size() * 9 / 10] if not filled.is_empty() else 1.0
+	var img := Image.create(N, N, false, Image.FORMAT_RF)
+	for i in N * N:
+		img.set_pixel(i % N, i / N, Color(minf(grid[i] / top, 1.3), 0, 0))
+	return ImageTexture.create_from_image(img)
+
+
 ## Small lit rocks drifting over a disc: the belt from inside.
 static func rocks(n: int, r: float, rng: RandomNumberGenerator) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()

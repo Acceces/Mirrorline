@@ -24,6 +24,10 @@ const REGION_HALF := 5.0
 const REGION_DROP := 0.5
 ## Ships and stations (MapModels) next to orbits drawn to scale: marks, far larger than life.
 const MARK_SCALE := 0.55
+## Light of the faint fog among the belt's rocks and the swarm's mirrors (linear).
+const BELT_FOG_NEAR := Color(0.110, 0.080, 0.058)
+const BELT_FOG := Color(0.040, 0.050, 0.058)
+const SWARM_FOG := Color(0.42, 0.26, 0.15)
 ## The belt's rocks' key light at Earth; SolarMap.sunlight scales it by region.
 const SUN_ENERGY := 2.6
 ## Seconds the clock animation of a move takes: within a region, between regions, docked repair.
@@ -268,7 +272,10 @@ func _build_world() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([run.seed, "look"])
 	# The swarm: hundreds of mirror networks round the Sun, in uneven patches (docs/lore.md).
-	_system_root.add_child(MapModels.flakes(3600, 0.34, 0.72, 0.03, Vector2(0.006, 0.02), Color(1.5, 1.1, 0.75), rng, 90))
+	var mirrors := MapModels.flakes(3600, 0.34, 0.72, 0.03, Vector2(0.006, 0.02), Color(1.5, 1.1, 0.75), rng, 90)
+	_system_root.add_child(mirrors)
+	var haze_at := float(run.seed % 83) * 1.9
+	_system_root.add_child(MapModels.haze(mirrors.multimesh, 0.95, 4.0, 0.45, SWARM_FOG, SWARM_FOG, haze_at, "chart swarm %d" % run.seed))
 	for r: Dictionary in SolarMap.REGIONS:
 		if r["id"] == "sun":
 			_bodies["sun"] = MapModels.sun(SUN_MARK)
@@ -276,7 +283,9 @@ func _build_world() -> void:
 			continue
 		_system_root.add_child(MapModels.orbit(SolarMap.ring(r["id"]), Color(0.62, 0.72, 0.78, 0.075)))
 		if r["id"] == "belt":
-			_system_root.add_child(MapModels.belt(13000, 1.75 * SolarMap.AU_UNITS, 2.75 * SolarMap.AU_UNITS, 4.5 * SolarMap.AU_UNITS, run.seed))
+			var belt := MapModels.belt(13000, 1.75 * SolarMap.AU_UNITS, 2.75 * SolarMap.AU_UNITS, 4.5 * SolarMap.AU_UNITS, run.seed)
+			_system_root.add_child(belt)
+			_system_root.add_child(MapModels.haze(belt.multimesh, 4.7 * SolarMap.AU_UNITS, 0.32, 0.5, BELT_FOG_NEAR, BELT_FOG, haze_at, "belt %d" % run.seed))
 		var holder := Node3D.new()
 		var look := int(r["look"])
 		var b := MapModels.body(0 if look == 5 else look, r["a"], r["b"], _mark(r), rng.randf() * 40.0, 0.0 if look == 0 else 0.9)
@@ -425,10 +434,16 @@ func _open_region(id: String, body := "") -> void:
 		var swarm := MapModels.flakes(9000, _centre_r * 1.6, SolarMap.OUTER + 0.7, 0.12, Vector2(0.006, 0.019), Color(1.15, 0.78, 0.48), rng, 90)
 		_region_root.add_child(swarm)
 		_place_nodes["swarm"] = swarm
+		var mist := MapModels.haze(swarm.multimesh, SolarMap.OUTER + 1.4, 0.6, 0.24, SWARM_FOG, SWARM_FOG * 0.6, rng.randf() * 90.0, "swarm %d" % run.seed)
+		_region_root.add_child(mist)
+		_place_nodes["haze"] = mist
 	if id == "belt":
 		var rocks := MapModels.rocks(260, 12.0, rng)
 		_region_root.add_child(rocks)
 		_place_nodes["rocks"] = rocks
+		var mist := MapModels.haze(null, 14.0, 0.22, 0.28, BELT_FOG, BELT_FOG, rng.randf() * 90.0, "")
+		_region_root.add_child(mist)
+		_place_nodes["haze"] = mist
 	for p: Dictionary in run.map.places[id]:
 		if not _in_picture(p):
 			continue

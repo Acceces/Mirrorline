@@ -30,7 +30,8 @@ void fragment() {
 	vec3 h = hash3(vec3(cell, seed + 2.0));
 	if (h.x > 0.955) {
 		float sd = length(FRAGCOORD.xy / 26.0 - cell - 0.2 - 0.6 * h.yz);
-		col += vec3(0.75, 0.86, 1.0) * smoothstep(0.055, 0.0, sd) * (0.04 + 0.6 * pow(h.y, 7.0));
+		col += vec3(0.75, 0.86, 1.0) * smoothstep(0.055, 0.0, sd) * (0.04 + 0.6 * pow(h.y, 7.0))
+			* smoothstep(92.0, 70.0, pr); // none past Neptune, where the fog lies: it only dimmed them
 	}
 	float v = length((UV - 0.5) * vec2(1.15, 1.0));
 	col *= mix(1.0, 0.5, smoothstep(0.35, 0.85, v));

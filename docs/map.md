@@ -137,6 +137,12 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
      `map_backdrop.gdshader` lays that on the orbits' plane, so the fog moves with the map on a zoom
      instead of sticking to the screen). It covers the debris (user, same day: dim flakes stood out as
      dark spots): flakes only add light, less the thicker the fog is there (`map_debris.gdshader`).
+     No stars show through or past it (user, 2026-12-25): they fade out beyond Neptune's orbit
+     (`map_system.gdshader`).
+  7. **Faint fog in the belt and the swarm** (user, 2026-12-25), like the banks past Neptune: grey-blue among the
+     asteroids, warm nearer Sol and among the mirrors, on the chart and in the close-ups of Sol and Ceres. It
+     clings to where the rocks and mirrors lie (`MapModels.haze`, a blurred count of them) and only adds light
+     (`map_haze.gdshader`, under 0.5 ms at 2560x1440).
 - **Travel:** the flagship moves between places of its region (hours) and transfers between
   regions (days: 0.5 g over the real distance at that moment, the figures in `lore.md`), so the same
   transfer gets longer or shorter as the planets move. It arrives at the region's first station.
