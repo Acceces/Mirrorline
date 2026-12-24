@@ -114,9 +114,8 @@ static func debris(n: int, r0: float, r1: float, key: int) -> MultiMeshInstance3
 		_debris_mesh = _scatter_debris(n, r0, r1, key)
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = _debris_mesh
-	var mat := flat(Color.WHITE)
-	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/map_debris.gdshader")
 	mi.material_override = mat
 	return mi
 

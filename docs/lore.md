@@ -24,7 +24,7 @@ lore must cover): **Core** is one page of pillars, the few things everything els
    reinforcements arriving one after another. Formal disputes are settled by **champion duels**
    under agreed terms; everything else (raids, pirates, ambushes) has no rules at all.
 2. **The swarm makes travel possible.** Hundreds of separate, incompatible mirror networks around
-   Sol (no standards) beam power onto ships' sails: interplanetary trips at 1g in days. Beaming is
+   Sol (no standards) beam power onto ships' sails: interplanetary trips at 0.5 g in days. Beaming is
    a paid service per network; **mostly only flagships carry sails**, and combat ships fight on
    their own drives.
 3. **Minds are local and bounded.** **The Cascade**, a jump in AI around 2040-42, made the swarm
@@ -49,12 +49,12 @@ Earth").
 
 A **Dyson swarm around Sol makes fast space travel possible through beamed propulsion.** Ships
 that travel between regions carry a **mirror sail**: networks of collectors around Sol beam
-power at the sail and push the ship across the solar system at a comfortable 1g.
+power at the sail and push the ship across the solar system at a comfortable 0.5 g.
 
 **Mostly only flagships carry sails** (user, 2026-12-20; was "most ships"). Combat ships (sortie
 craft like the Harrow) carry none: they travel between regions with their flagship and fight on
 their own drives (`modules.md`). The sail is how a group gets anywhere; the drive is how its
-fighters survive when it arrives. Why (suggested): a sail that can take a ship to 1g is huge,
+fighters survive when it arrives. Why (suggested): a sail that can take a ship to 0.5 g is huge,
 fragile and expensive (mirrors from the few manufacturers who can make them, sail radiators,
 beacon registration with each network), worth it only on a ship big enough to carry the rest.
 Ties into the map layer's flagship and sorties (`map.md`).
@@ -171,18 +171,18 @@ settlement is dense in the inner system and out to Jupiter, then **grows sparser
 Neptune there is nothing of note** but a few outposts, out of regular service, living on their
 own drives and whatever beam time they can afford.
 
-### Travel: 1g transfers [Canon 1g; figures tentative]
-Interplanetary transfers are flown comfortably at **1g**: accelerate halfway, flip, decelerate
+### Travel: 0.5 g transfers [Canon 0.5 g; figures tentative]
+Interplanetary transfers are flown comfortably at **0.5 g** (user, 2026-12-24; was 1g): accelerate halfway, flip, decelerate
 (beamed from the destination side, see "Stopping"). Brachistochrone figures:
 | Transfer | Distance | Time | Peak speed |
 |---|---|---|---|
-| Earth - Mars (closest) | 0.52 AU | 2.1 days | 874 km/s (0.3% c) |
-| Earth - Mars (typical) | 1.5 AU | 3.5 days | 1,480 km/s (0.5% c) |
-| Earth - Jupiter | ~5 AU | 6.4 days | 2,710 km/s (0.9% c) |
-| Earth - Saturn | ~9.5 AU | 8.8 days | 3,730 km/s (1.25% c) |
-| Earth - Uranus | ~18 AU | 12.1 days | 5,140 km/s (1.7% c) |
-| Earth - Neptune | ~29 AU | 15.4 days | 6,520 km/s (2.2% c) |
-So the whole served system, out to Neptune, is **days to about two weeks apart**, which suits the map layer's time pressure (`map.md`).
+| Earth - Mars (closest) | 0.52 AU | 2.9 days | 618 km/s (0.2% c) |
+| Earth - Mars (typical) | 1.5 AU | 5.0 days | 1,050 km/s (0.35% c) |
+| Earth - Jupiter | ~5 AU | 9.0 days | 1,920 km/s (0.64% c) |
+| Earth - Saturn | ~9.5 AU | 12.5 days | 2,640 km/s (0.88% c) |
+| Earth - Uranus | ~18 AU | 17.2 days | 3,630 km/s (1.2% c) |
+| Earth - Neptune | ~29 AU | 21.8 days | 4,610 km/s (1.5% c) |
+So the whole served system, out to Neptune, is **days to about three weeks apart**, which suits the map layer's time pressure (`map.md`).
 
 ### Physics notes (what keeps it hard sci-fi) [Tentative figures; "Why beams aren't weapons" is Canon]
 - **What the networks beam.** Plain reflected sunlight can't be focused over AU: Sol is ~0.5°
@@ -190,23 +190,23 @@ So the whole served system, out to Neptune, is **days to about two weeks apart**
   **phased mirror arrays**. "Mirror network" stays the name; the hardware is coherent arrays. For
   a ~100 m spot at 1 AU the array needs to be ~4 km across (~18 km at 5 AU), so a network is a
   huge coordinated formation, which is why coordination hardware matters.
-- **Power.** Light pressure on a perfect mirror is 2P/c, so 1g needs about **150 TW for a 100 t
-  ship and 1.5 PW for 1,000 t**: sunlight from roughly 0.1 to 1 million km² of collectors at
+- **Power.** Light pressure on a perfect mirror is 2P/c, so 0.5 g needs about **150 TW for a 200 t
+  ship and 1.5 PW for 2,000 t**: sunlight from roughly 0.1 to 1 million km² of collectors at
   1 AU, the scale only a swarm provides.
-- **Mirror quality is life or death.** At 99.99% reflectivity a 1,000 t ship's sail still absorbs
+- **Mirror quality is life or death.** At 99.99% reflectivity a 2,000 t ship's sail still absorbs
   ~150 GW. Hence the few manufacturers who can make good enough mirrors, sail radiators, and a
   whole failure mode (a degraded sail cooks).
 - **The beam is invisible except where it crosses matter:** dust, comet tails, or **mist clouds
   released on purpose for calibration**. No glowing beams in vacuum.
 - **The sail shines like a new star** for anyone in the reflection path, **dims as it pulls away,
-  and reddens slightly**: at interplanetary peak speeds (0.3 to 1.25% c) the reflected beam is
-  redshifted by roughly 0.6 to 2.5%, subtle but real. Interstellar launches go much faster, so
+  and reddens slightly**: at interplanetary peak speeds (0.2 to 0.9% c) the reflected beam is
+  redshifted by roughly 0.4 to 1.8%, subtle but real. Interstellar launches go much faster, so
   their reddening is the dramatic version.
 - **Stopping.** A beam from the inner system only pushes outward, so arriving needs **the
   destination's network to beam you down**, a **staged sail** (an outer ring reflects the beam back
   onto an inner sail to brake), or **your own drive and propellant**. Arrival therefore depends
   on the local network's cooperation, a strong source of politics and leverage.
-- **Why beams aren't weapons** (user, 2026-12-09). A beam that pushes 1,000 t at 1g delivers
+- **Why beams aren't weapons** (user, 2026-12-09). A beam that pushes 2,000 t at 0.5 g delivers
   petawatts, but it is **too much trouble to aim**:
   - **Moving ships:** a network has to account for the target's course changes, light-speed delay
     and synchronising every mirror onto a moving point. It sees the ship late and the beam
@@ -228,7 +228,7 @@ So the whole served system, out to Neptune, is **days to about two weeks apart**
   - **Planets** can't dodge either; see "If a mirrorline hits a planet".
 
 ### If a mirrorline hits a planet (2026-12-24, user asked) [Canon: the mirror guards; the rest Tentative]
-**The planet survives; whoever is under the beam doesn't.** Rough figures for a 1,000 t ship's
+**The planet survives; whoever is under the beam doesn't.** Rough figures for a 2,000 t ship's
 beam (1.5 PW, a 100 m spot):
 - **How strong:** about a third of a megaton of TNT a second. In all only ~1% of the sunlight Earth
   receives, but in the spot over 100 million times brighter than noon.

@@ -3,7 +3,7 @@
 | Doc | Covers |
 |---|---|
 | [vision.md](vision.md) | Pillars, reference games, the full design-decision log |
-| [lore.md](lore.md) | Setting: the Swarm (Dyson swarm of independent beaming networks), history, 1g transfers, physics, game hooks |
+| [lore.md](lore.md) | Setting: the Swarm (Dyson swarm of independent beaming networks), history, 0.5 g transfers, physics, game hooks |
 | [replay.md](replay.md) | After-battle replay: deterministic re-simulation, controls, determinism rules |
 | [duels.md](duels.md) | Plan: the shift to one-on-one duels (decisions, phases, build order) |
 | [fight_log.md](fight_log.md) | Per-battle fight logs and replays for tuning the AI, and the report tool |

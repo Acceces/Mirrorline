@@ -33,7 +33,7 @@ const SUN_ENERGY := 2.6
 const TRAVEL_TIME := 1.8
 ## A transfer takes TRANSFER_TIME and more by its length in days, up to TRANSFER_MOST; a click hurries it.
 const TRANSFER_TIME := 3.0
-const TRANSFER_DAY := 0.4
+const TRANSFER_DAY := 0.28
 const TRANSFER_MOST := 9.0
 const HURRY := 5.0
 const REPAIR_TIME := 1.0
@@ -91,8 +91,9 @@ var _overlay: Control
 var _px := 1.0
 var _system_root: Node3D
 var _region_root: Node3D
-var _backdrops: Array = []       # [outer system, region, inner system]: {"view": SubViewport, "mat": ShaderMaterial}
+var _backdrops: Array = []       # [outer system, region, inner system, fog]: {"view": SubViewport, "mat": ShaderMaterial}
 var _sky: ShaderMaterial         # shows the system backdrops, one fading into the other
+var _foggy: Array[ShaderMaterial] = []  # what the fog covers, told how far the view is zoomed
 var _bodies: Dictionary = {}     # region id -> planet node on the system chart
 var _place_nodes: Dictionary = {}  # place id -> node in the region picture
 var _flagship: Node3D
@@ -237,9 +238,11 @@ func _build_world() -> void:
 		_viewport.add_child(c)
 	_cam_region.look_at_from_position(Vector3(0, sin(PITCH), cos(PITCH)) * REGION_HALF / half, Vector3.ZERO)
 	_cam_region.v_offset = -REGION_DROP
-	_backdrops = [_add_backdrop("map_system"), _add_backdrop("map_region"), _add_backdrop("map_system")]
+	_backdrops = [_add_backdrop("map_system"), _add_backdrop("map_region"), _add_backdrop("map_system"), _add_backdrop("map_fog")]
+	(_backdrops[3]["view"] as SubViewport).transparent_bg = true
 	_sky = _add_sky(_system_root, _backdrops[0]["view"])
 	_sky.set_shader_parameter("tex2", (_backdrops[2]["view"] as SubViewport).get_texture())
+	_in_fog(_sky)
 	_add_sky(_region_root, _backdrops[1]["view"])
 	# The region's planet as a solid body wearing its piece of the backdrop.
 	_planet = MeshInstance3D.new()
@@ -256,7 +259,7 @@ func _build_world() -> void:
 	_planet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_region_root.add_child(_planet)
 	_backdrops[1]["mat"].set_shader_parameter("plane_n", _cam_region.basis.inverse() * Vector3.UP)
-	for kc: Array in [[0, 0.0, 1.0], [2, 1.0, 6.0]]:
+	for kc: Array in [[0, 0.0, 1.0], [2, 1.0, 6.0], [3, 0.0, 1.0]]:
 		_aim_system(kc[1])
 		var m: ShaderMaterial = _backdrops[kc[0]]["mat"]
 		m.set_shader_parameter("cam_pos", _cam_system.position)
@@ -307,6 +310,7 @@ func _build_world() -> void:
 		_bodies[r["id"]] = holder
 	_debris = MapModels.debris(30000, 75.0, 158.0, run.seed)
 	_system_root.add_child(_debris)
+	_in_fog(_debris.material_override)
 	var sheet := MeshInstance3D.new()
 	sheet.mesh = PlaneMesh.new()
 	(sheet.mesh as PlaneMesh).size = Vector2(400, 400)
@@ -325,9 +329,17 @@ static func _mark(r: Dictionary) -> float:
 	return float(r["radius"]) * 0.85 * (INNER_MARK if SolarMap.is_inner(r["id"]) else 1.0)
 
 
+## Gives a material the system chart's fog (map_fog_at.gdshaderinc).
+func _in_fog(mat: ShaderMaterial) -> void:
+	mat.set_shader_parameter("fog", (_backdrops[3]["view"] as SubViewport).get_texture())
+	_foggy.append(mat)
+
+
 ## Points the system camera: 0 the outer view, 1 the inner, in between on the way.
 func _aim_system(zoom: float) -> void:
 	var reach := _reach(zoom)
+	for m in _foggy:
+		m.set_shader_parameter("fog_scale", OUTER_VIEW / reach)
 	# The near half of the chart takes more of the screen, so the camera aims a little nearer.
 	var aim := Vector3(0, 0, reach * 0.13)
 	_cam_system.look_at_from_position(aim + Vector3(0, sin(PITCH), cos(PITCH)) * reach * sin(PITCH) / tan(deg_to_rad(FOV * 0.5)) * 1.3, aim)
@@ -801,7 +813,7 @@ func _fit_resolution() -> void:
 		for v: Dictionary in _views:
 			(v["port"] as SubViewport).size = want
 			(v["box"] as Control).size = Vector2(want)
-		for k in 3:
+		for k in _backdrops.size():
 			_render_backdrop(k)
 
 

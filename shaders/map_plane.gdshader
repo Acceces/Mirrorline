@@ -32,7 +32,7 @@ void fragment() {
 	float fine = noise(vec3(e * 15.0, seed + 4.0)) * 0.65 + noise(vec3(d * 38.0, seed + 9.0)) * 0.35;
 	float band = wide * mix(0.35 + 1.3 * smoothstep(0.30, 0.70, fine), 1.0, smoothstep(30.0, 130.0, r));
 	vec3 light = mix(vec3(1.0, 0.62, 0.36), vec3(0.42, 0.58, 0.72), smoothstep(12.0, 75.0, r));
-	vec3 col = light * band * (0.070 * exp(-r / 25.0) + 0.013 * exp(-r / 80.0)) * smoothstep(0.0, 17.0, r) * gain;
+	vec3 col = light * band * (0.030 * exp(-r / 25.0) + 0.006 * exp(-r / 80.0)) * smoothstep(0.0, 17.0, r) * gain;
 
 	// Survey lines, only beyond the planets.
 	float out_k = smoothstep(72.0, 92.0, r) * smoothstep(128.0, 84.0, r);

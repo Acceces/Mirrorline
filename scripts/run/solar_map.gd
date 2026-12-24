@@ -43,9 +43,9 @@ const START_ARC := 1.05
 ## to their planet, so they turn as they orbit.
 const TURN_HOURS := {"sun": 609.1, "mercury": 1407.6, "venus": -5832.5, "earth": 23.934, "mars": 24.623,
 	"belt": 9.074, "jupiter": 9.925, "saturn": 10.656, "uranus": -17.24, "neptune": 16.11}
-## Metres in an AU, and the 1g the sail transfers are flown at (docs/lore.md "Travel").
+## Metres in an AU, and the 0.5 g the flagship travels at (docs/lore.md "Travel").
 const AU := 1.495979e11
-const TRANSFER_ACCEL := 9.81
+const TRANSFER_ACCEL := 9.81 * 0.5
 
 const STATION_NAMES := ["Halden", "Corrigan", "Tessel", "Okonjo", "Varga", "Lindqvist", "Marrow", "Sable", "Ibarra", "Pell", "Anselm", "Quarry", "Dunmore", "Reyes", "Kestrel", "Bright"]
 const STATION_KINDS := ["Station", "Dock", "Relay", "Yard"]
@@ -341,15 +341,15 @@ func region_pos(id: String, hours: float) -> Vector3:
 	return Vector3(cos(a), 0, -sin(a)) * ring(id)
 
 
-## Hours for a beamed transfer: the real distance at `hours`, accelerating halfway at 1g and
-## braking the rest (docs/lore.md "Travel": Earth - Mars 2-4 days, Earth - Neptune 15).
+## Hours for a beamed transfer: the real distance at `hours`, accelerating halfway at 0.5 g and
+## braking the rest (docs/lore.md "Travel": Earth - Mars 3-6 days, Earth - Neptune 22).
 func transfer_hours(from: String, to: String, hours: float) -> float:
 	var a := Vector2.from_angle(region_angle(from, hours)) * float(region(from)["au"])
 	var b := Vector2.from_angle(region_angle(to, hours)) * float(region(to)["au"])
 	return ceilf(2.0 * sqrt(a.distance_to(b) * AU / TRANSFER_ACCEL) / 3600.0)
 
 
-## Hours for the flagship to move between two places of a region: the real distance at 1g like the
+## Hours for the flagship to move between two places of a region: the real distance at 0.5 g like the
 ## transfers, and an hour to get under way.
 func travel_hours(region_id: String, from: String, to: String, hours: float) -> float:
 	var a := place_pos(region_id, place(region_id, from), hours)

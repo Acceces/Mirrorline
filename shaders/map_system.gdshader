@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // The system chart's backdrop (MapView, docs/map.md "Look"): dark space, the warm glow of dust
-// round the Sun, sparse stars, and a trace of haze on the outskirts behind the debris. Rendered
+// round the Sun and sparse stars (the fog on the outskirts is map_fog.gdshader). Rendered
 // once per window size into a texture (the map's camera never moves). Linear HDR out.
 #include "res://shaders/map_noise.gdshaderinc"
 
@@ -26,10 +26,6 @@ void fragment() {
 	float pr = length(plane.xz);
 	col += WARM * (0.30 * exp(-pr * zoom / 7.0) + 0.060 * exp(-pr * zoom / 21.0) * mottled + 0.9 * exp(-d * zoom / 1.6));
 
-	// Haze: ground-up mirrors, warm on the side the Sun reaches.
-	float out_k = smoothstep(72.0, 125.0, pr);
-	float drift = fbm(vec3(plane.xz * 0.020, seed + 8.0) + fbm(vec3(plane.xz * 0.045, seed + 2.0), 5) * 0.8, 7);
-	col += mix(vec3(0.010, 0.020, 0.028), WARM * 0.030, exp(-(pr - 72.0) / 34.0)) * out_k * pow(drift * 1.45, 4.0) * 0.6;
 	vec2 cell = floor(FRAGCOORD.xy / 26.0);
 	vec3 h = hash3(vec3(cell, seed + 2.0));
 	if (h.x > 0.955) {

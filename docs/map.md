@@ -84,7 +84,7 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   (`body`), or sit on a far synchronous orbit or at a moon's Lagrange point (overview only). Phobos
   and Deimos are left out (user, 2026-12-24): too light to hold anything, they only gave Mars an overview to click through. In the overview moons, ships and stations are
   marks, larger than life. Real figures are in `SolarMap.REGIONS`.
-- **Travel inside a region** takes the real distance at 1g plus an hour (Earth to the Moon ~4.5 h). It is
+- **Travel inside a region** takes the real distance at 0.5 g plus an hour (Earth to the Moon ~6 h; 1g until 2026-12-24, user). It is
   watched in the close-up when both ends circle the same body, else in the overview, and ends in the
   close-up of where the flagship arrives.
 - **Look** (user's reference pictures, 2026-12-24): a small hard Sol in warm dust, fine rings of points; detailed planets with
@@ -94,7 +94,7 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   0.2; real inverse-square light would leave the outer regions black). Night sides
   and shadows are pitch black, no fill light (user). Each picture's backdrop is **rendered once** into a
   texture (again on a window resize), affordable because the view never moves:
-  `shaders/map_system.gdshader` (space, Sol's glow, haze) and `shaders/map_region.gdshader` (craters,
+  `shaders/map_system.gdshader` (space, Sol's glow, stars), `shaders/map_fog.gdshader` and `shaders/map_region.gdshader` (craters,
   terrain and clouds, bands, Saturn's rings, air), noise in `map_noise.gdshaderinc`, shown by
   `map_backdrop.gdshader`; `map_cutout.gdshader` puts the region's planet on a real sphere, so
   orbits, moons and ships pass behind it.
@@ -102,14 +102,22 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   lit dust clouds, which looked like any space game), all from the lore, in this order of weight:
   1. **Cascade debris** past Neptune: ~30,000 glinting flakes and some broken panels in torn arcs,
      warm near Sol, cold farther out (`MapModels.debris`, kept per run).
-  2. **Swarm shadows:** the mirrors cut the sunlight into turning bands (`map_plane.gdshader`).
+  2. **Swarm shadows:** the mirrors cut the sunlight into turning bands (`map_plane.gdshader`),
+     at under half their first brightness (user, 2026-12-24: "less bright").
   3. ~~Mirrorlines~~ (beams from the swarm to every world, straight, then loose wavering strands;
      removed the same day, user, the one drawn during a transfer too).
   4. ~~Comets~~ (removed the same day, user).
   5. **Survey chart:** grid, 40 and 60 AU rings with ticks, bearings, barely visible, only past
      Neptune (`map_plane.gdshader`, `MapView._draw_survey`).
+  6. **Fog** past Neptune (user, 2026-12-24: the dust clouds back, "but make it look more like fog"):
+     wide, soft banks lying low in the orbits' plane, grey-blue, faintly warm towards Sol, without
+     the clouds' lit rims or hard edges; different each run, uneven so they don't form a ring, and
+     clear of the planets (`map_fog.gdshader`, ray-marched once into its own texture;
+     `map_backdrop.gdshader` lays that on the orbits' plane, so the fog moves with the map on a zoom
+     instead of sticking to the screen). It covers the debris (user, same day: dim flakes stood out as
+     dark spots): flakes only add light, less the thicker the fog is there (`map_debris.gdshader`).
 - **Travel:** the flagship moves between places of its region (hours) and transfers between
-  regions (days: 1g over the real distance at that moment, the figures in `lore.md`), so the same
+  regions (days: 0.5 g over the real distance at that moment, the figures in `lore.md`), so the same
   transfer gets longer or shorter as the planets move. It arrives at the region's first station.
 - **Places:** stations (repair), moons (nothing there yet), and two reasons to fight: a **derelict
   network** guarded by a ship, and a **convoy** with an escort. Examining one shows the ship and
@@ -330,7 +338,7 @@ place reads at a glance: Jupiter orange, Earth blue, near Sol hot and bleached; 
 keeps the Baseline grade (`visual_style.md`, "Post-processing presets").
 
 Setting for the map (`lore.md`): travel runs on beamed transfers from the Swarm's networks (a
-service, paid per transfer; 1g, the system days apart; the flagship carries the sail, its sortie
+service, paid per transfer; 0.5 g, the system days to three weeks apart; the flagship carries the sail, its sortie
 ships have none and travel with it, 2026-12-20, user), with beam corridors, network hubs,
 derelict networks and mirror manufacturers as candidate locations and factions.
 
