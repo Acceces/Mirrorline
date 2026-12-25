@@ -25,7 +25,9 @@ main menu and keeps the configuration (`main_menu.md`).
   scrolling list, **SKILL** (Rookie, Regular, Veteran, Elite, Ace, Random) and **PERSONALITY**
   (Brawler, Bulwark, Dancer, Jouster, Marksman, Random), one card each showing only its name (a
   one-line description and a tooltip with the numbers were removed the same day, user). Click a card to pick it: accent stripe and `SELECTED`. Saved as
-  `config["opponents"]` (`docs/ai.md` "Skill and personality"). Footer: equal-size **CLEAR
+  `config["opponents"]` (`docs/ai.md` "Skill and personality").  Below them **LOCATION**
+  (2026-12-26, user), a dropdown: Empty space (default), Random, every region of the map with its moons indented under it.
+  It sets the battle's sky and light (`sky.md`), nothing else; saved as `config["location"]`. Footer: equal-size **CLEAR
   LOADOUT** and **LAUNCH** (its tooltip names the opponent). (Until then: one card per opponent,
   the Rival and the Wildcard, and LAUNCH greyed out until one was picked.) Multi-opponent fights
   remain only as a debug option (`--opponents=`).

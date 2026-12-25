@@ -37,6 +37,7 @@ extends Node
 ##   --sun-ahead          put the sun near the starting view direction (lens flare checks)
 ##   --loadout=hp:w,...   override hardpoint weapons for --autostart (e.g. dorsal:autocannon)
 ##   --pd=hp,...          switch point-defense mode on for these hardpoints (e.g. dorsal)
+##   --sky=REGION[.MOON]  fight in low orbit there (docs/sky.md), e.g. saturn, earth.Moon; --sky-hours=H the run's clock
 ##   --run                start a run (docs/run.md) instead of the main menu; --seed sets its seed
 ##   --run-view=V         with --run: open system / a region id (jupiter) / reward / end (UI checks)
 ##   --run-act            with --run-view=REGION: press the panel's action (transfer there)
@@ -108,6 +109,8 @@ func _ready() -> void:
 		for hp: String in String(_args["pd"]).split(","):
 			pd[hp] = true
 		config["pd_modes"] = pd
+	if _args.has("sky"):
+		config["sky"] = SolarMap.location_sky(String(_args["sky"]), int(_args.get("seed", "7")), float(_args.get("sky-hours", "0")))
 	if _args.has("screenshot"):
 		_shot_timer = float(_args.get("shot-delay", "5"))
 	if _args.has("quit-after"):

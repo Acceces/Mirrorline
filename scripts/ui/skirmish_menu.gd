@@ -31,6 +31,9 @@ var _skill := "veteran"
 var _personality := "random"
 var _skill_cards: Dictionary = {}  # skill id / "random" -> [ConsoleCard, tag Label]
 var _pers_cards: Dictionary = {}   # personality id / "random" -> [ConsoleCard, tag Label]
+## Where the duel is fought (2026-12-26, user; docs/sky.md): "" empty space, "random", or one of SolarMap.locations.
+var _location_opt: OptionButton
+var _location_ids: Array = []
 var _hardpoint_section: ConsoleSection
 var _launch: Button
 var _viewer: ShipViewer
@@ -638,6 +641,8 @@ func _build_opposition_panel() -> ConsolePanel:
 	for pe: Personality in GameDB.personalities_sorted():
 		list.add_child(_choice_card(_pers_cards, pe.id, pe.display_name, _select_personality))
 	list.add_child(_choice_card(_pers_cards, "random", "Random", _select_personality))
+	list.add_child(ConsoleSection.new("Location"))
+	list.add_child(_location_row())
 
 	var rule := ConsoleSection.new("")
 	rule.custom_minimum_size = Vector2(0, 6)
@@ -660,6 +665,29 @@ func _build_opposition_panel() -> ConsolePanel:
 	grid.add_child(_launch)
 	return panel
 
+
+
+## Where the duel is fought: empty space, anywhere, or a world of the map with its moons indented under it.
+func _location_row() -> ConsoleCard:
+	var card := ConsoleCard.new(UiStyle.HOSTILE)
+	_location_opt = OptionButton.new()
+	_location_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_location_opt.fit_to_longest_item = false
+	UiStyle.style_dropdown(_location_opt)
+	_location_ids = ["", "random"]
+	_location_ids.append_array(SolarMap.locations())
+	for id: String in _location_ids:
+		match id:
+			"": _location_opt.add_item("Empty space")
+			"random": _location_opt.add_item("Random")
+			_: _location_opt.add_item("    " + id.get_slice(".", 1) if id.contains(".") else String(SolarMap.region(id)["name"]))
+	_location_opt.select(maxi(_location_ids.find(String(config.get("location", ""))), 0))
+	# A moon's indent is only for the list.
+	var plain := func(_i: int) -> void: _location_opt.text = _location_opt.text.strip_edges()
+	_location_opt.item_selected.connect(plain)
+	plain.call(0)
+	card.add_child(_location_opt)
+	return card
 
 
 ## A gear slot's tooltip (2026-12-18, user; open slots since 2026-12-23): what fits (every gear,
@@ -812,7 +840,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_launch() -> void:
-	launch_requested.emit(_current_config())
+	var cfg := _current_config()
+	var at := String(cfg["location"])
+	if at == "random":
+		at = SolarMap.locations().pick_random()
+	if at != "":
+		# On a day of its own each time, so the planets and the light differ.
+		cfg["sky"] = SolarMap.location_sky(at, randi() % 1000000, randf() * 20000.0)
+	launch_requested.emit(cfg)
 
 
 func _current_config() -> Dictionary:
@@ -827,4 +862,4 @@ func _current_config() -> Dictionary:
 			pd[hid] = b.button_pressed
 	return {"hull": config.get("hull", "harrow"), "loadout": loadout, "pd_modes": pd,
 		"opponents": [{"skill": _skill, "personality": _personality}], "abilities": _current_abilities(), "modules": _current_modules(),
-		"armour_thickness": _armour_step}
+		"armour_thickness": _armour_step, "location": _location_ids[_location_opt.selected]}

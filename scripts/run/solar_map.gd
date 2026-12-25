@@ -403,3 +403,93 @@ static func fmt_hours(h: float) -> String:
 	if h >= 48.0:
 		return "%.1f days" % (h / 24.0)
 	return "%d h" % ceili(h)
+
+
+## What the sky holds at a place (docs/sky.md), as plain data that a battle's config and replay can carry:
+## "region", "sun" (the way to Sol), "au", and "worlds", nearest looking first: {"id", "at" (km from the
+## place), "km" (radius), "pole", "turn" (radians)}. Everything in the map's frame. A place in a
+## world's shadow, or low over its night side, is moved on along its orbit to where Sol is up and the ground
+## below lit: at most about a quarter of the way round. For a moon in its planet's shadow the time moves on instead. Nothing is fought or shown before a black sky.
+func sky_at(region_id: String, place_id: String, hours: float) -> Dictionary:
+	var p := berth(region_id, place_id)
+	var sun := sunward(region_id, hours)
+	var here := Vector3.ZERO
+	var worlds: Array = []
+	var best := -INF
+	# A place at a moon can't leave the planet's shadow by itself: later, up to half the moon's round, it has.
+	var moon := place(region_id, place_id if p["type"] == "moon" else String(p["body"]))
+	for step in 72 * (1 if moon.is_empty() else 19):
+		if step > 0 and step % 72 == 0:
+			hours += absf(float(moon["period"])) / 36.0
+		# Straight ahead first, then further and further on, up to once round.
+		var ahead := float(p["orbit"]) * TAU * step / 72.0
+		var at := body_pos(region_id, p["body"], hours) + on_orbit(p, hours, -ahead)
+		if p["type"] == "moon":
+			# Close by a moon rather than in its middle, on the side of its planet.
+			var up := -at.normalized().rotated(Vector3.UP, TAU * step / 72.0)
+			at = body_pos(region_id, place_id, hours) + up * float(body(region_id, place_id)["km"]) * BERTH
+		elif region_id in ["saturn", "mercury"] and p["body"] == region_id:
+			# A little out of the plane of the rings, which would be seen exactly edge on.
+			at += (p["lean"] as Basis) * Vector3.UP * float(p["orbit"]) * RING_LIFT
+		var seen := _worlds_from(region_id, at, hours)
+		var day := _day(seen, sun)
+		if day > best:
+			best = day
+			here = at
+			worlds = seen
+		if best >= 0.0:
+			break
+	if sun == Vector3.ZERO:
+		sun = -here.normalized()
+	return {"region": region_id, "sun": sun, "au": float(region(region_id)["au"]), "worlds": worlds}
+
+
+## Every location a battle without a run can be set at: region ids, each with its moons after it as region.Moon.
+static func locations() -> Array:
+	var out: Array = []
+	for r: Dictionary in REGIONS:
+		out.append(r["id"])
+		for m: Array in r["moons"]:
+			out.append("%s.%s" % [r["id"], m[0]])
+	return out
+
+
+## The sky at one of them, on a map of its own rolled from `map_seed`.
+static func location_sky(at: String, map_seed: int, hours: float) -> Dictionary:
+	return RunState.create(map_seed).map.sky_at(at.get_slice(".", 0), at.get_slice(".", 1) if at.contains(".") else "", hours)
+
+
+## How far above the rings' plane a place among them is seen from, in shares of its orbit.
+const RING_LIFT := 0.07
+## How far clear of a world's edge Sol has to be, radians.
+const SUN_CLEAR := 0.10
+## How far from a near world's middle Sol has to be, radians: 90 degrees is right over the edge of its day.
+const SUN_HIGH := 2.15
+
+
+func _worlds_from(region_id: String, here: Vector3, hours: float) -> Array:
+	var out: Array = []
+	for b: Dictionary in bodies(region_id):
+		out.append({"id": b["id"], "at": body_pos(region_id, b["id"], hours) - here, "km": b["km"],
+			"pole": lean(region(region_id)) * Vector3.UP, "turn": turned(region_id, b["id"], hours)})
+	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return seen_radius(x) > seen_radius(y))
+	return out
+
+
+## Half the angle a world of `sky_at` takes up in the sky, radians.
+static func seen_radius(w: Dictionary) -> float:
+	return asin(clampf(float(w["km"]) / maxf((w["at"] as Vector3).length(), 0.001), 0.0, 1.0))
+
+
+## How far Sol is past where it has to be, radians: clear of every world, and high enough over the nearest to light
+## the ground below. Under 0 it is not.
+static func _day(worlds: Array, sun: Vector3) -> float:
+	if sun == Vector3.ZERO:
+		return 0.0
+	var out := INF
+	for i in worlds.size():
+		var w: Dictionary = worlds[i]
+		var wide := seen_radius(w)
+		var need := maxf(wide + SUN_CLEAR, SUN_HIGH) if i == 0 and wide > 0.25 else wide + SUN_CLEAR
+		out = minf(out, (w["at"] as Vector3).angle_to(sun) - need)
+	return out

@@ -8,7 +8,7 @@ Code: `scripts/ui/flagship_view.gd` (`FlagshipView`), `scripts/ui/flagship_model
 ## Screen
 Covers everything under the ribbon, which stays usable. Not available during a transfer. The map stands still and
 isn't drawn while it is open. Closed by the FLAGSHIP button, Esc, right click or the button at the lower left.
-- **The ship** in the middle under a hard sun that stays beside the camera. Drag turns it, the wheel zooms. Small squares mark
+- **The ship** in the middle under the real sky of its location, lit from where Sol is (`sky.md`). Drag turns the ship, which follows the mouse both ways (2026-12-26, user), the wheel zooms. Small squares mark
   its six parts; clicking one, or its row in the Ship tab, moves the camera there and shows what it is.
 - **Tabs** (left column, line icons) with their panel:
   - **Ship:** the parts, and the text of the chosen one.

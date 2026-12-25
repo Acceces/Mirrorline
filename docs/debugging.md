@@ -42,6 +42,7 @@ Pass after `--` (parsed in `scripts/main.gd`):
 | `--loadout=dorsal:autocannon,cells:guided_missile` | Override hardpoint weapons for `--autostart` |
 | `--pd=dorsal,ventral` | Switch PD mode on for these hardpoints (with `--autostart`) |
 | `--sun-ahead` | Aim the sun just up-right of the starting camera view (lens flare checks) |
+| `--sky=saturn`, `--sky=earth.Moon` | Fight in low orbit there (`sky.md`; with `--autostart`); `--sky-hours=H` sets the date |
 
 ## Recipes
 ```bash

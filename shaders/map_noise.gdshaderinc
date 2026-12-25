@@ -40,25 +40,45 @@ float fbm(vec3 p, int oct) {
 	return v;
 }
 
-// Height of one size of impact craters: bowl, raised rim, fading apron.
-float craters(vec3 p, float density) {
+// Height of one size of impact craters: bowl, raised rim, fading apron. With its slope along x, y and z.
+vec4 crater_slopes(vec3 p, float density) {
 	vec3 c = floor(p);
-	float h = 0.0;
+	vec4 h = vec4(0.0);
 	for (int x = -1; x <= 1; x++) {
 		for (int y = -1; y <= 1; y++) {
 			for (int z = -1; z <= 1; z++) {
 				vec3 g = c + vec3(float(x), float(y), float(z));
-				vec3 r = hash3(g);
-				if (r.x > density) {
+				// The middles lie within 0.4 of a cell's, and no crater reaches further than 0.952.
+				vec3 off = max(abs(p - g - 0.5) - 0.4, 0.0);
+				float least = dot(off, off);
+				if (least > 0.907) {
 					continue;
 				}
+				vec3 r = hash3(g);
 				float size = 0.18 + 0.38 * r.y * r.y;
-				float d = length(p - g - 0.5 - (hash3(g + 90.0) - 0.5) * 0.8) / size;
-				float bowl = smoothstep(0.0, 0.85, d) - 1.0;
-				float rim = exp(-pow((d - 0.95) * 5.5, 2.0)) * 0.55;
-				h += (bowl * step(d, 1.0) * 0.8 + rim) * size * smoothstep(1.7, 1.0, d);
+				if (r.x > density || least > size * size * 2.89) {
+					continue;
+				}
+				vec3 way = p - g - 0.5 - (hash3(g + 90.0) - 0.5) * 0.8;
+				float far = max(length(way), 1e-5);
+				float d = far / size;
+				float k = clamp(d / 0.85, 0.0, 1.0);
+				float bowl = (k * k * (3.0 - 2.0 * k) - 1.0) * step(d, 1.0) * 0.8;
+				float bowl_up = 6.0 * k * (1.0 - k) / 0.85 * 0.8;
+				float e = (d - 0.95) * 5.5;
+				float rim = exp(-e * e) * 0.55;
+				float rim_up = rim * -2.0 * e * 5.5;
+				float a = clamp((1.7 - d) / 0.7, 0.0, 1.0);
+				float apron = a * a * (3.0 - 2.0 * a);
+				float apron_up = -6.0 * a * (1.0 - a) / 0.7;
+				h.x += (bowl + rim) * size * apron;
+				h.yzw += way / far * ((bowl_up + rim_up) * apron + (bowl + rim) * apron_up);
 			}
 		}
 	}
 	return h;
+}
+
+float craters(vec3 p, float density) {
+	return crater_slopes(p, density).x;
 }

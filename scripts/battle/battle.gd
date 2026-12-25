@@ -79,6 +79,8 @@ var hud: BattleHUD
 var dust: DustField
 var flares: LensFlares
 var sun: DirectionalLight3D
+## The sky of the place the battle is fought at (config "sky", docs/sky.md); null in empty space.
+var place_sky: LocationSky
 ## "" while fighting, then "victory" / "defeat" / "aborted".
 var result := ""
 var paused := false
@@ -191,6 +193,8 @@ func _ready() -> void:
 	add_child(_proj_root)
 	_spawn_player()
 	_spawn_enemies()
+	if config.has("sky"):
+		_build_place_sky()
 	if not replay and (not debug_autopilot or debug_fight_log):
 		fight_log = FightLog.new(self)
 		fight_log.start()
@@ -258,6 +262,8 @@ func _process(delta: float) -> void:
 		if absf(pxa - _sky_px) > _sky_px * 0.01:
 			_sky_px = pxa
 			_sky_mat.set_shader_parameter("px_angle", pxa)
+			if place_sky:
+				place_sky.set_pixel(pxa)
 	dust.follow = view()
 	# Hidden in the replay free camera (2026-12-13, user): seen from outside, the dust box showed
 	# as a cube. Its job is the sense of speed from the ship's own camera.
@@ -798,6 +804,22 @@ func _build_environment() -> void:
 	sun.shadow_bias = 0.3
 	sun.shadow_normal_bias = 2.0
 	add_child(sun)
+
+
+## How far under the opponent the nearest world's edge lies at the start, radians.
+const SKY_LOW := 0.003
+## At Sol the ships are lit from the side: ahead they would be dark shapes before it.
+const SOL_ASIDE := 1.7
+
+
+## The sky of the place the battle is fought at (docs/sky.md), Sol as near its usual side as the place allows.
+func _build_place_sky() -> void:
+	var ahead := Vector3.FORWARD
+	if player.target:
+		ahead = player.target.global_position - player.global_position
+	place_sky = LocationSky.create(config["sky"], ahead, sun.basis.z, SKY_LOW, SOL_ASIDE)
+	add_child(place_sky)
+	place_sky.light_with(sun, _sky_mat)
 
 
 ## Shadow detail where the watched ship is (2026-12-09, user: shadows flickered): the lock camera

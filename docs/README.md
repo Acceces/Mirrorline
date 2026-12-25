@@ -32,4 +32,5 @@
 | [marketing.md](marketing.md) | Promotion: tone, recording and rendering clips, vertical Shorts (`tools/make_short.py`) |
 | [map.md](map.md) | The map layer: what is built (system and region views, travel, clock) and the full vision |
 | [flagship.md](flagship.md) | The flagship's screen, its 3D model, and the map ribbon |
+| [sky.md](sky.md) | The sky at a place on the map, in battle and on the flagship screen |
 | [roadmap.md](roadmap.md) | What's next, open questions, known issues |

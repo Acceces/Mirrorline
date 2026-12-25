@@ -115,7 +115,7 @@ The sky shader draws a sun disc (angular radius ~0.12°, roughly the asteroid be
 direction of the scene's DirectionalLight3D (`LIGHT0_DIRECTION`), bright enough to bloom.
 With the narrow FOV it is only in frame when the camera faces it; then ships between the camera
 and the sun are backlit silhouettes. `--sun-ahead` puts the sun just up-right of the starting
-view for checking flares.
+view for checking flares. At a place on the map Sol is as large as it looks from there (`sky.md`).
 
 ## Lighting
 One directional "sun" with shadows, low ambient, ACES tonemapping, glow. Drive plumes,

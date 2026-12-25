@@ -135,7 +135,7 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   and shadows are pitch black, no fill light (user). Each picture's backdrop is **rendered once** into a
   texture (again on a window resize), affordable because the view never moves:
   `shaders/map_system.gdshader` (space, Sol's glow, stars), `shaders/map_fog.gdshader` and `shaders/map_region.gdshader` (craters,
-  terrain and clouds, bands, Saturn's rings, air), noise in `map_noise.gdshaderinc`, shown by
+  terrain and clouds, bands, Saturn's rings, air; its surface code in `map_world.gdshaderinc`, shared with `sky.md`), noise in `map_noise.gdshaderinc`, shown by
   `map_backdrop.gdshader`; `map_cutout.gdshader` puts the region's planet on a real sphere, so
   orbits, moons and ships pass behind it.
 - **The system chart's surroundings** (user, 2026-12-24: five ideas, "combine all 5", in place of

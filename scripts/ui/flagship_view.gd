@@ -14,6 +14,15 @@ const PANEL_WIDTH := 350.0
 const STATUS_WIDTH := 330.0
 const FADE := 0.18
 const FOV := 26.0
+const YAW := 0.70
+const PITCH := 0.24
+## The nearest world's edge under the middle of the first view, radians.
+const SKY_LOW := 0.05
+const SOL_ASIDE := 0.62
+const SUN_ENERGY := 2.5
+const SUN_COLOUR := Color(1.0, 0.98, 0.95)
+## A weak light from beside the camera, so the ship's night side can be made out.
+const FILL := 0.30
 const DRAG := 0.006
 const PICK := 16.0
 ## The middle of the ship, and how much of it a full view frames (metres).
@@ -40,14 +49,18 @@ var _box: SubViewportContainer
 var _port: SubViewport
 var _cam: Camera3D
 var _sun: DirectionalLight3D
+var _fill: DirectionalLight3D
 var _sky: ShaderMaterial
+var _place_sky: LocationSky
+var _sky_of := []                # region, place and hour it was made for
 var _ring: Node3D
 var _overlay: Control
 var _panel: ConsolePanel
 var _rail: Array[Button] = []
 var _px := 1.0
-var _yaw := 0.70
-var _pitch := 0.24
+var _pixel := 0.0                # one pixel's angle
+var _yaw := YAW
+var _pitch := PITCH
 var _zoom := 1.0
 var _zoom_now := 1.0
 var _at := MIDDLE
@@ -89,10 +102,33 @@ func _ready() -> void:
 	refresh()
 
 
+## The sky where the flagship is (docs/sky.md), made anew when it or the clock has moved. The ship's first view has
+## the world below and behind it.
+func _set_sky() -> void:
+	var now := [run.region, run.place, run.hours]
+	if now == _sky_of:
+		return
+	_sky_of = now
+	if _place_sky:
+		_place_sky.queue_free()
+	var ahead := -_view_dir(YAW, PITCH)
+	_place_sky = LocationSky.create(run.sky(), ahead, _view_dir(YAW - 0.75, 0.6), SKY_LOW, SOL_ASIDE)
+	_port.add_child(_place_sky)
+	_sun.light_energy = SUN_ENERGY
+	_sun.light_color = SUN_COLOUR
+	_place_sky.light_with(_sun, _sky)
+
+
+## The way from the ship to a camera turned this far.
+static func _view_dir(yaw: float, pitch: float) -> Vector3:
+	return Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
+
+
 ## Shown or hidden: a hidden one renders nothing.
 func set_open(on: bool) -> void:
 	if on:
 		visible = true
+		_set_sky()
 		modulate.a = 0.0
 		part = ""
 		_hot = ""
@@ -148,13 +184,16 @@ func _build_stage() -> void:
 	we.environment = env
 	_port.add_child(we)
 	_sun = DirectionalLight3D.new()
-	_sun.light_energy = 2.5
-	_sun.light_color = Color(1.0, 0.98, 0.95)
 	_sun.shadow_enabled = true
 	_sun.shadow_bias = 0.3
 	_sun.shadow_normal_bias = 2.0
 	_sun.directional_shadow_max_distance = 1700.0
 	_port.add_child(_sun)
+	_fill = DirectionalLight3D.new()
+	_fill.light_energy = FILL
+	_fill.light_color = Color(0.80, 0.88, 1.0)
+	_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	_port.add_child(_fill)
 	var ship := FlagshipModel.build(GameDB.get_hull(String(run.ship["hull"])))
 	_ring = ship.get_meta("ring")
 	_port.add_child(ship)
@@ -182,13 +221,16 @@ func _process(delta: float) -> void:
 	_zoom_now = lerpf(_zoom_now, _zoom, 1.0 - exp(-delta * 12.0))
 	# A slow sway keeps the ship from looking like a picture.
 	var yaw := _yaw + 0.05 * sin(_time * 0.17)
-	var dir := Vector3(sin(yaw) * cos(_pitch), sin(_pitch), -cos(yaw) * cos(_pitch))
+	var dir := _view_dir(yaw, _pitch)
 	var half := tan(deg_to_rad(FOV * 0.5)) * size.x / maxf(size.y, 1.0)
 	_cam.position = _at + dir * (_reach / (half * 0.62)) * _zoom_now
 	_cam.look_at(_at, Vector3.UP)
-	# The Sun keeps its place beside the camera, so no way of turning the ship leaves it in the dark.
-	_sun.rotation = Vector3(deg_to_rad(-34.0), PI - yaw + deg_to_rad(-42.0), 0.0)
-	_sky.set_shader_parameter("px_angle", deg_to_rad(FOV) / maxf(_port.size.y, 1.0))
+	_fill.rotation = Vector3(deg_to_rad(-34.0), PI - yaw + deg_to_rad(-42.0), 0.0)
+	var pixel := deg_to_rad(FOV) / maxf(_port.size.y, 1.0)
+	if pixel != _pixel:
+		_pixel = pixel
+		_sky.set_shader_parameter("px_angle", pixel)
+	_place_sky.set_pixel(pixel)
 	_hot = _hot_row
 	if _hot == "" and _dragged < 4.0 and get_viewport().gui_get_hovered_control() == self:
 		_hot = _pick_part(get_local_mouse_position())
@@ -219,7 +261,7 @@ func _gui_input(event: InputEvent) -> void:
 		if _dragged >= 0.0:
 			var by: Vector2 = (event as InputEventMouseMotion).relative
 			_dragged += by.length()
-			_yaw -= by.x * DRAG
+			_yaw += by.x * DRAG
 			_pitch = clampf(_pitch + by.y * DRAG, -1.2, 1.2)
 		return
 	var mb := event as InputEventMouseButton

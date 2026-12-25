@@ -5,6 +5,7 @@ shader_type sky;
 uniform vec3 tint = vec3(0.85, 0.9, 1.0);
 uniform float band_strength = 0.02;
 // Sun disc: angular radius in radians (~0.12 deg, about right for the asteroid belt).
+// 0: no disc (at Sol itself, which LocationSky draws).
 uniform float sun_radius = 0.0021;
 uniform float sun_energy = 40.0;
 // Angular size of one screen pixel (radians), set every frame by the battle from the camera's
@@ -55,11 +56,13 @@ void sky() {
 	float band = exp(-pow(dot(d, normalize(vec3(0.3, 1.0, 0.2))) * 3.5, 2.0));
 	vec3 neb = vec3(0.4, 0.4, 0.42) * band * band_strength;
 	vec3 col = s * tint + neb;
-	if (LIGHT0_ENABLED) {
+	if (LIGHT0_ENABLED && sun_radius > 0.0) {
 		// A hard disc with a thin limb falloff, bright enough to bloom; LensFlares adds the rest.
 		float ang = acos(clamp(dot(d, LIGHT0_DIRECTION), -1.0, 1.0));
-		float disc = 1.0 - smoothstep(sun_radius * 0.85, sun_radius, ang);
-		float halo = exp(-ang / (sun_radius * 3.0)) * 0.15;
+		// Never under about a pixel, however far out.
+		float wide = max(sun_radius, px_angle * 1.3);
+		float disc = 1.0 - smoothstep(wide * 0.85, wide, ang);
+		float halo = exp(-ang / (wide * 3.0)) * 0.15;
 		col += LIGHT0_COLOR * (disc * sun_energy + halo * sun_energy * 0.1);
 	}
 	COLOR = col;

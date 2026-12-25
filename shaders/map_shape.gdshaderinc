@@ -29,9 +29,15 @@ float mine_lights(vec3 u) {
 	return edge * smoothstep(0.62, 0.88, noise(u * 75.0)) * (0.3 + 0.9 * noise(u * 9.0 + 4.0));
 }
 
+uniform bool lump_known = false; // read from a picture of it (lump_map.gdshader) instead of worked out
+uniform sampler2D lump_map : filter_linear, repeat_enable;
+
 float lump(vec3 u) {
 	if (lumps <= 0.0) {
 		return 0.0;
+	}
+	if (lump_known) {
+		return textureLod(lump_map, vec2(atan(u.x, u.z) / TAU + 0.5, acos(clamp(u.y, -1.0, 1.0)) / PI), 0.0).r;
 	}
 	float h = (fbm(u * 1.5 + 31.0, 3) - 0.44) * 2.4 * lumps + craters(u * 1.6 + 12.0, 0.6) * lumps * 1.5;
 	if (dent.w > 0.0) {

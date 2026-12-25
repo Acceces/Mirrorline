@@ -64,6 +64,11 @@ func here() -> Dictionary:
 	return map.berth(region, place)
 
 
+## The sky round the flagship (docs/sky.md).
+func sky() -> Dictionary:
+	return map.sky_at(region, place, hours)
+
+
 ## Hours until the pursuing fleet arrives, counted at `at_hours`; 0 once it has.
 func pursuit_left(at_hours: float) -> float:
 	return maxf(entered + PURSUIT_HOURS - at_hours, 0.0)
@@ -121,6 +126,7 @@ func begin_fight() -> Dictionary:
 	cfg["seed"] = hash([seed, "fight", region, place]) & 0x7fffffff
 	cfg["start_integrity"] = integrity
 	cfg["run"] = true
+	cfg["sky"] = sky()
 	return cfg
 
 

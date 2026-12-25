@@ -39,6 +39,7 @@ so the global class cache is rebuilt (otherwise headless runs fail to resolve cl
 | `assets/fonts/` | Quantico (SIL OFL), the project font |
 | `assets/map/` | Real ground of Earth, the Moon and Mars for the map, built by `tools/planet_maps.py` (`CREDITS.md` there) |
 | `shaders/starfield.gdshader` | Procedural sky |
+| `shaders/sky_*.gdshader` | The sky at a place on the map, with `scripts/ui/location_sky.gd` (`LocationSky`), in battle and on the flagship screen (`docs/sky.md`) |
 | `shaders/planet.gdshader`, `map_*.gdshader` | The map: small planets and moons, and its backdrops rendered once (`docs/map.md` "Look") |
 | `data/weapons|hulls|modules|skills|personalities|pilots/*.tres` | All tunable content |
 | `docs/` | Feature documentation (index: `docs/README.md`) |
