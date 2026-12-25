@@ -116,18 +116,32 @@ static func flakes(n: int, r0: float, r1: float, thick: float, size: Vector2, co
 	var patches: Array = []
 	for i in arcs:
 		patches.append([rng.randf() * TAU, rng.randf_range(0.08, 0.5), rng.randf(), rng.randf_range(0.35, 1.0)])
+	# Each patch on an orbit tilted its own way, some loosely spread and a few steep (2026-12-25, user:
+	# "more disorderly across the Y axis"). Its own RNG, so the rest of the picture stays the same.
+	var tip := RandomNumberGenerator.new()
+	tip.seed = hash([patches, r0])
+	for p: Array in patches:
+		p.append(_tipped(tip, 0.20 if tip.randf() < 0.75 else 0.42))
+		p.append(tip.randf_range(0.6, 3.0))
 	for i in n:
 		var a := rng.randf() * TAU
 		var k := rng.randf()
 		var bright := rng.randf_range(0.35, 1.0)
+		var own := 0
 		if arcs > 0:
-			var p: Array = patches[rng.randi() % arcs]
+			own = rng.randi() % arcs
+			var p: Array = patches[own]
 			a = float(p[0]) + rng.randf_range(-1.0, 1.0) * float(p[1])
 			k = clampf(float(p[2]) + rng.randf_range(-0.05, 0.05), 0.0, 1.0)
 			bright = float(p[3]) * rng.randf_range(0.7, 1.0)
 		var r := lerpf(r0, r1, k)
 		var b := Basis.from_euler(Vector3(rng.randf_range(-0.6, 0.6) - PI * 0.5, rng.randf() * TAU, 0.0)).scaled(Vector3.ONE * rng.randf_range(size.x, size.y))
-		mm.set_instance_transform(i, Transform3D(b, Vector3(cos(a) * r, rng.randf_range(-thick, thick), sin(a) * r)))
+		var at := Vector3(cos(a) * r, rng.randf_range(-thick, thick), sin(a) * r)
+		if arcs > 0:
+			var p: Array = patches[own]
+			at.y *= float(p[5])
+			at = (p[4] as Basis if tip.randf() > 0.07 else _tipped(tip, 0.30)) * at  # and some strays
+		mm.set_instance_transform(i, Transform3D(b, at))
 		mm.set_instance_color(i, Color(col.r * bright, col.g * bright, col.b * bright))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
@@ -136,6 +150,11 @@ static func flakes(n: int, r0: float, r1: float, thick: float, size: Vector2, co
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mi.material_override = mat
 	return mi
+
+
+## An orbit's plane tipped by about `lean` radians about a random line through the middle.
+static func _tipped(rng: RandomNumberGenerator, lean: float) -> Basis:
+	return Basis(Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU), clampf(rng.randfn(0.0, lean), -0.7, 0.7))
 
 
 ## Cascade debris (docs/lore.md): broken mirrors and rejected parts the runaway factories left
@@ -214,23 +233,88 @@ static func _scatter_debris(n: int, r0: float, r1: float, key: int) -> MultiMesh
 ## The asteroid belt on the system chart: like the Cascade's debris, torn drifts and thin places
 ## rather than an even ring, thickest at `mid` and trailing off to `r0` and `r1`. Kept per run (`key`).
 static var _belt_key := 0
-static var _belt_mesh: MultiMesh
+static var _belt_meshes: Array = []  # the small rocks, then the large ones by shape
 
 
+## Rocks, not flakes like the debris elsewhere (2026-12-25, user: "asteroids rather than junk"): the small
+## ones are the node's own multimesh, the large ones its children.
 static func belt(n: int, r0: float, mid: float, r1: float, key: int) -> MultiMeshInstance3D:
-	if _belt_mesh == null or _belt_key != key:
+	if _belt_meshes.is_empty() or _belt_key != key:
 		_belt_key = key
-		_belt_mesh = _scatter_belt(n, r0, mid, r1, key)
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = _belt_mesh
-	var mat := flat(Color.WHITE)
-	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mi.material_override = mat
-	return mi
+		_belt_meshes = _scatter_belt(n, r0, mid, r1, key)
+	var mat := _stone()
+	mat.set_shader_parameter("from_middle", true)
+	return _stones(_belt_meshes, mat)
 
 
-static func _scatter_belt(n: int, r0: float, mid: float, r1: float, key: int) -> MultiMesh:
+static func _stone() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/map_rock.gdshader")
+	return mat
+
+
+static func _stones(meshes: Array, mat: ShaderMaterial) -> MultiMeshInstance3D:
+	var first: MultiMeshInstance3D = null
+	for mm: MultiMesh in meshes:
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = mat
+		if first == null:
+			first = mi
+		else:
+			first.add_child(mi)
+	return first
+
+
+## Multimeshes for rocks {"at", "size", "col"}: those under `large` across share one simple shape, the
+## rest get the detailed ones.
+static func _rock_meshes(list: Array, large: float, rng: RandomNumberGenerator) -> Array:
+	var sorted: Array = []
+	for k in ROCK_SHAPES + 1:
+		sorted.append([])
+	for o: Dictionary in list:
+		(sorted[0 if float(o["size"]) < large else 1 + rng.randi() % ROCK_SHAPES] as Array).append(o)
+	var out: Array = []
+	for k in sorted.size():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = _rock_mesh(k)
+		mm.instance_count = (sorted[k] as Array).size()
+		for i in mm.instance_count:
+			var o: Dictionary = sorted[k][i]
+			# Longer than wide, as most are.
+			var s := Vector3(1.0, rng.randf_range(0.55, 0.85), rng.randf_range(0.65, 1.0)) * float(o["size"])
+			var b := Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU) * Basis.from_scale(s)
+			mm.set_instance_transform(i, Transform3D(b, o["at"]))
+			mm.set_instance_color(i, o["col"])
+		out.append(mm)
+	return out
+
+
+## Dark browns and charcoal for the most part, some rust and tan (2026-12-25, user: "more dark colors, more
+## browns"; mostly grey before).
+const ROCK_COLOURS := [
+	[0.34, Color(0.225, 0.165, 0.120)],  # dark brown
+	[0.26, Color(0.140, 0.125, 0.115)],  # charcoal
+	[0.20, Color(0.330, 0.215, 0.135)],  # brown
+	[0.12, Color(0.290, 0.165, 0.105)],  # rust
+	[0.08, Color(0.480, 0.350, 0.230)],  # tan
+]
+
+
+static func _rock_colour(rng: RandomNumberGenerator) -> Color:
+	var pick := rng.randf()
+	var col: Color = ROCK_COLOURS[0][1]
+	for c: Array in ROCK_COLOURS:
+		col = c[1]
+		pick -= float(c[0])
+		if pick < 0.0:
+			break
+	return col * rng.randf_range(0.75, 1.3)
+
+
+static func _scatter_belt(n: int, r0: float, mid: float, r1: float, key: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([key, "belt"])
 	var drift := FastNoiseLite.new()
@@ -245,15 +329,9 @@ static func _scatter_belt(n: int, r0: float, mid: float, r1: float, key: int) ->
 	var lump := FastNoiseLite.new()
 	lump.seed = rng.randi() % 100000
 	lump.frequency = 0.016
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = QuadMesh.new()
-	(mm.mesh as QuadMesh).size = Vector2.ONE
-	mm.instance_count = n
-	var made := 0
+	var list: Array = []
 	var tries := 0
-	while made < n and tries < n * 14:
+	while list.size() < n and tries < n * 14:
 		tries += 1
 		var a := rng.randf() * TAU
 		var r := lerpf(r0, r1, rng.randf())
@@ -265,16 +343,11 @@ static func _scatter_belt(n: int, r0: float, mid: float, r1: float, key: int) ->
 		var fill := pow(smoothstep(0.0, 0.85, ridge * 0.95 + mass * 0.75), 1.4) + 0.035
 		if rng.randf() > fill * exp(-off * off * 3.2) * (1.0 - smoothstep(0.75, 1.0, off)):
 			continue
-		var big := rng.randf()
-		var s := rng.randf_range(0.010, 0.036) if big < 0.985 else rng.randf_range(0.055, 0.12)
-		var k := (rng.randf_range(0.18, 0.52) + (0.6 if rng.randf() < 0.05 else 0.0)) * (0.6 if s > 0.05 else 1.0)  # a few catch the Sun
-		var col := Color(0.80, 0.78, 0.76).lerp(Color(1.15, 0.92, 0.72), exp(-(r - r0) / 2.2)) * k
-		var b := Basis.from_euler(Vector3(rng.randf_range(-1.0, 1.0) - PI * 0.5, rng.randf() * TAU, 0.0)).scaled(Vector3(s, s * rng.randf_range(0.5, 1.0), s))
-		mm.set_instance_transform(made, Transform3D(b, Vector3(cos(a) * r, rng.randfn(0.0, 0.16), sin(a) * r)))
-		mm.set_instance_color(made, Color(col.r, col.g, col.b))
-		made += 1
-	mm.visible_instance_count = made
-	return mm
+		# Many small ones for each large one.
+		var s := minf(0.013 * pow(maxf(rng.randf(), 1e-4), -0.36), 0.17)
+		list.append({"at": Vector3(cos(a) * r, rng.randfn(0.0, 0.16), sin(a) * r), "size": s,
+			"col": _rock_colour(rng) * (1.25 if s < 0.045 else 0.8)})
+	return _rock_meshes(list, 0.045, rng)
 
 
 ## Mercury's ring (2026-12-25, user): scrap and broken mirrors from its factories (docs/lore.md, the
@@ -307,6 +380,9 @@ static func _scatter_ring(n: int, radius: float, size: Vector2, key: String) -> 
 	var clump := FastNoiseLite.new()
 	clump.seed = rng.randi() % 100000
 	clump.frequency = 0.02
+	var rise := FastNoiseLite.new()
+	rise.seed = rng.randi() % 100000
+	rise.frequency = 0.012
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -333,7 +409,13 @@ static func _scatter_ring(n: int, radius: float, size: Vector2, key: String) -> 
 		var col := Color(0.92, 0.82, 0.70) * bright * (0.7 if big >= 0.985 else 1.0)
 		var b := Basis.from_euler(Vector3(rng.randf_range(-1.0, 1.0) - PI * 0.5, rng.randf() * TAU, 0.0)).scaled(Vector3(w, w * rng.randf_range(0.4, 1.0), w))
 		var r := lerpf(RING_IN, RING_OUT, k) * radius
-		mm.set_instance_transform(made, Transform3D(b, Vector3(cos(a) * r, rng.randfn(0.0, 0.008) * radius, sin(a) * r)))
+		# Out of level (2026-12-25, user): every strand leans its own way and wanders up and down, some
+		# stretches are spread thick, and strays cross at steep angles.
+		var lift := rise.get_noise_3d(cos(a) * 45.0, sin(a) * 45.0, k * 130.0) * 0.55 + rng.randfn(0.0, 0.012 + 0.075 * smoothstep(0.0, 0.5, clump.get_noise_3d(sin(a) * 50.0, k * 40.0, cos(a) * 50.0)))
+		var at := Vector3(cos(a), lift, sin(a)).normalized() * r
+		if rng.randf() < 0.08:
+			at = _tipped(rng, 0.38) * at
+		mm.set_instance_transform(made, Transform3D(b, at))
 		mm.set_instance_color(made, Color(col.r, col.g, col.b))
 		made += 1
 	mm.visible_instance_count = made
@@ -391,41 +473,80 @@ static func _thickness(mm: MultiMesh, reach: float) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
-## Small lit rocks drifting over a disc: the belt from inside.
-static func rocks(n: int, r: float, rng: RandomNumberGenerator) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = _rock_mesh()
-	mm.instance_count = n
+## Rocks drifting over a disc of radius `r`: the belt from inside, round a world of radius `clear`.
+static func rocks(n: int, r: float, clear: float, rng: RandomNumberGenerator) -> MultiMeshInstance3D:
+	var list: Array = []
 	for i in n:
 		var a := rng.randf() * TAU
-		var d := sqrt(rng.randf()) * r
-		var s := 0.015 + 0.075 * pow(rng.randf(), 4.0)
-		var b := Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU).scaled(Vector3(s, s * rng.randf_range(0.5, 0.9), s * rng.randf_range(0.6, 1.0)))
-		mm.set_instance_transform(i, Transform3D(b, Vector3(cos(a) * d, rng.randf_range(-0.5, 0.2), sin(a) * d)))
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	mi.material_override = _lit(Color(0.36, 0.34, 0.32))
-	return mi
+		var s := minf(0.024 * pow(maxf(rng.randf(), 1e-4), -0.50), 0.42)
+		var d := lerpf(clear * 1.25 + s, r, sqrt(rng.randf()))
+		list.append({"at": Vector3(cos(a) * d, rng.randf_range(-0.6, 0.2), sin(a) * d), "size": s, "col": _rock_colour(rng)})
+	var mat := _stone()
+	mat.set_shader_parameter("body_r", clear)
+	mat.set_shader_parameter("shade", 0.13)
+	return _stones(_rock_meshes(list, 0.05, rng), mat)
 
 
-## A lumpy, faceted stone, half a unit in radius; each rock squeezes and turns it its own way.
-static func _rock_mesh() -> ArrayMesh:
+const ROCK_SHAPES := 5
+static var _rock_shapes: Dictionary = {}
+
+
+## A stone half a unit in radius: 0 a simple one for specks, else a lumpy one with a few craters
+## dented into it.
+static func _rock_mesh(kind: int) -> ArrayMesh:
+	if _rock_shapes.has(kind):
+		return _rock_shapes[kind]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 40 + kind
 	var ball := SphereMesh.new()
 	ball.radius = 0.5
 	ball.height = 1.0
-	ball.radial_segments = 12
-	ball.rings = 7
+	ball.radial_segments = 7 if kind == 0 else 40
+	ball.rings = 3 if kind == 0 else 22
 	var bumps := FastNoiseLite.new()
-	bumps.seed = 5
-	bumps.frequency = 1.1
+	bumps.seed = 5 + kind
+	bumps.frequency = 0.5
+	bumps.fractal_octaves = 3
+	bumps.fractal_gain = 0.25
+	var pits: Array = []
+	for i in 0 if kind == 0 else 9:
+		var way := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
+		pits.append([way, rng.randf_range(0.16, 0.30) if i > 0 else rng.randf_range(0.5, 0.75)])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
+	st.set_smooth_group(0)
 	for v: Vector3 in ball.get_faces():
-		st.add_vertex(v * (1.0 + 0.75 * bumps.get_noise_3dv(v * 2.0)))
+		var u := v.normalized()
+		var h := 0.42 * bumps.get_noise_3dv(u * 1.5)
+		for p: Array in pits:
+			var d: float = u.angle_to(p[0]) / float(p[1])
+			h += float(p[1]) * (0.20 * (smoothstep(0.0, 1.0, d) - 1.0) + 0.07 * exp(-pow((d - 1.0) * 4.0, 2.0)))
+		st.add_vertex(v * (1.0 + h))
 	st.generate_normals()
-	return st.commit()
+	_rock_shapes[kind] = st.commit()
+	return _rock_shapes[kind]
+
+
+## A soft light, brightest in the middle, always facing the camera.
+static func glow(radius: float, col: Color) -> MeshInstance3D:
+	var fade := Gradient.new()
+	fade.set_color(0, col)
+	fade.set_color(1, Color.BLACK)
+	var tex := GradientTexture2D.new()
+	tex.gradient = fade
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	var mi := MeshInstance3D.new()
+	var m := QuadMesh.new()
+	m.size = Vector2.ONE * radius * 2.0
+	mi.mesh = m
+	var mat := flat(Color.WHITE, true)
+	mat.albedo_texture = tex
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mi.material_override = mat
+	return mi
 
 
 ## A thin circle in the chart plane.

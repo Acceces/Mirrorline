@@ -62,7 +62,7 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
 - **Vesta and Psyche** (user, 2026-12-25), real sizes, distances, days and rough proportions, made-up ground:
   Vesta pale grey, its south pole (turned to the map) hollowed by the crater Rheasilvia with a mountain in the middle;
   Psyche brownish metal, with an open-pit mine in terraces whose lamps show at night (`SHAPES` "peak" and
-  "steps"; the mine is invented, not in `lore.md` yet). On the chart the belt's three worlds have a faint light behind them,
+  "steps"; the mine is invented, not in `lore.md` yet). On the chart the belt's three worlds have a faint glow behind them (`MapModels.glow`),
   else they were dark specks among the rocks. The solid that hides things behind a world now has that world's
   real shape (`map_cutout.gdshader`).
 - **Worlds turn with the run's clock** (user, 2026-12-24; they always showed one face): real day lengths and
@@ -73,8 +73,13 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   sample a pixel (~2 ms at 2560x1440; 4 samples, ~6 ms, once at rest: `draft`). **Runs start with the burn scar in
   daylight:** Earth starts within 60 degrees of straight behind Sol (`START_ARC`), its scar to the camera.
 - **The asteroid belt** on the chart is scattered like the Cascade's debris (user, 2026-12-24; it was an
-  even ring): torn drifts and thin places from 1.75 to 4.5 AU, thickest at 2.75, a few larger rocks
-  (`MapModels.belt`, kept per run).
+  even ring): torn drifts and thin places from 1.75 to 4.5 AU, thickest at 2.75 (`MapModels.belt`, kept
+  per run). The pieces are **rocks, not flakes** (user, 2026-12-25: "more like asteroids rather than junk like the
+  mercury ring"; they were flat squares like the debris): solid lumpy stones with a few craters, many small
+  ones for each large one, mostly dark brown and charcoal, some rust and tan
+  (`ROCK_COLOURS`; user, same day: "more dark colors, more browns"; mostly grey for an hour), lit from Sol with dim (not black) night
+  sides so none is a dark speck. The close-ups of Vesta, Ceres and Psyche have the same
+  rocks, more and larger than before (`MapModels.rocks`, `map_rock.gdshader`).
 - **One zoom between pictures** (user, 2026-12-24: "not just a black screen but a transition"; it faded
   through black): going in, the picture left grows round the planet or moon clicked while the new one
   dissolves in over it, the body the same size in both; going out runs backwards. **As smooth as
@@ -157,7 +162,9 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   8. **Mercury's ring** (user, 2026-12-25: "a ring of debris around mercury"): scrap and broken mirrors its factories
      left in orbit (`lore.md` "Overproduction and debris"), ragged strands with a gap from 1.32 to 2.05 radii
      (`MapModels.debris_ring`), slowly turning, almost dark in the planet's shadow (`map_ring.gdshader`); small
-     on the system chart too. Mercury's places orbit outside it (2.15 radii and up).
+     on the system chart too. **Out of level** (user, same day: "more disorderly across the Y axis"; both it and the swarm
+     were flat): its strands lean and wander up and down, thick in places, with strays crossing steeply; each patch
+     of Sol's swarm circles on its own tilted plane, on the chart and in the close-up (`MapModels.flakes`, `_tipped`). Mercury's places orbit outside it (2.15 radii and up).
 - **Travel:** the flagship moves between places of its region (hours) and transfers between
   regions (days: 0.5 g over the real distance at that moment, the figures in `lore.md`), so the same
   transfer gets longer or shorter as the planets move. It arrives at the region's first station.

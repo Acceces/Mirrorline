@@ -28,8 +28,10 @@ const MARK_SCALE := 0.55
 const BELT_FOG_NEAR := Color(0.110, 0.080, 0.058)
 const BELT_FOG := Color(0.040, 0.050, 0.058)
 const SWARM_FOG := Color(0.42, 0.26, 0.15)
-## The belt's rocks' key light at Earth; SolarMap.sunlight scales it by region.
+## The ships' and stations' key light at Earth; SolarMap.sunlight scales it by region.
 const SUN_ENERGY := 2.6
+## Sunlight on the rocks of the belt's close-ups (their own shader).
+const ROCK_LIGHT := 1.35
 ## Seconds the clock animation of a move takes: within a region, between regions, docked repair.
 const TRAVEL_TIME := 1.8
 ## A transfer takes TRANSFER_TIME and more by its length in days, up to TRANSFER_MOST; a click hurries it.
@@ -303,10 +305,15 @@ func _build_world() -> void:
 		if r["id"] == "mercury":
 			_ring = MapModels.debris_ring(700, _mark(r), Vector2(0.004, 0.010), "chart ring %d" % run.seed)
 			holder.add_child(_ring)
-		if not SolarMap.is_inner(r["id"]) or r["id"] in SolarMap.BELT:
-			# Small enough to be a light more than a ball (the belt's worlds were dark specks).
+		if r["id"] in SolarMap.BELT:
+			# A faint light behind them, or they are dark specks among the rocks.
+			var halo := MapModels.glow(_mark(r) * 2.6, (r["a"] as Color) * 0.55)
+			halo.position = -Vector3(0, sin(PITCH), cos(PITCH)) * _mark(r) * 1.4
+			holder.add_child(halo)
+		elif not SolarMap.is_inner(r["id"]):
+			# Small enough to be a light more than a ball.
 			var spark := MapModels.sun(_mark(r) * 0.62)
-			spark.material_override = MapModels.flat((r["a"] as Color).lightened(0.25) * (0.8 if r["id"] in SolarMap.BELT else 1.5))
+			spark.material_override = MapModels.flat((r["a"] as Color).lightened(0.25) * 1.5)
 			spark.position = Vector3(0, sin(PITCH), cos(PITCH)) * _mark(r)
 			holder.add_child(spark)
 		b.rotation = pole
@@ -444,7 +451,7 @@ func _open_region(id: String, body := "") -> void:
 		_region_root.add_child(ring)
 		_place_nodes["ring"] = ring
 	if id in SolarMap.BELT:
-		var rocks := MapModels.rocks(260, 12.0, rng)
+		var rocks := MapModels.rocks(900, 12.0, _centre_r, rng)
 		_region_root.add_child(rocks)
 		_place_nodes["rocks"] = rocks
 		var mist := MapModels.haze(null, 14.0, 0.22, 0.28, BELT_FOG, BELT_FOG, rng.randf() * 90.0, "")
@@ -523,6 +530,10 @@ func _aim_sun() -> void:
 	_render_backdrop(1)
 	if _place_nodes.has("ring"):
 		((_place_nodes["ring"] as MultiMeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("sun_dir", dir)
+	if _place_nodes.has("rocks"):
+		var stone := (_place_nodes["rocks"] as MultiMeshInstance3D).material_override as ShaderMaterial
+		stone.set_shader_parameter("sun_dir", dir)
+		stone.set_shader_parameter("bright", bright * ROCK_LIGHT)
 	for p: Dictionary in run.map.places[_view]:
 		if p["type"] == "moon" and _place_nodes.has(p["id"]):
 			var ball := _place_nodes[p["id"]].get_child(0) as MeshInstance3D
