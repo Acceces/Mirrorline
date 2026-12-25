@@ -6,8 +6,9 @@ extends Control
 ## each of those bodies with what circles it. Click to go in, Esc or right-click to go back out.
 ## Each picture is a backdrop rendered once in detail (map_system / map_region.gdshader) with 3D models
 ## over it. The flagship travels between places and transfers between regions while the clock runs
-## and everything orbits. Fixed to the screen there is only an empty ribbon (2026-12-25, user: a blank
-## slate); what can be done at the selected place is `action()`, with nothing on screen to press yet.
+## and everything orbits. Fixed to the screen there is only a ribbon (the button to
+## the flagship's screen, FlagshipView; credits and standing; the pursuing fleet) and, under it, what the
+## picture shows and the date (2026-12-25, user); what can be done at the selected place is `action()`, with nothing on screen to press yet.
 ## Field Console style (docs/ui_style.md). Reads and moves RunState; duels are Main's (fight_requested).
 
 signal fight_requested
@@ -72,6 +73,13 @@ const OUTER_MARK := 0.30
 const FOCUS_NEAR := 70.0
 const FOCUS_FAR := 260.0
 const REST := 0.55
+## Top of the picture's name and the date, below the ribbon; names on the chart keep clear of them.
+const CLOCK_TOP := UiStyle.HEADER_HEIGHT + 16.0
+const CLOCK_SIZE := Vector2(260.0, 46.0)
+## The ribbon: the flagship button's width and the pursuit bar's size.
+const SHIP_BUTTON := 110.0
+const PURSUIT_BAR := Vector2(340.0, 20.0)
+const PURSUIT := Color(0.62, 0.17, 0.13)
 const MARK_SIZE := {"station": 0.42, "derelict": 0.30, "fleet": 0.38}
 const TYPE_NAMES := {"station": "Station", "moon": "Moon", "derelict": "Derelict network", "fleet": "Convoy"}
 
@@ -140,6 +148,9 @@ var _transfer_to := ""
 var _travel_to := ""
 
 var _ribbon: Control
+var _ship_button: Button
+var _ship_view: FlagshipView      # built when first opened, then kept
+var _ship_open := false
 var _hurry := false              # a click hurries the transfer under way
 var _confirm: Control
 
@@ -172,9 +183,25 @@ func _ready() -> void:
 	_ribbon = Control.new()
 	_ribbon.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_ribbon.custom_minimum_size = Vector2(0, UiStyle.HEADER_HEIGHT)
-	_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ribbon.mouse_filter = Control.MOUSE_FILTER_STOP
 	_ribbon.draw.connect(_draw_ribbon)
 	add_child(_ribbon)
+	_ship_button = Button.new()
+	_ship_button.text = "FLAGSHIP"
+	_ship_button.toggle_mode = true
+	_ship_button.add_theme_font_size_override("font_size", 11)
+	_ship_button.focus_mode = Control.FOCUS_NONE
+	_ship_button.size = Vector2(SHIP_BUTTON, UiStyle.HEADER_HEIGHT)
+	_ship_button.toggled.connect(open_flagship)
+	_ribbon.add_child(_ship_button)
+	var chase := Control.new()  # only there for the bar's tooltip
+	chase.set_anchors_preset(Control.PRESET_CENTER)
+	chase.offset_left = -PURSUIT_BAR.x * 0.5
+	chase.offset_right = PURSUIT_BAR.x * 0.5
+	chase.offset_top = -PURSUIT_BAR.y * 0.5
+	chase.offset_bottom = PURSUIT_BAR.y * 0.5
+	chase.tooltip_text = Tooltips.compose("Time until the pursuing fleet arrives.", [], ["Starts over in every region"])
+	_ribbon.add_child(chase)
 
 
 # ------------------------------------------------------------------ the 3D scene
@@ -544,6 +571,10 @@ func _aim_sun() -> void:
 
 
 func _process(delta: float) -> void:
+	_ribbon.queue_redraw()
+	_ship_button.disabled = not _ship_open and (not _move.is_empty() or _transfer_to != "" or _travel_to != "" or _intro_left > 0.0)
+	if _ship_open:
+		return  # the map stands still behind the flagship's screen
 	_step_camera(delta)
 	_step_dive(delta)
 	_step_move(delta)
@@ -1011,8 +1042,28 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if _confirm != null:
 		_close_confirm()
+	elif _ship_open:
+		open_flagship(false)
 	elif not go_back() and not busy():
 		_ask_leave()
+
+
+## Opens or closes the flagship's screen. The map isn't drawn behind it.
+func open_flagship(on: bool) -> void:
+	if on == _ship_open:
+		return
+	_ship_open = on
+	_ship_button.set_pressed_no_signal(on)
+	if on and _ship_view == null:
+		_ship_view = FlagshipView.new()
+		_ship_view.run = run
+		_ship_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_ship_view.offset_top = UiStyle.HEADER_HEIGHT
+		_ship_view.close_requested.connect(open_flagship.bind(false))
+		add_child(_ship_view)
+		move_child(_ship_view, _ribbon.get_index())
+	_ship_view.set_open(on)
+	(_views[_live]["port"] as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
 
 
 ## One picture out: a close-up, its region's overview, the inner system, the outer. False if there is none.
@@ -1055,9 +1106,12 @@ func _leave_region(inner: bool) -> void:
 	_layer_to = 0.0
 
 
-## Jumps straight to a view, without the flight: "system" ("inner", "outer"), a region id or region.body (--run-view).
+## Jumps straight to a view, without the flight: "system" ("inner", "outer"), a region id, region.body or "flagship" (--run-view).
 func open_at(what: String) -> void:
-	if what in ["system", "inner", "outer"]:
+	if what == "flagship":
+		_intro_left = 0.0
+		open_flagship(true)
+	elif what in ["system", "inner", "outer"]:
 		show_system()
 		if what != "system":
 			_zoom_to = 1.0 if what == "inner" else 0.0
@@ -1252,13 +1306,38 @@ func _draw_overlay() -> void:
 			_draw_places(c, _labels)
 	if _move.get("kind", "") == "transfer":
 		_draw_transfer(c)
+	_draw_clock(c)
 
 
-## The bar across the top (2026-12-25, user: the first version's ribbon back, for the map), left empty.
+## What the picture shows, and the day and hour since the run began, top centre.
+func _draw_clock(c: Control) -> void:
+	var h := int(run.hours)
+	var title := "Inner system" if _zoom_to > 0.5 else "Outer system"
+	if _in_region():
+		title = SolarMap.region(_view)["name"] if _body == "" or _body == _view else SolarMap.body(_view, _body)["name"]
+	UiStyle.draw_title(c, Vector2(0, CLOCK_TOP + 18.0), title, UiStyle.TEXT_STRONG, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20)
+	UiStyle.draw_label(c, Vector2(0, CLOCK_TOP + 38.0), "Day %d  %02d:00" % [h / 24 + 1, h % 24], UiStyle.ACCENT_TEXT if not _move.is_empty() else UiStyle.TEXT, HORIZONTAL_ALIGNMENT_CENTER, size.x, 11)
+
+
+## The bar across the top (2026-12-25, user's layout): the flagship button, then credits and standing; in
+## the middle the pursuing fleet, red filling the bar as it nears and the time left written on it.
 func _draw_ribbon() -> void:
 	var h := UiStyle.HEADER_HEIGHT
 	_ribbon.draw_rect(Rect2(0, 0, _ribbon.size.x, h), UiStyle.RIBBON, true)
 	_ribbon.draw_rect(Rect2(0, h - 1.0, _ribbon.size.x, 1.0), UiStyle.FRAME, true)
+	UiStyle.draw_readouts_left(_ribbon, SHIP_BUTTON + 14.0, 20.0, [["Beam credits", UiStyle.fmt_int(RunState.total(run.credits))],
+		["Standing", UiStyle.fmt_int(RunState.total(run.standing))]])
+	var bar := Rect2(((_ribbon.size - PURSUIT_BAR) * 0.5).round(), PURSUIT_BAR)
+	var left := run.pursuit_left(run.hours)
+	var share := 1.0 - left / RunState.PURSUIT_HOURS
+	var text := "%dd %02dh" % [int(left) / 24, int(left) % 24] if left > 0.0 else "Arrived"
+	if _move.get("kind", "") == "transfer":  # leaving it behind: the bar empties on the way
+		share = (1.0 - run.pursuit_left(float(_move["from"])) / RunState.PURSUIT_HOURS) * (1.0 - float(_move["t"]))
+		text = "In transit"
+	UiStyle.draw_bar(_ribbon, bar, share, PURSUIT)
+	_ribbon.draw_rect(bar.grow(-0.5), UiStyle.FRAME, false, 1.0)
+	_ribbon.draw_string(UiStyle.body_font(), bar.position + Vector2(0, 14), text, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, 12, UiStyle.TEXT_STRONG)
+	Tooltips.underline(_ribbon, UiStyle.body_font(), bar.position + Vector2(0, 14), text, 12, UiStyle.TEXT_STRONG, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x)
 
 
 func _draw_regions(c: Control, a: float) -> void:
@@ -1269,7 +1348,7 @@ func _draw_regions(c: Control, a: float) -> void:
 	var marks := _chart_marks()
 	var ship_at := INNER if _zoom_to < 0.5 and SolarMap.is_inner(run.region) else run.region
 	# Labels: under the planet, or the first side clear of the other planets and labels.
-	var taken: Array[Rect2] = []
+	var taken: Array[Rect2] = [Rect2(Vector2((size.x - CLOCK_SIZE.x) * 0.5, CLOCK_TOP), CLOCK_SIZE)]
 	for id: String in marks:
 		var rad := _chart_radius(id)
 		taken.append(Rect2(_chart_at(id) - Vector2.ONE * rad, Vector2.ONE * rad * 2.0))
@@ -1377,7 +1456,7 @@ func _draw_survey(c: Control, a: float) -> void:
 	for deg in range(0, 360, 30):
 		var dir := Vector3(cos(deg_to_rad(deg)), 0, -sin(deg_to_rad(deg)))
 		var at := _screen(dir * 84.5)
-		if clear.has_point(at) and at.y > 66.0:
+		if clear.has_point(at) and at.y > CLOCK_TOP + CLOCK_SIZE.y:
 			UiStyle.draw_label(c, at + Vector2(5, -4), "%03d" % deg, col, HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
 	for i in 2:
 		var at := _screen(Vector3(cos(0.17), 0, -sin(0.17)) * (82.0 + 22.0 * i))

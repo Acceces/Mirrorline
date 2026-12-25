@@ -14,6 +14,8 @@ const START_GEAR := ["interceptors", "flares"]
 ## Integrity a repair reward restores (share of the maximum); a station restores all of it.
 const REPAIR_REWARD := 0.5
 const OFFERS := 3
+## Hours the pursuing fleet needs to reach the flagship in a region, from its arrival there (a first guess).
+const PURSUIT_HOURS := 240.0
 
 var seed := 0
 var rng := RandomNumberGenerator.new()
@@ -23,6 +25,13 @@ var ship: Dictionary = {}
 ## Integrity as a share of the maximum (0-1), carried between fights.
 var integrity := 1.0
 var map: SolarMap
+## The flagship's own Integrity as a share (docs/map.md "The full vision"); nothing damages it yet.
+var flagship_integrity := 1.0
+## What the player has with each faction, by its name (docs/lore.md "Beam credits"); there are none yet.
+var credits: Dictionary = {}
+var standing: Dictionary = {}
+## The run's clock when the flagship entered this region: the pursuit starts over there.
+var entered := 0.0
 ## Hours since the run started.
 var hours := 0.0
 ## Where the flagship is: region and place ids (no place: in low orbit, SolarMap.berth).
@@ -55,6 +64,19 @@ func here() -> Dictionary:
 	return map.berth(region, place)
 
 
+## Hours until the pursuing fleet arrives, counted at `at_hours`; 0 once it has.
+func pursuit_left(at_hours: float) -> float:
+	return maxf(entered + PURSUIT_HOURS - at_hours, 0.0)
+
+
+## Everything the player has with all factions together.
+static func total(of: Dictionary) -> int:
+	var n := 0
+	for k: String in of:
+		n += int(of[k])
+	return n
+
+
 ## Hours to a place in the current region, and to another region.
 func hours_to_place(id: String) -> float:
 	return map.travel_hours(region, place, id, hours)
@@ -81,6 +103,7 @@ func arrive_place(id: String, at_hours: float) -> void:
 func arrive_region(id: String, at_hours: float) -> void:
 	hours = at_hours
 	region = id
+	entered = at_hours
 	place = map.arrival(id)
 
 

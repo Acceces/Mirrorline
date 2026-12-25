@@ -100,9 +100,12 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   named.
 - **Beyond Neptune** (user, same day): the outer view reaches farther, and the debris and survey lines
   fade into the dark.
-- **Blank slate** (user, 2026-12-25): nothing is fixed to the screen but an empty ribbon, the thin bar across the
+- **Blank slate** (user, 2026-12-25): nothing is fixed to the screen but a ribbon, the thin bar across the
   top that the first screens had (`MapView._draw_ribbon`). Removed: the ship panel, the region's list, the
-  place's panel with its buttons, the clock and the key hints. Names, ticks and marks on the map itself
+  place's panel with its buttons, the clock and the key hints. **Back since** (user, same
+  day): the picture's name with the day and hour under it, top centre below the ribbon, the time orange while the
+  clock runs (`MapView._draw_clock`), and the ribbon got its contents: the button to the flagship's screen, credits and
+  standing, the pursuit bar (`flagship.md`). Names, ticks and marks on the map itself
   stay, and so does the "Abandon run" question. **Until new controls exist a player can look round but not
   travel, transfer, engage or repair**; the actions wait in `MapView.action()` / `act()`, which
   `--run-autoplay` uses.

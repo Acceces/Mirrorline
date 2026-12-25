@@ -35,7 +35,7 @@ so the global class cache is rebuilt (otherwise headless runs fail to resolve cl
 | `scripts/autoload/` | `GameDB` (loads data by id), `Controls` (all input bindings) |
 | `scripts/data/` | Resource classes: `WeaponDef`, `HullDef`, `ModuleDef`, `SkillLevel`, `Personality`, `PilotProfile` |
 | `scripts/battle/` | `Battle` (manager), `Ship`, `Ability`, `Decoy`, `TechView` (replay technical mode), `FightLog` (per-battle log, `docs/fight_log.md`), `WeaponMount`, `Projectile`, `FireControl`, `PlayerController`, `AIController`, `BattleCamera`, `DustField`, `LensFlares`, `CameraGrade`, `ShipModelBuilder`, `WreckCutter` (jagged wreck tears), `Fx` |
-| `scripts/ui/` | `UiStyle` (tokens, theme, draw helpers), `Tooltips` + `TooltipView`, `ConsolePanel`/`ConsoleCard`/`ConsoleSection`, `HudPanel`, `ScreenTransition`, `InfoText`, `BattleHUD`, `TargetingWindow`, `SkirmishMenu`, `MapView` + `MapModels` (the solar map), `RewardView`, `RunEndView` |
+| `scripts/ui/` | `UiStyle` (tokens, theme, draw helpers), `Tooltips` + `TooltipView`, `ConsolePanel`/`ConsoleCard`/`ConsoleSection`, `HudPanel`, `ScreenTransition`, `InfoText`, `BattleHUD`, `TargetingWindow`, `SkirmishMenu`, `MapView` + `MapModels` (the solar map), `FlagshipView` + `FlagshipModel` (the flagship's screen, `docs/flagship.md`), `RewardView`, `RunEndView` |
 | `assets/fonts/` | Quantico (SIL OFL), the project font |
 | `assets/map/` | Real ground of Earth, the Moon and Mars for the map, built by `tools/planet_maps.py` (`CREDITS.md` there) |
 | `shaders/starfield.gdshader` | Procedural sky |

@@ -31,4 +31,5 @@
 | [debugging.md](debugging.md) | CLI flags, headless tests, screenshots |
 | [marketing.md](marketing.md) | Promotion: tone, recording and rendering clips, vertical Shorts (`tools/make_short.py`) |
 | [map.md](map.md) | The map layer: what is built (system and region views, travel, clock) and the full vision |
+| [flagship.md](flagship.md) | The flagship's screen, its 3D model, and the map ribbon |
 | [roadmap.md](roadmap.md) | What's next, open questions, known issues |
