@@ -56,12 +56,15 @@ static func real_ground(mat: ShaderMaterial, body_id: String) -> void:
 
 ## The worlds that aren't balls (map_shape.gdshaderinc), in their own radii from their real sizes:
 ## "axes" half their width along x, the pole and the prime face, "lumps" how uneven they are, "dent" the
-## way to their one great hollow and its size (radians), "deep". Planets are flattened by their spin (radius
+## way to their one great hollow and its size (radians), "deep", the "peak" in its middle, and the "steps"
+## of a mine (Psyche, 2026-12-25). Planets are flattened by their spin (radius
 ## at the equator); Phobos and Deimos point their long ends at Mars, Phobos with its crater Stickney.
 const SHAPES := {
 	"Phobos": {"axes": Vector3(1.03, 0.82, 1.17), "lumps": 0.075, "dent": Vector4(-0.755, 0.02, 0.656, 0.42), "deep": 0.13},
 	"Deimos": {"axes": Vector3(0.96, 0.81, 1.24), "lumps": 0.060, "dent": Vector4(0.25, -1.0, 0.2, 0.85), "deep": 0.10},
 	"belt": {"axes": Vector3(1.02, 0.943, 1.02)},
+	"vesta": {"axes": Vector3(1.09, 0.88, 1.06), "lumps": 0.030, "dent": Vector4(0.10, -1.0, 0.12, 0.92), "deep": 0.10, "peak": 0.075},
+	"psyche": {"axes": Vector3(1.24, 0.80, 1.06), "lumps": 0.060, "dent": Vector4(0.20, 1.0, 0.12, 0.58), "deep": 0.17, "steps": 5.0},
 	"jupiter": {"axes": Vector3(1.0, 0.935, 1.0)},
 	"saturn": {"axes": Vector3(1.0, 0.902, 1.0)},
 	"uranus": {"axes": Vector3(1.0, 0.977, 1.0)},
@@ -76,6 +79,8 @@ static func shape(mat: ShaderMaterial, body_id: String) -> void:
 	mat.set_shader_parameter("lumps", s.get("lumps", 0.0))
 	mat.set_shader_parameter("dent", s.get("dent", Vector4.ZERO))
 	mat.set_shader_parameter("dent_deep", s.get("deep", 0.0))
+	mat.set_shader_parameter("dent_peak", s.get("peak", 0.0))
+	mat.set_shader_parameter("dent_steps", s.get("steps", 0.0))
 
 
 static func sun(radius: float) -> MeshInstance3D:
@@ -266,6 +271,69 @@ static func _scatter_belt(n: int, r0: float, mid: float, r1: float, key: int) ->
 		var col := Color(0.80, 0.78, 0.76).lerp(Color(1.15, 0.92, 0.72), exp(-(r - r0) / 2.2)) * k
 		var b := Basis.from_euler(Vector3(rng.randf_range(-1.0, 1.0) - PI * 0.5, rng.randf() * TAU, 0.0)).scaled(Vector3(s, s * rng.randf_range(0.5, 1.0), s))
 		mm.set_instance_transform(made, Transform3D(b, Vector3(cos(a) * r, rng.randfn(0.0, 0.16), sin(a) * r)))
+		mm.set_instance_color(made, Color(col.r, col.g, col.b))
+		made += 1
+	mm.visible_instance_count = made
+	return mm
+
+
+## Mercury's ring (2026-12-25, user): scrap and broken mirrors from its factories (docs/lore.md, the
+## Cascade), in ragged strands and clumps with a gap, from RING_IN to RING_OUT of its radii.
+const RING_IN := 1.32
+const RING_OUT := 2.05
+static var _ring_meshes: Dictionary = {}  # kept by `key`: scattering takes a moment
+
+
+static func debris_ring(n: int, radius: float, size: Vector2, key: String) -> MultiMeshInstance3D:
+	if not _ring_meshes.has(key):
+		if _ring_meshes.size() > 8:  # from earlier runs
+			_ring_meshes.clear()
+		_ring_meshes[key] = _scatter_ring(n, radius, size, key)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/map_ring.gdshader")
+	mat.set_shader_parameter("body_r", radius)
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = _ring_meshes[key]
+	mi.material_override = mat
+	return mi
+
+
+static func _scatter_ring(n: int, radius: float, size: Vector2, key: String) -> MultiMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = key.hash()
+	var strand := FastNoiseLite.new()
+	strand.seed = rng.randi() % 100000
+	strand.frequency = 0.09
+	var clump := FastNoiseLite.new()
+	clump.seed = rng.randi() % 100000
+	clump.frequency = 0.02
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = QuadMesh.new()
+	(mm.mesh as QuadMesh).size = Vector2.ONE
+	mm.instance_count = n
+	var made := 0
+	var tries := 0
+	while made < n and tries < n * 12:
+		tries += 1
+		var a := rng.randf() * TAU
+		var k := rng.randf()
+		# Strands run round the world, a little out of true; clumps are long pieces of them.
+		var s := strand.get_noise_3d(k * 110.0, cos(a) * 5.0, sin(a) * 5.0)
+		var c := clump.get_noise_3d(cos(a) * 60.0, sin(a) * 60.0, k * 60.0)
+		var fill := smoothstep(-0.25, 0.45, s) * (0.45 + 0.55 * smoothstep(-0.3, 0.35, c)) * smoothstep(0.0, 0.08, k) * smoothstep(1.0, 0.7, k)
+		if absf(k - 0.56) < 0.035:
+			fill *= 0.06
+		if rng.randf() > fill + 0.015:
+			continue
+		var big := rng.randf()
+		var w := rng.randf_range(size.x, size.y) * (1.0 if big < 0.985 else rng.randf_range(2.0, 3.2))
+		var bright := rng.randf_range(0.20, 0.62) + (0.9 if rng.randf() < 0.05 else 0.0)  # a few catch the Sun
+		var col := Color(0.92, 0.82, 0.70) * bright * (0.7 if big >= 0.985 else 1.0)
+		var b := Basis.from_euler(Vector3(rng.randf_range(-1.0, 1.0) - PI * 0.5, rng.randf() * TAU, 0.0)).scaled(Vector3(w, w * rng.randf_range(0.4, 1.0), w))
+		var r := lerpf(RING_IN, RING_OUT, k) * radius
+		mm.set_instance_transform(made, Transform3D(b, Vector3(cos(a) * r, rng.randfn(0.0, 0.008) * radius, sin(a) * r)))
 		mm.set_instance_color(made, Color(col.r, col.g, col.b))
 		made += 1
 	mm.visible_instance_count = made

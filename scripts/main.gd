@@ -268,6 +268,11 @@ func _autoplay_map(m: MapView) -> void:
 		print("[Run] autoplay done: day %.1f, region %s, fights won %d" % [run.hours / 24.0, run.region, run.fights_won])
 		get_tree().quit()
 		return
+	if not SolarMap.with_places and run.region == SolarMap.REGIONS[SolarMap.REGIONS.size() - 1]["id"]:
+		# Nothing to fight over (docs/map.md): a tour from Earth to the last region instead.
+		print("[Run] autoplay done: day %.1f, region %s, no places on the map" % [run.hours / 24.0, run.region])
+		get_tree().quit()
+		return
 	var goal := ""
 	for p: Dictionary in run.map.places[run.region]:
 		if goal == "" and SolarMap.guarded(p):

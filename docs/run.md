@@ -12,6 +12,9 @@ Code: `scripts/run/run_state.gd` (`RunState`), `scripts/run/solar_map.gd` (`Sola
 `scripts/main.gd` ("run" section).
 
 ## Flow
+**No fights since 2026-12-25** (user): stations and guarded places are off for now (`SolarMap.with_places`,
+`map.md`), so a run is the map alone; duels, rewards and repairs below apply when they are on.
+
 **The map has no buttons since 2026-12-25** (blank slate, `map.md`): travel, transfer, engage and repair only work
 through `MapView.act()` (`--run-autoplay`) until new controls are designed.
 
@@ -46,7 +49,8 @@ After every won duel: **pick 1 of 3** (`OFFERS`) or **skip**.
 ## Checks
 - `--run --run-autoplay --autopilot` plays unattended through `MapView.act()` (next guarded
   place, first reward, on to the next region when one is cleared) until lost or `--run-fights=N`
-  wins (6); `--kill-at=2` makes every fight a quick win.
+  wins (6); `--kill-at=2` makes every fight a quick win. While the map has no places it transfers
+  from region to region and quits at Neptune.
 - `--run-view=system|<region id>[.<body>]|reward|end` opens a view for screenshots; `--run-act` does the
   view's action (a transfer to that region).
 - The autopilot isn't a player and takes the first offer: not a balance signal.

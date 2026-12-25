@@ -25,7 +25,7 @@ var integrity := 1.0
 var map: SolarMap
 ## Hours since the run started.
 var hours := 0.0
-## Where the flagship is: region and place ids.
+## Where the flagship is: region and place ids (no place: in low orbit, SolarMap.berth).
 var region := SolarMap.START
 var place := ""
 var fights_won := 0
@@ -52,7 +52,7 @@ static func create(p_seed: int) -> RunState:
 
 
 func here() -> Dictionary:
-	return map.place(region, place)
+	return map.berth(region, place)
 
 
 ## Hours to a place in the current region, and to another region.

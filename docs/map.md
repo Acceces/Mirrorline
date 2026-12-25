@@ -5,13 +5,18 @@
 ## Built: first step (2026-12-24)
 Both layers, moving about and the clock, with **no economy** yet. Code: `SolarMap` (data and
 positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
+- **No points of interest for now** (user, 2026-12-25): stations, derelicts and convoys are off
+  (`SolarMap.with_places`; everything written about them below works again when it is on). Only the
+  worlds are left. The flagship waits in low orbit round its region's world, outside the rings of
+  Mercury and Saturn (`SolarMap.berth`), and can still go to moons and other regions. No fights, rewards or repairs in a run meanwhile.
 - **Fixed pictures at three depths** (2026-12-24, user: size, orientation and position fixed, "make it
-  impossible to move the map"; the system chart's two zoom views are the one exception). The **system** from above: ten regions: **Sol**
-  itself (2026-12-24, user) in its mirror swarm, then Mercury to Neptune with the asteroid belt. Clicking a region zooms into
+  impossible to move the map"; the system chart's two zoom views are the one exception). The **system** from above: twelve regions: **Sol**
+  itself (2026-12-24, user) in its mirror swarm, then Mercury to Neptune, with three worlds of the asteroid belt: Vesta, Ceres (the belt's
+  one region until 2026-12-25, user; its id is still `belt`) and Psyche (both added that day, user). Clicking a region zooms into
   its **region**, which opens on an **overview**: the planet and its moons with stations and guarded
   places far out. Clicking a body goes on into its **close-up** (user, 2026-12-24: at true scale "most
   of the screen is empty"), the planet or moon large in the middle with what circles it. Mercury,
-  Venus, the belt (Ceres) and Sol have one world and open straight on its close-up; so does Mars, with
+  Venus, Vesta, Ceres, Psyche and Sol have one world and open straight on its close-up; so does Mars, with
   Phobos and Deimos circling in the same picture (`one_view`), each with a close-up of its own. In the
   overview, places in low orbit are ticks under their body's name; the region's list on the right (removed 2026-12-25)
   names everything, grouped by body, and picking from it goes to the right picture. A region has 1-2
@@ -43,8 +48,8 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   Moon and Mars have their real ground too** (user, same day): colours and slopes from lunar and Mars
   orbiters' maps (`shaders/map_ground.gdshaderinc`, `MapModels.REAL_GROUND`), the Moon's near side always
   to Earth, Mars's air dusty instead of blue. Every other planet and moon is still procedural.
-- **City lights on the settled worlds** (user, 2026-12-25): night sides of Mercury, the Moon, Mars, Ceres (the
-  asteroid belt) and the moons of Mars, Jupiter and Saturn, thinning with the distance from Sol: Mercury about as lit as
+- **City lights on the settled worlds** (user, 2026-12-25): night sides of Mercury, the Moon, Mars, Vesta, Ceres,
+  Psyche and the moons of Mars, Jupiter and Saturn, thinning with the distance from Sol: Mercury about as lit as
   Earth's busiest side, Saturn's moons a few points of light (`SolarMap.town_lights`, e^(-0.38 per AU)). By hand (`TOWNS_LIKE`, user, same day): Ganymede and
   Callisto are as sparse as Saturn's moons, Phobos and Deimos as lit as Io and Europa. Made-up
   cities, towns and lit lines between them, the same in every run (`shaders/map_towns.gdshaderinc`). Close-ups
@@ -54,6 +59,12 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
   hollow; Jupiter, Saturn, Uranus, Neptune and Ceres are flattened by their spin as much as the real ones; the
   belt's rocks are lumpy too. The other worlds really are round. Sizes in `MapModels.SHAPES`, drawn by
   `shaders/map_shape.gdshaderinc` in both the close-ups and the small balls.
+- **Vesta and Psyche** (user, 2026-12-25), real sizes, distances, days and rough proportions, made-up ground:
+  Vesta pale grey, its south pole (turned to the map) hollowed by the crater Rheasilvia with a mountain in the middle;
+  Psyche brownish metal, with an open-pit mine in terraces whose lamps show at night (`SHAPES` "peak" and
+  "steps"; the mine is invented, not in `lore.md` yet). On the chart the belt's three worlds have a faint light behind them,
+  else they were dark specks among the rocks. The solid that hides things behind a world now has that world's
+  real shape (`map_cutout.gdshader`).
 - **Worlds turn with the run's clock** (user, 2026-12-24; they always showed one face): real day lengths and
   directions (`SolarMap.TURN_HOURS`, `turned`), moons keeping one face to their planet. The clock only
   runs during travel, transfers and repairs, so they stand still otherwise. A move shows less than one
@@ -140,9 +151,13 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
      No stars show through or past it (user, 2026-12-25): they fade out beyond Neptune's orbit
      (`map_system.gdshader`).
   7. **Faint fog in the belt and the swarm** (user, 2026-12-25), like the banks past Neptune: grey-blue among the
-     asteroids, warm nearer Sol and among the mirrors, on the chart and in the close-ups of Sol and Ceres. It
+     asteroids, warm nearer Sol and among the mirrors, on the chart and in the close-ups of Sol, Vesta, Ceres and Psyche. It
      clings to where the rocks and mirrors lie (`MapModels.haze`, a blurred count of them) and only adds light
      (`map_haze.gdshader`, under 0.5 ms at 2560x1440).
+  8. **Mercury's ring** (user, 2026-12-25: "a ring of debris around mercury"): scrap and broken mirrors its factories
+     left in orbit (`lore.md` "Overproduction and debris"), ragged strands with a gap from 1.32 to 2.05 radii
+     (`MapModels.debris_ring`), slowly turning, almost dark in the planet's shadow (`map_ring.gdshader`); small
+     on the system chart too. Mercury's places orbit outside it (2.15 radii and up).
 - **Travel:** the flagship moves between places of its region (hours) and transfers between
   regions (days: 0.5 g over the real distance at that moment, the figures in `lore.md`), so the same
   transfer gets longer or shorter as the planets move. It arrives at the region's first station.

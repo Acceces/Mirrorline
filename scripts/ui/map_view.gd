@@ -101,6 +101,7 @@ var _bodies: Dictionary = {}     # region id -> planet node on the system chart
 var _place_nodes: Dictionary = {}  # place id -> node in the region picture
 var _flagship: Node3D
 var _debris: Node3D              # the Cascade's drifts past Neptune (system chart)
+var _ring: MultiMeshInstance3D    # Mercury's debris on the system chart
 var _plane: ShaderMaterial       # swarm shadows and survey lines (system chart)
 var _spin := 0.0                 # how far the swarm has turned, radians
 var _planet: MeshInstance3D       # the region picture's planet
@@ -299,10 +300,13 @@ func _build_world() -> void:
 			var rg := MapModels.rings(_mark(r))
 			rg.rotation = pole
 			holder.add_child(rg)
-		if not SolarMap.is_inner(r["id"]):
-			# Small enough to be a light more than a ball.
+		if r["id"] == "mercury":
+			_ring = MapModels.debris_ring(700, _mark(r), Vector2(0.004, 0.010), "chart ring %d" % run.seed)
+			holder.add_child(_ring)
+		if not SolarMap.is_inner(r["id"]) or r["id"] in SolarMap.BELT:
+			# Small enough to be a light more than a ball (the belt's worlds were dark specks).
 			var spark := MapModels.sun(_mark(r) * 0.62)
-			spark.material_override = MapModels.flat((r["a"] as Color).lightened(0.25) * 1.5)
+			spark.material_override = MapModels.flat((r["a"] as Color).lightened(0.25) * (0.8 if r["id"] in SolarMap.BELT else 1.5))
 			spark.position = Vector3(0, sin(PITCH), cos(PITCH)) * _mark(r)
 			holder.add_child(spark)
 		b.rotation = pole
@@ -423,9 +427,7 @@ func _open_region(id: String, body := "") -> void:
 		m.set_shader_parameter(kv[0], kv[1])
 	MapModels.real_ground(m, b["id"])
 	MapModels.shape(m, b["id"])
-	# What hides things behind it: flattened like the world, or inside a lumpy one.
-	var wide: Vector3 = (MapModels.SHAPES.get(b["id"], {}) as Dictionary).get("axes", Vector3.ONE)
-	_planet.basis = SolarMap.lean(r) * Basis.from_scale((wide if wide.x == wide.z else Vector3.ONE * wide.y) * _centre_r * 0.99)
+	MapModels.shape(_planet.material_override, b["id"])  # what hides things behind it; _aim_sun turns it
 	m.set_shader_parameter("town_share", SolarMap.town_lights(id, b["id"]))
 	m.set_shader_parameter("town_seed", float(String(b["id"]).hash() % 500))
 	# At the Sun the light comes from the middle; anywhere else _aim_sun sets it, below.
@@ -437,7 +439,11 @@ func _open_region(id: String, body := "") -> void:
 		var mist := MapModels.haze(swarm.multimesh, SolarMap.OUTER + 1.4, 0.6, 0.24, SWARM_FOG, SWARM_FOG * 0.6, rng.randf() * 90.0, "swarm %d" % run.seed)
 		_region_root.add_child(mist)
 		_place_nodes["haze"] = mist
-	if id == "belt":
+	if id == "mercury":
+		var ring := MapModels.debris_ring(9000, _centre_r, Vector2(0.006, 0.021), "ring %d" % run.seed)
+		_region_root.add_child(ring)
+		_place_nodes["ring"] = ring
+	if id in SolarMap.BELT:
 		var rocks := MapModels.rocks(260, 12.0, rng)
 		_region_root.add_child(rocks)
 		_place_nodes["rocks"] = rocks
@@ -497,6 +503,13 @@ func _aim_sun() -> void:
 	_rough = rough
 	_shown_turn = turn
 	_backdrops[1]["mat"].set_shader_parameter("turn", turn)
+	# The solid turned as the picture has it (body_frame in map_region.gdshader), which looks straight at
+	# it; the camera sits a little lower.
+	var axis := _cam_region.basis.z
+	var low := Basis(Quaternion(axis, (_cam_region.position - _cam_region.basis.y * REGION_DROP).normalized()))
+	var pole := SolarMap.lean(SolarMap.region(_view)) * Vector3.UP
+	var side := pole.cross(axis).normalized()
+	_planet.basis = low * Basis(side, pole, side.cross(pole)) * Basis(Vector3.UP, turn) * Basis.from_scale(Vector3.ONE * _centre_r * 0.995)
 	_backdrops[1]["mat"].set_shader_parameter("draft", rough)
 	if _view == "sun":
 		_sun_dir = Vector3.UP
@@ -508,6 +521,8 @@ func _aim_sun() -> void:
 	_light.light_energy = SUN_ENERGY * bright
 	_backdrops[1]["mat"].set_shader_parameter("sun", _cam_region.basis.inverse() * dir)
 	_render_backdrop(1)
+	if _place_nodes.has("ring"):
+		((_place_nodes["ring"] as MultiMeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("sun_dir", dir)
 	for p: Dictionary in run.map.places[_view]:
 		if p["type"] == "moon" and _place_nodes.has(p["id"]):
 			var ball := _place_nodes[p["id"]].get_child(0) as MeshInstance3D
@@ -619,6 +634,11 @@ func _place_all(delta: float) -> void:
 	_spin += delta * 0.006
 	_plane.set_shader_parameter("turn", _spin + TAU * run.hours / (24.0 * 25.0))
 	_debris.rotation.y = _spin * 0.12
+	var ringed: Vector3 = (_bodies["mercury"] as Node3D).position
+	(_ring.material_override as ShaderMaterial).set_shader_parameter("centre", ringed)
+	(_ring.material_override as ShaderMaterial).set_shader_parameter("sun_dir", -ringed.normalized())
+	if _place_nodes.has("ring"):
+		(_place_nodes["ring"] as Node3D).basis = SolarMap.lean(SolarMap.region(_view)) * Basis(Vector3.UP, _spin)
 	_place_flagship()
 	if _layer > 0.0:
 		_aim_sun()
@@ -772,7 +792,7 @@ func _drawn_radius(p: Dictionary) -> float:
 	if p["type"] == "moon":
 		# To the planet's scale, but never too small to see.
 		return maxf(float(SolarMap.body(_view, p["id"])["km"]) * _scale, 0.075)
-	return float(MARK_SIZE[p["type"]]) * 0.62 * MARK_SCALE
+	return float(MARK_SIZE.get(p["type"], 0.0)) * 0.62 * MARK_SCALE
 
 
 ## The flagship's position: alongside its place, on its way there, or on the system chart.
@@ -790,7 +810,7 @@ func _flagship_pos() -> Vector3:
 func _move_target() -> Vector3:
 	if _move["kind"] == "transfer":
 		return run.map.region_pos(_move["id"], run.hours)
-	return _alongside(run.map.place(run.region, _move["id"]))
+	return _alongside(run.map.berth(run.region, _move["id"]))
 
 
 ## Just behind a place on its orbit, clear of its model; beside the body where the place itself is
@@ -844,7 +864,7 @@ func _chart_radius(id: String) -> float:
 	var w: Vector3 = (_bodies[id] as Node3D).position
 	if id == "sun":
 		return 0.72 * _unit_px(w)  # its swarm
-	return maxf(_mark(SolarMap.region(id)) * _mark_scale(id) * _unit_px(w), 6.0) * (1.6 if id == "saturn" else 1.0)
+	return maxf(_mark(SolarMap.region(id)) * _mark_scale(id) * _unit_px(w), 6.0) * float({"saturn": 1.6, "mercury": 1.6}.get(id, 1.0))
 
 
 ## What can be clicked in the system chart's view: the outer planets and the inner system as one, or

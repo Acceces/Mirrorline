@@ -254,7 +254,7 @@ vec3 shade(vec2 at) {
 			glow += burn_glow(p, b, land) * (1.0 - 0.8 * cl) * mix(1.0, 0.25, smoothstep(-0.05, 0.25, day));
 		}
 		else if (town_share > 0.0 && day < 0.02) {
-			glow = vec3(1.0, 0.62, 0.28) * town_lights(p) * smoothstep(0.02, -0.12, day);
+			glow = vec3(1.0, 0.62, 0.28) * (town_lights(p) + mine_lights(p) * 0.8) * smoothstep(0.02, -0.12, day);
 		}
 		if (rings) {
 			float k = -dot(at_ground, axis_n) / dot(l, axis_n);

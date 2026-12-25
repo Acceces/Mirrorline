@@ -11,7 +11,6 @@ extends RefCounted
 ## Kepler), "tilt" its orbits' lean from the planets' plane (degrees), and in the body's radii
 ## "sync" (its synchronous orbit, 0 none of use), "reach" (how far the overview goes) and moons as
 ## name, distance (negative: runs backwards), size, density (g/cm3), look, two colours, air.
-## "body": what the body is called, where the region has another name.
 const REGIONS := [
 	# The Sun: the innermost, most contested mirror networks and their heat-damaged wrecks (docs/lore.md).
 	{"id": "sun", "name": "Sol", "au": 0.0, "days": 25.0, "radius": 1.3, "skills": ["veteran", "elite"], "gear": 4,
@@ -25,8 +24,13 @@ const REGIONS := [
 	# "one_view": its moons circle in the planet's own close-up instead of an overview to click through (2026-12-25, user).
 	{"id": "mars", "name": "Mars", "au": 1.52, "days": 687.0, "radius": 0.85, "skills": ["regular", "regular", "veteran"], "gear": 3,
 		"look": 5, "a": Color("#a8714e"), "b": Color("#5e3b2c"), "km": 3396, "skim": 1.67, "tilt": 25.0, "sync": 0.0, "reach": 7.3, "one_view": true, "moons": [["Phobos", 2.76, 0.00332, 1.88, 0, "#7d6f66", "#453c37", 0.0], ["Deimos", 6.91, 0.00183, 1.47, 0, "#8a7a6c", "#51463e", 0.0]]},
-	{"id": "belt", "name": "Asteroid belt", "body": "Ceres", "au": 2.77, "days": 1682.0, "radius": 0.42, "skills": ["regular", "veteran"], "gear": 3,
+	# Vesta leans the way that turns its south pole, half taken by the crater Rheasilvia, to the map.
+	{"id": "vesta", "name": "Vesta", "au": 2.36, "days": 1325.8, "radius": 0.34, "skills": ["regular", "veteran"], "gear": 3,
+		"look": 0, "a": Color("#aaa297"), "b": Color("#5e574e"), "km": 263, "skim": 1.77, "tilt": -29.0, "sync": 2.09, "reach": 14.0, "moons": []},
+	{"id": "belt", "name": "Ceres", "au": 2.77, "days": 1682.0, "radius": 0.42, "skills": ["regular", "veteran"], "gear": 3,
 		"look": 0, "a": Color("#7d7a74"), "b": Color("#3f3d3a"), "km": 473, "skim": 2.25, "tilt": 4.0, "sync": 1.52, "reach": 14.0, "moons": []},
+	{"id": "psyche", "name": "Psyche", "au": 2.92, "days": 1825.0, "radius": 0.28, "skills": ["veteran"], "gear": 3,
+		"look": 0, "a": Color("#9b8770"), "b": Color("#4f3f33"), "km": 111, "skim": 1.65, "tilt": 82.0, "sync": 1.86, "reach": 14.0, "moons": []},
 	{"id": "jupiter", "name": "Jupiter", "au": 5.2, "days": 4331.0, "radius": 2.3, "skills": ["veteran", "elite"], "gear": 4,
 		"look": 3, "a": Color("#c0a888"), "b": Color("#7d5b42"), "km": 71492, "skim": 2.97, "tilt": 3.0, "sync": 2.24, "reach": 26.3, "moons": [["Io", 5.9, 0.0255, 3.53, 5, "#cdb562", "#7d5a2a", 0.05], ["Europa", 9.39, 0.0218, 3.01, 0, "#c9c2b2", "#8a6f58", 0.03], ["Ganymede", 14.97, 0.0368, 1.94, 0, "#9a9083", "#554c43", 0.03], ["Callisto", 26.34, 0.0337, 1.83, 0, "#77695a", "#3a322b", 0.03]]},
 	{"id": "saturn", "name": "Saturn", "au": 9.58, "days": 10747.0, "radius": 1.95, "skills": ["elite"], "gear": 4,
@@ -37,12 +41,20 @@ const REGIONS := [
 		"look": 4, "a": Color("#48699a"), "b": Color("#2f4870"), "km": 24764, "skim": 2.61, "tilt": 28.0, "sync": 3.37, "reach": 18.0, "moons": [["Triton", -14.33, 0.0547, 2.06, 0, "#c4b3aa", "#8b7a76", 0.08]]},
 ]
 const START := "earth"
+## The worlds of the asteroid belt.
+const BELT := ["vesta", "belt", "psyche"]
+## Whether the map has stations, derelicts and convoys: none for now (2026-12-25, user). Off, only the
+## moons are left and the flagship waits in low orbit (`berth`); the rest still works when it is on.
+static var with_places := false
+## How low that orbit is, in radii: clear of the rings, and of Sol.
+const BERTH := 1.4
+const BERTHS := {"mercury": 1.2, "saturn": 2.5, "sun": 3.0}
 ## How far either side of straight behind Sol the starting planet can be, radians.
 const START_ARC := 1.05
 ## How long each world takes to turn once, hours (sidereal; negative backwards). Moons keep one face
 ## to their planet, so they turn as they orbit.
 const TURN_HOURS := {"sun": 609.1, "mercury": 1407.6, "venus": -5832.5, "earth": 23.934, "mars": 24.623,
-	"belt": 9.074, "jupiter": 9.925, "saturn": 10.656, "uranus": -17.24, "neptune": 16.11}
+	"vesta": 5.342, "belt": 9.074, "psyche": 4.196, "jupiter": 9.925, "saturn": 10.656, "uranus": -17.24, "neptune": 16.11}
 ## Metres in an AU, and the 0.5 g the flagship travels at (docs/lore.md "Travel").
 const AU := 1.495979e11
 const TRANSFER_ACCEL := 9.81 * 0.5
@@ -87,6 +99,8 @@ static func create(rng: RandomNumberGenerator) -> SolarMap:
 			list.append({"type": "derelict" if derelict else "fleet", "name": name,
 				"skill": skills[rng.randi() % skills.size()], "personality": pers[rng.randi() % pers.size()], "gear": r["gear"], "cleared": false})
 		_place(list, r, rng)
+		if not with_places:
+			list = list.filter(func(p: Dictionary) -> bool: return p["type"] == "moon")
 		m.places[r["id"]] = list
 	return m
 
@@ -118,7 +132,7 @@ static func lean(r: Dictionary) -> Basis:
 static func bodies(region_id: String) -> Array:
 	var r := region(region_id)
 	var look := int(r["look"])
-	var out: Array = [{"id": region_id, "name": r.get("body", r["name"]), "km": float(r["km"]), "skim": float(r["skim"]), "look": look, "a": r["a"], "b": r["b"],
+	var out: Array = [{"id": region_id, "name": r["name"], "km": float(r["km"]), "skim": float(r["skim"]), "look": look, "a": r["a"], "b": r["b"],
 		"air": 0.12 if look == 0 else (0.45 if look == 5 else 1.0), "reach": float(CLOSE_REACHES.get(region_id, CLOSE_REACH))}]
 	for m: Array in r["moons"]:
 		# An orbit just above the ground takes 3.3 hours over the square root of the density.
@@ -135,7 +149,7 @@ static func body(region_id: String, body_id: String) -> Dictionary:
 
 
 ## The regions whose worlds show city lights at night (Earth has a map of its own).
-const SETTLED := ["mercury", "earth", "mars", "belt", "jupiter", "saturn"]
+const SETTLED := ["mercury", "earth", "mars", "vesta", "belt", "psyche", "jupiter", "saturn"]
 
 
 ## Worlds as settled as another region's moons (2026-12-25, user).
@@ -189,8 +203,8 @@ static func _place(list: Array, r: Dictionary, rng: RandomNumberGenerator) -> vo
 		var main: bool = b["id"] == r["id"]
 		if not main and float(b["km"]) < 100.0:
 			continue  # too light to hold anything in orbit
-		# Clear of the ground, and of Saturn's rings.
-		var lo := 2.55 if b["id"] == "saturn" else 1.55
+		# Clear of the ground, and of Saturn's rings and Mercury's debris (MapModels.RING_OUT).
+		var lo: float = {"saturn": 2.55, "mercury": 2.15}.get(b["id"], 1.55)
 		var n := rest.size() if not wide else (3 if main else 2)
 		var near: Array = []
 		for i in n:
@@ -287,12 +301,22 @@ func place(region_id: String, place_id: String) -> Dictionary:
 	return {}
 
 
-## Where an arriving flagship docks: the region's first station.
+## Where the flagship is: a place, or ("") in low orbit round the region's own world.
+func berth(region_id: String, place_id: String) -> Dictionary:
+	if place_id != "":
+		return place(region_id, place_id)
+	var r := region(region_id)
+	var d := float(BERTHS.get(region_id, BERTH))
+	return {"id": "", "type": "orbit", "name": "Low orbit", "where": "Low orbit", "body": region_id, "dist": d, "orbit": d * float(r["km"]),
+		"angle": 0.6, "period": float(r["skim"]) * pow(d, 1.5), "lean": lean(r)}
+
+
+## Where an arriving flagship docks: the region's first station, "" low orbit.
 func arrival(region_id: String) -> String:
 	for p: Dictionary in places[region_id]:
 		if p["type"] == "station":
 			return p["id"]
-	return places[region_id][0]["id"]
+	return ""
 
 
 ## A place still held by an opponent.
@@ -370,8 +394,8 @@ func transfer_hours(from: String, to: String, hours: float) -> float:
 ## Hours for the flagship to move between two places of a region: the real distance at 0.5 g like the
 ## transfers, and an hour to get under way.
 func travel_hours(region_id: String, from: String, to: String, hours: float) -> float:
-	var a := place_pos(region_id, place(region_id, from), hours)
-	var b := place_pos(region_id, place(region_id, to), hours)
+	var a := place_pos(region_id, berth(region_id, from), hours)
+	var b := place_pos(region_id, berth(region_id, to), hours)
 	return ceilf(1.0 + 2.0 * sqrt(a.distance_to(b) * 1000.0 / TRANSFER_ACCEL) / 3600.0)
 
 

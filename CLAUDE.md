@@ -79,7 +79,7 @@ Integrity (fragile, glass cannon), point defense, no heat (removed 2026-12-08), 
 auto-fire (railgun included), all battle readouts in the overlay around the target (`docs/hud.md`; telescope removed), Expanse-style long-lens camera, AI, HUD.
 UI restyled to the Field Console style with structured tooltips and transitions.
 Weapons auto-fire by hit odds; spinal guns fire while LMB is held (the railgun charges; LMB also faces the target; double-click locks facing); RMB = match velocity (hold or double-click to lock) (fire groups removed 2026-12-07).
-Sound effects since 2026-12-08 (`docs/audio.md`: Freesound CC0 + synthesised, built by `tools/sfx_build.py`). A run on the solar map (`docs/run.md`, `docs/map.md`, 2026-12-24): travel, clock, duels, rewards, repairs. Not built yet: system damage, utility slot, map economy / factions / hunters, meta progression, saving, music. See `docs/roadmap.md`.
+Sound effects since 2026-12-08 (`docs/audio.md`: Freesound CC0 + synthesised, built by `tools/sfx_build.py`). A run on the solar map (`docs/run.md`, `docs/map.md`, 2026-12-24): travel, clock, duels, rewards, repairs (since 2026-12-25 stations and guarded places are off, `SolarMap.with_places`, so runs have no duels for now). Not built yet: system damage, utility slot, map economy / factions / hunters, meta progression, saving, music. See `docs/roadmap.md`.
 
 ## Determinism (replays depend on it)
 Battles are re-simulated for replays (`docs/replay.md`). Gameplay randomness must use
