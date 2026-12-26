@@ -1,13 +1,16 @@
-shader_type canvas_item;
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_test_disabled, fog_disabled;
 // A region's backdrop (MapView, docs/map.md "Look"): its planet in the middle of
 // its orbits, lit hard from one side, with relief, clouds or bands, a glowing edge of air and
-// Saturn's rings, over faint dust in the orbital plane. Rendered once per region
-// and window size into a texture, so the surface can carry real detail. Linear HDR out.
+// Saturn's rings, over faint dust in the orbital plane. Rendered into a texture, again whenever something in it
+// moves. Linear HDR out. On a quad in a 3D viewport rather than a ColorRect: only 3D shaders are compiled in the
+// background (ShaderWarmth). Sol has its own, map_sol.gdshader.
 #include "res://shaders/map_noise.gdshaderinc"
 #include "res://shaders/map_shape.gdshaderinc"
 #include "res://shaders/map_ground.gdshaderinc"
 #include "res://shaders/map_earth.gdshaderinc"
 #include "res://shaders/map_towns.gdshaderinc"
+#include "res://shaders/map_frame.gdshaderinc"
 #include "res://shaders/map_world.gdshaderinc"
 
 uniform vec2 center = vec2(0.0, -1.3); // in half screen heights from the middle, y up
@@ -23,35 +26,14 @@ float map_lod() {
 	return ground_lod(pixel.y / radius * (draft ? 2.0 : 1.0));
 }
 
-// The Sun itself: boiling granules, spots, a darker limb, and the corona streaming into warm dust.
-vec3 star(vec2 at, vec2 q, float r) {
-	vec3 warm = vec3(1.0, 0.56, 0.26);
-	vec2 dir = q / max(r, 0.001);
-	float k = max(r - 1.0, 0.0);
-	float rays = fbm(vec3(dir * 3.2, seed + k * 0.5), 6);
-	float fine = fbm(vec3(dir * 11.0, seed + 5.0 + k * 0.9), 5);
-	vec3 col = vec3(0.0016, 0.0026, 0.0040);
-	col += warm * (0.55 * exp(-k * 9.0) + 0.42 * exp(-k * 2.6) * pow(rays * 1.5, 2.2) * (0.6 + 0.8 * fine) + 0.055 * exp(-k * 0.85));
-	vec2 pl = vec2(q.x, q.y / plane_n.z) * radius;
-	col += warm * 0.05 * exp(-length(pl) * 1.5) * (0.3 + 1.2 * fbm(vec3(pl * 2.4, seed), 6));
-	if (r < 1.0) {
-		float zs = sqrt(1.0 - r * r);
-		col = star_ground(vec3(q, zs) * body_frame(), zs);
-	}
-	return col;
-}
-
 vec3 shade(vec2 at) {
 	vec2 q = (at - center) / radius;
 	float r = length(q);
-	if (kind != 6 && axes.y < 1.0 && lumps <= 0.0) {
+	if (axes.y < 1.0 && lumps <= 0.0) {
 		// A flattened world's outline: measured as if it were a ball.
 		vec2 up = normalize(axis_n.xy + vec2(0.0, 1e-5));
 		float tall = sqrt(axes.y * axes.y * (1.0 - axis_n.z * axis_n.z) + axis_n.z * axis_n.z);
 		r = length(vec2(dot(q, vec2(up.y, -up.x)), dot(q, up) / tall) / axes.x);
-	}
-	if (kind == 6) {
-		return star(at, q, r);
 	}
 	vec3 l = normalize(sun);
 	vec3 tint = air_tint();
@@ -96,7 +78,7 @@ vec3 shade(vec2 at) {
 		vec3 n = plain ? at_ground : tilt * shape_normal(u);
 		vec3 p = plain ? normalize(n * tilt) : u;
 		vec3 ball = tilt * p; // the same spot on a round world
-		vec3 surf = lit_ground(p, n, ball, at_ground, vec3(0.0, 0.0, 1.0), l, tilt, map_lod());
+		vec3 surf = lit_ground(p, n, ball, at_ground, vec3(0.0, 0.0, 1.0), l, tilt, map_lod(), 1.0);
 		float aa = 1.0;
 		col = mix(col, surf, aa);
 	}
@@ -117,13 +99,17 @@ vec3 shade(vec2 at) {
 	return col;
 }
 
+void vertex() {
+	POSITION = vec4(VERTEX.xy * 2.0, 0.5, 1.0);
+}
+
 void fragment() {
 	// Four samples a pixel: relief and edges this fine would crawl otherwise.
 	vec3 sum = vec3(0.0);
 	int n = draft ? 1 : 4;
 	for (int i = 0; i < n; i++) {
-		vec2 uv = UV + (draft ? vec2(0.0) : (vec2(float(i & 1), float(i >> 1)) - 0.5) * 0.5 * pixel);
+		vec2 uv = SCREEN_UV + (draft ? vec2(0.0) : (vec2(float(i & 1), float(i >> 1)) - 0.5) * 0.5 * pixel);
 		sum += shade(vec2((uv.x * 2.0 - 1.0) * aspect, 1.0 - uv.y * 2.0));
 	}
-	COLOR = vec4(sum / float(n), 1.0);
+	ALBEDO = sum / float(n);
 }

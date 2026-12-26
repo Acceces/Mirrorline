@@ -31,7 +31,6 @@ const HELP_ROWS := [
 	["Alt (FREE)", "Look around without steering"],
 	["Wheel", "Camera zoom (field of view in FREE)"],
 	["Esc", "Pause"],
-	["F2", "Post-processing preset (Shift goes back)"],
 ]
 
 var battle: Battle
@@ -53,6 +52,7 @@ var _hint_left := HINT_SHOW
 var _hint_k := 1.0
 ## Smoothed screen centre of the overlay ring (follows the locked target).
 var _ring_pos := Vector2.ZERO
+var _backing := Vector3.ZERO  # how dark the ground behind the readouts is, 0 to 1: left, right, above the ring
 var _ring_placed := false
 var _help_panel: HudPanel
 var _center_panel: HudPanel
@@ -241,6 +241,7 @@ func _process(delta: float) -> void:
 	var p := battle.view()
 	# Layout: panels anchored to edges with GAP margins.
 	_update_ring_pos(delta, vs)
+	_update_backing(delta)
 	_help_panel.open = show_help
 	_help_panel.full_size = Vector2(SHIP_W, UiStyle.HEADER_HEIGHT + UiStyle.PADDING * 2.0 + HELP_ROWS.size() * 20.0)
 	_help_panel.anchor_point = Vector2(UiStyle.GAP, UiStyle.GAP)
@@ -808,6 +809,8 @@ func _gauge(c: Control, center: Vector2, radius: float, start: float, span: floa
 const HALF_IN := RING_R + RING_GAP          # inner edge of a half's columns (134)
 const HALF_W := 300.0
 const CHIP_W := 68.0
+const BACKING_H := 80.0  ## half the height of the dark ground behind a half
+const BACKING_COLOR := Color(0.012, 0.016, 0.018, 0.78)
 const CHIP_H := 22.0
 ## Distance from the ring-side edge to the chip column (clears the name and Integrity number).
 const CHIP_GAP := 114.0  ## 96 until 2026-12-23: room for the module lines (FEEDBACK)
@@ -826,6 +829,7 @@ func _draw_ring(c: Control) -> void:
 	var ctr := _ring_pos.round()
 	var t := p.target
 	var has_t := t != null and t.alive
+	_draw_backing(c, ctr, has_t)
 	_ship_arcs(c, ctr, p, -1.0)
 	if has_t:
 		_ship_arcs(c, ctr, t, 1.0)
@@ -842,6 +846,56 @@ func _ship_arcs(c: Control, ctr: Vector2, s: Ship, side: float) -> void:
 		_gauge(c, ctr, RING_R, PI * 0.75, PI * 0.5, int_r, UiStyle.health_color(int_r))
 	else:
 		_gauge(c, ctr, RING_R, PI * 0.25, -PI * 0.5, int_r, UiStyle.health_color(int_r))
+
+
+## Dark ground behind the readouts, only as far as the sky behind them is bright: Sol's face or a world's lit side
+## (2026-12-26, user). Straight edges, fading out on the far side; on the near side it follows the ring.
+func _draw_backing(c: Control, ctr: Vector2, has_t: bool) -> void:
+	var dark := BACKING_COLOR
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var s := battle.view() if i == 0 else battle.view().target
+		if _backing[i] < 0.01 or (i == 1 and not has_t):
+			continue
+		var events := _half_events(s, i == 0).size()
+		var top := ctr.y - BACKING_H
+		var low := ctr.y + maxf(BACKING_H, 68.0 + maxi(s.abilities.size() - 4, 0) * (CHIP_H + 4.0) + events * 14.0)
+		var full := ctr.x + side * (HALF_IN + CHIP_GAP + CHIP_W)
+		var out := full + side * 84.0
+		var pts := PackedVector2Array()
+		var r := RING_R - 9.0
+		for k in 13:
+			var y := lerpf(-BACKING_H, BACKING_H, k / 12.0)
+			pts.append(Vector2(ctr.x + side * sqrt(r * r - y * y), ctr.y + y))
+		if low > ctr.y + BACKING_H:
+			pts.append(Vector2(pts[-1].x, low))
+		pts.append(Vector2(full, low))
+		pts.append(Vector2(full, top))
+		dark.a = BACKING_COLOR.a * _backing[i]
+		c.draw_colored_polygon(pts, dark)
+		var clear := Color(dark, 0.0)
+		c.draw_polygon(PackedVector2Array([Vector2(full, top), Vector2(out, top), Vector2(out, low), Vector2(full, low)]), PackedColorArray([dark, clear, clear, dark]))
+	if _backing.z >= 0.01:
+		dark.a = BACKING_COLOR.a * _backing.z
+		var high := 24.0 + (6.0 + 14.0 * _warn_state.size() if not _warn_state.is_empty() else 0.0)
+		c.draw_rect(Rect2(ctr.x - 92.0, ctr.y - RING_R - 6.0 - high, 184.0, high), dark, true)
+
+
+## Follows how bright the sky behind the readouts is.
+func _update_backing(delta: float) -> void:
+	var want := Vector3.ZERO
+	var cam := get_viewport().get_camera_3d()
+	if battle.place_sky != null and cam != null:
+		for i in 2:
+			var side := -1.0 if i == 0 else 1.0
+			for x: float in [HALF_IN + 20.0, HALF_IN + 100.0, HALF_IN + 180.0]:
+				for y: float in [-55.0, 0.0, 55.0]:
+					want[i] = maxf(want[i], battle.place_sky.brightness(cam.project_ray_normal(_ring_pos + Vector2(side * x, y))))
+		for x: float in [-60.0, 0.0, 60.0]:
+			want.z = maxf(want.z, battle.place_sky.brightness(cam.project_ray_normal(_ring_pos + Vector2(x, -RING_R - 20.0))))
+		for i in 3:
+			want[i] = smoothstep(0.08, 0.5, want[i])
+	_backing = _backing.lerp(want, 1.0 - exp(-8.0 * delta))
 
 
 ## Centre column: range and closing above the ring with warnings over them; below it, only the

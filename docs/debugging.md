@@ -15,7 +15,6 @@ Pass after `--` (parsed in `scripts/main.gd`):
 | `--run-view=V` | With `--run`: open `system` (or its `inner` / `outer` view), a region id (`jupiter`), a body in it (`jupiter.Io`), `flagship` (its screen), `reward` or `end` (screenshots; reward and end fake a result) |
 | `--run-act` | With `--run-view=REGION`: do the view's action (a transfer there) |
 | `--run-autoplay` | With `--run --autopilot`: play unattended through the map (next guarded place, first reward, leave each battle 1 s after it ends) until lost or `--run-fights=N` wins (6); `--kill-at=3` makes every fight a quick win; `--max-time` caps each fight. While the map has no places (`map.md`): transfers from Earth to Neptune, then quits |
-| `--post=N` | Start with post-processing grade N (0 Baseline, 1 Jupiter; F2 cycles in battle, `visual_style.md`) |
 | `--gear=interceptors,swarm,flares,kick` | Fit this gear in the player's gear slots, in key order (`docs/abilities.md`; repeats and unknown ids dropped). Replaced `--cells` and `--boosters` 2026-12-23 with the open gear slots |
 | `--autopilot-pilot=ID` | With `--autopilot`: the pilot profile flying the player (`data/pilots/ID.tres`, default `average`); `test_kiter` is a nose-on railgun sniper that fires at any odds and keeps 28-34 km on thrusters (AI range tests, `ai.md`) |
 | `--perf` | Print frame stats every 2 s: fps, frame avg / max, simulation time per frame (avg / max), draw calls, objects, nodes, projectiles and flares (with peaks), and render CPU / GPU time. Use a real window and `--disable-vsync` |

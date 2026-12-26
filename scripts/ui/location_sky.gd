@@ -15,8 +15,14 @@ const SUN_RADIUS := 0.00465
 const LIGHT_FOLLOWS := 0.4
 ## How bright worlds are beside the ships in front of them.
 const WORLD_BRIGHT := 0.8
+## City lights beside the map's.
+const TOWN_BRIGHT := 8.0
 ## The light thrown back by a world that fills half the sky, a share of Sol's.
 const SHINE := 0.16
+## How fast the grain of Sol's face moves: far faster than the real one, still slow.
+const BOILING := 0.12
+## How far beside the middle of the picture debris and asteroids pass, radians round the world.
+const ASLANT := 0.05
 const SHINE_COLOURS := {1: Color(0.72, 0.80, 0.88), 6: Color(1.0, 0.72, 0.45)}
 
 var sky: Dictionary
@@ -24,16 +30,21 @@ var sky: Dictionary
 var turn := Basis.IDENTITY
 ## The way to Sol, in the scene.
 var to_sun := Vector3.UP
+## The way the picture looks.
+var _ahead := Vector3.FORWARD
 var _bits: Array[ShaderMaterial] = []
+## Sol's mirrors, kept: scattering them takes a moment.
+static var _swarm: Array[MultiMesh] = []
 
 
 ## `ahead`: the way the picture looks; `sun_side`: where Sol would be best. `low`: how far the nearest world's
 ## edge is under the middle of the picture, `sol_aside` how far to the side Sol is when at Sol, radians.
-static func create(p_sky: Dictionary, ahead: Vector3, sun_side: Vector3, low: float, sol_aside: float) -> LocationSky:
+## `dusk`: how high Sol stands (sine) at the edge of a settled world there.
+static func create(p_sky: Dictionary, ahead: Vector3, sun_side: Vector3, low: float, sol_aside: float, dusk: float) -> LocationSky:
 	var s := LocationSky.new()
 	s.name = "LocationSky"
 	s.sky = p_sky
-	s._aim(ahead.normalized(), sun_side.normalized(), low, sol_aside)
+	s._aim(ahead.normalized(), sun_side.normalized(), low, sol_aside, dusk)
 	for w: Dictionary in p_sky["worlds"]:
 		if SolarMap.seen_radius(w) > SMALLEST:
 			s._add_world(w)
@@ -41,7 +52,8 @@ static func create(p_sky: Dictionary, ahead: Vector3, sun_side: Vector3, low: fl
 	return s
 
 
-func _aim(ahead: Vector3, sun_side: Vector3, low: float, sol_aside: float) -> void:
+func _aim(ahead: Vector3, sun_side: Vector3, low: float, sol_aside: float, dusk: float) -> void:
+	_ahead = ahead
 	var near: Dictionary = sky["worlds"][0]
 	var from_w := (near["at"] as Vector3).normalized()
 	var from_s: Vector3 = sky["sun"]
@@ -52,6 +64,21 @@ func _aim(ahead: Vector3, sun_side: Vector3, low: float, sol_aside: float) -> vo
 		to_w = ahead.rotated(Vector3.UP, signf(right.dot(sun_side)) * -sol_aside).rotated(ahead, 0.25)
 		sun_side = Vector3.UP
 		from_s = SolarMap.lean(SolarMap.region("sun")) * Vector3.UP
+	elif sky.get("edge", Vector3.ZERO) != Vector3.ZERO and near["id"] == "saturn":
+		# The stretch of the edge with its rings behind it, wherever Sol stands there: turning further would lose them.
+		sun_side = right.cross(ahead)
+		from_s = sky["edge"]
+	elif sky.get("edge", Vector3.ZERO) != Vector3.ZERO:
+		sun_side = right.cross(ahead)
+		# The cities' stretch of the edge, turned a little round the world to where Sol is as high as wanted.
+		var off := INF
+		for i in range(-60, 61):
+			var up := (sky["edge"] as Vector3).rotated(from_w, i * 0.01)
+			if absf(up.dot(sky["sun"]) - dusk) < off:
+				off = absf(up.dot(sky["sun"]) - dusk)
+				from_s = up
+	elif SolarMap.settled(sky["region"], near["id"]):
+		sun_side = _dusk(to_w, right.cross(ahead), from_w.angle_to(from_s), sun_side, dusk)
 	turn = _frame(to_w, sun_side) * _frame(from_w, from_s).transposed()
 	if sky["region"] != "sun":
 		# Flattened or lumpy, its edge is a little lower on this side than a ball's.
@@ -77,6 +104,21 @@ func _edge(w: Dictionary, ahead: Vector3) -> float:
 		else:
 			outside = a
 	return inside
+
+
+## Where Sol has to be for night to fall just short of the world's edge in the middle of the picture, with its city
+## lights before the edge: `up` is the way up there, `apart` the angle between Sol and the world's middle `to_w`.
+static func _dusk(to_w: Vector3, up: Vector3, apart: float, sun_side: Vector3, dusk: float) -> Vector3:
+	var out := sun_side
+	var best := INF
+	var side := to_w.cross(up).normalized()
+	for i in 180:
+		var way := to_w.rotated(side.rotated(to_w, TAU * i / 180.0), apart)
+		var off := absf(way.dot(up) - dusk) - way.dot(sun_side) * 0.05
+		if off < best:
+			best = off
+			out = way
+	return out
 
 
 static func _frame(a: Vector3, b: Vector3) -> Basis:
@@ -118,6 +160,26 @@ func _add_shine(light: DirectionalLight3D) -> void:
 	add_child(shine)
 
 
+## How bright the sky is towards `dir`, 0 to 1: Sol's face and the glow round it when at Sol, the lit side of a world.
+func brightness(dir: Vector3) -> float:
+	var out := 0.0
+	for w: Dictionary in sky["worlds"]:
+		var at := turn * (w["at"] as Vector3) / float(w["km"])
+		var ahead := at.dot(dir)
+		if ahead <= 0.0:
+			continue
+		var near := dir * ahead - at
+		var r := near.length()
+		if w["id"] == "sun":
+			out = maxf(out, 1.0 - smoothstep(1.02, 1.35, r))
+		elif r < 1.0:
+			var up := near - dir * sqrt(1.0 - r * r)
+			var b := SolarMap.body(sky["region"], w["id"])
+			var pale := ((b["a"] as Color).get_luminance() + (b["b"] as Color).get_luminance()) * 0.5
+			out = maxf(out, clampf(maxf(up.dot(to_sun), 0.0) * SolarMap.sunlight(sky["region"]) * (0.35 + pale) * 1.6, 0.0, 1.0))
+	return out
+
+
 ## One pixel's angle, whenever the camera's lens changes.
 func set_pixel(angle: float) -> void:
 	for m in _bits:
@@ -132,11 +194,11 @@ func _add_world(w: Dictionary) -> void:
 	var at := turn * (w["at"] as Vector3) / km
 	var pole := (turn * (w["pole"] as Vector3)).normalized()
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/sky_world.gdshader")
+	mat.shader = load("res://shaders/sky_sol.gdshader" if id == "sun" else "res://shaders/sky_world.gdshader")
 	var own := turn * SolarMap.lean(SolarMap.region(region)) * Basis(Vector3.UP, float(w["turn"]))
 	for kv: Array in [["kind", b["look"]], ["col_a", b["a"]], ["col_b", b["b"]], ["seed", float(id.hash() % 600) * 0.1], ["air", b["air"] if int(b["look"]) != 0 else 0.0],
 			["axis_n", pole], ["rings", id == "saturn"], ["sunlight", SolarMap.sunlight(region)], ["at", at], ["sun", to_sun], ["tilt", own],
-			["town_share", SolarMap.town_lights(region, id)], ["town_seed", float(id.hash() % 500)], ["bright", 1.0 if id == "sun" else WORLD_BRIGHT]]:
+			["town_share", SolarMap.town_lights(region, id)], ["town_seed", float(id.hash() % 500)], ["dusk", 0.17], ["town_bright", TOWN_BRIGHT], ["bright", 1.0 if id == "sun" else WORLD_BRIGHT], ["boiling", BOILING]]:
 		mat.set_shader_parameter(kv[0], kv[1])
 	MapModels.real_ground(mat, id)
 	MapModels.shape(mat, id)
@@ -207,29 +269,79 @@ func _add_bits() -> void:
 		return
 	var at := turn * (near["at"] as Vector3) / float(near["km"])
 	var level := turn * SolarMap.lean(SolarMap.region(region))
+	if region != "sun":
+		# Laid through the picture, a little aslant, whichever way the place looks: over the cities as well, and never so
+		# that a fight at Mercury or in the belt sees none of it. They have no plane that anything else shows.
+		var pole := at.cross(_ahead).normalized().rotated(at.normalized(), ASLANT)
+		level = Basis(pole.cross(at.normalized()), pole, -at.normalized())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(["sky", region])
 	if region == "mercury":
-		_bits_of(MapModels.debris_ring(9000, 1.0, Vector2(0.0007, 0.0028), "sky"), at, level, false, 0.9, 9.0)
+		var debris := MapModels.debris_ring(26000, 1.0, Vector2(0.0009, 0.0040), "sky")
+		if not debris.multimesh.has_meta("flat"):
+			# Flatter than the map's, or from within there would be a piece here and there instead of a ring.
+			debris.multimesh.set_meta("flat", true)
+			_flatten(debris.multimesh, 0.4)
+		_bits_of(debris, at, level, false, 1.1, 9.0)
+		_add_veil(at, level.y, SolarMap.RINGS[region], Color(0.50, 0.42, 0.33), 0.10, 14.0)
 	elif region == "sun":
-		_bits_of(MapModels.flakes(9000, 1.6, 7.0, 0.12, Vector2(0.002, 0.007), Color(1.15, 0.78, 0.48), rng, 90), at, level, false, 0.9, 9.0)
+		# Whole networks of them, and loose ones between.
+		if _swarm.is_empty():
+			for one: Array in [[16000, 90], [12000, 0]]:
+				var made := MapModels.flakes(one[0], 1.6, 7.0, 0.14, Vector2(0.003, 0.010), Color(1.15, 0.78, 0.48), rng, one[1])
+				_swarm.append(made.multimesh)
+				made.free()
+		for mm: MultiMesh in _swarm:
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			_bits_of(mi, at, level, false, 1.1, 9.0)
+		_add_veil(at, level.y, SolarMap.RINGS[region], Color(0.42, 0.25, 0.13), 0.04, 11.0)
 	elif region in SolarMap.BELT:
-		var rocks := MapModels.rocks(1400, 40.0, 1.0, rng)
-		# All round the place, not in the thin sheet the map shows from above.
+		var rocks := MapModels.rocks(5000, 14.0, 1.0, rng, 0.12)
+		# A thicker sheet than the map shows from above.
 		for mi: MultiMeshInstance3D in [rocks] + rocks.get_children():
-			for i in mi.multimesh.instance_count:
-				var t := mi.multimesh.get_instance_transform(i)
-				t.origin.y = (t.origin.y + 0.2) * 30.0
-				mi.multimesh.set_instance_transform(i, t)
+			_flatten(mi.multimesh, 2.5, 0.2)
 		_bits_of(rocks, at, level, true, 1.7 * SolarMap.sunlight(region), 30.0)
+		_add_veil(at, level.y, [0.0, 14.0, 0.8], Color(0.20, 0.16, 0.12), 0.03, 9.0)
+
+
+## Tells a shader the shape of the nearest world, which hides what is behind it.
+func _occlude(mat: ShaderMaterial) -> void:
+	var w: Dictionary = sky["worlds"][0]
+	mat.set_shader_parameter("axes", MapModels.SHAPES.get(w["id"], {}).get("axes", Vector3.ONE))
+	mat.set_shader_parameter("tilt", turn * SolarMap.lean(SolarMap.region(sky["region"])) * Basis(Vector3.UP, float(w["turn"])))
+
+
+## Moves its pieces `by` times as far out of their plane, after lifting them `lift`.
+static func _flatten(mm: MultiMesh, by: float, lift := 0.0) -> void:
+	for i in mm.instance_count:
+		var t := mm.get_instance_transform(i)
+		t.origin.y = (t.origin.y + lift) * by
+		mm.set_instance_transform(i, t)
+
+
+## The dust among them: `ring` from, to and how thick.
+func _add_veil(at: Vector3, pole: Vector3, ring: Array, tint: Color, dense: float, strands: float) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/sky_veil.gdshader")
+	mat.render_priority = -125
+	for kv: Array in [["at", at], ["sun", to_sun], ["pole", pole.normalized()], ["tint", Vector3(tint.r, tint.g, tint.b)], ["inner", ring[0]], ["outer", ring[1]],
+			["thick", ring[2]], ["dense", dense], ["strands", strands], ["shaded", ring[1] > 3.0 and ring[0] > 0.0]]:
+		mat.set_shader_parameter(kv[0], kv[1])
+	var mi := MeshInstance3D.new()
+	mi.mesh = _patch(at.normalized(), PI)
+	mi.material_override = mat
+	_show_always(mi)
+	add_child(mi)
 
 
 func _bits_of(of: MultiMeshInstance3D, at: Vector3, level: Basis, solid: bool, bright: float, widest: float) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/sky_bits.gdshader")
 	mat.render_priority = -110
-	for kv: Array in [["sun", to_sun], ["at", at], ["solid", solid], ["bright", bright], ["widest", widest]]:
+	for kv: Array in [["sun", to_sun], ["at", at], ["solid", solid], ["bright", bright], ["shaded", at.length() > 2.0], ["widest", widest]]:
 		mat.set_shader_parameter(kv[0], kv[1])
+	_occlude(mat)
 	_bits.append(mat)
 	of.transform = Transform3D(level, at)
 	var all: Array = [of]

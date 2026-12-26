@@ -8,6 +8,7 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shado
 #include "res://shaders/map_ground.gdshaderinc"
 #include "res://shaders/map_earth.gdshaderinc"
 #include "res://shaders/map_towns.gdshaderinc"
+#include "res://shaders/map_frame.gdshaderinc"
 #include "res://shaders/map_world.gdshaderinc"
 
 uniform vec3 at = vec3(0.0, 0.0, -3.0); // its middle, seen from here
@@ -35,68 +36,46 @@ void fragment() {
 	float cover = 0.0; // of what lies behind
 	float ground = 1e9;
 
-	if (kind == 6) {
-		// Sol: its face, and the corona.
-		if (ahead > 0.0) {
-			vec3 side = near / max(r, 0.001);
-			float k = max(r - 1.0, 0.0);
-			float rays = fbm(side * 3.2 + seed + k * 0.5, 6);
-			vec3 warm = vec3(1.0, 0.56, 0.26);
-			col = warm * (0.40 * exp(-k * 14.0) + 0.30 * exp(-k * 4.0) * pow(rays * 1.5, 2.2) + 0.02 * exp(-k * 1.2)) * smoothstep(2.75, 1.6, r); // gone by the patch's edge
-			float disc = smoothstep(1.0 + soft, 1.0 - soft, r);
-			if (disc > 0.0) {
-				float half_way = sqrt(max(1.0 - r * r, 0.0));
-				vec3 n = near - d * half_way;
-				col = mix(col, star_ground(normalize(n) * tilt, clamp(-dot(n, d), 0.0, 1.0)), disc);
-			}
-			cover = disc;
-		}
-	} else {
-		bool plain = lumps <= 0.0 && axes == vec3(1.0);
-		// A flattened world's edge: measured as if it were a ball.
-		vec3 squeezed = (near * tilt) / axes;
-		vec3 squeezed_d = normalize((d * tilt) / axes);
-		float edge = lumps > 0.0 ? r : length(squeezed - squeezed_d * dot(squeezed, squeezed_d));
-		if (ahead > 0.0 && lumps <= 0.0) {
-			// The air past the edge, on the lit side: a thin bright line and a faint haze above it.
-			float k = max(edge - 1.0, 0.0);
-			float lit = smoothstep(-0.25, 0.75, dot(near / max(r, 0.001), l));
-			col = mix(air_tint(), vec3(0.45, 0.70, 0.78), 0.4) * lit * lit * air * sunlight * (0.50 * exp(-k * 110.0) + 0.10 * exp(-k * 28.0));
-		}
-		bool hit = false;
-		vec3 u;
-		vec3 g; // where it meets the ground, from the middle
-		if (ahead > 0.0 && lumps > 0.0) {
-			float t;
-			hit = meets(near * tilt, d * tilt, t, u);
-			g = near + d * t;
-			cover = hit ? 1.0 : 0.0;
-		} else if (ahead > 0.0 && edge < 1.0 + soft) {
-			hit = true;
-			vec3 o = (near * tilt) / axes;
-			vec3 e = (d * tilt) / axes;
-			float b = dot(o, e) / dot(e, e);
-			float c = (dot(o, o) - 1.0) / dot(e, e);
-			float t = -b - sqrt(max(b * b - c, 0.0));
-			g = near + d * t;
-			u = normalize((g * tilt) / axes);
-			cover = smoothstep(1.0 + soft, 1.0 - soft, edge);
-		}
-		if (hit) {
-			vec3 n = tilt * (plain ? u : shape_normal(u));
-			ground = length(g + at);
-			float facing = max(dot(n, -d), 0.12);
-			float grain = ground * px / facing; // a pixel's size on the ground
-			vec3 surf = lit_ground(u, n, tilt * u, g, -d, l, tilt, ground_lod(grain));
-			// Finer than the map ever shows, for the narrow lenses close to a world.
-			float close_by = smoothstep(0.0012, 0.0002, grain);
-			if (close_by > 0.0) {
-				vec3 q = kind == 3 || kind == 4 ? u * vec3(150.0, 620.0, 150.0) : u * 420.0;
-				float fine = fbm(q + fbm(q * 0.5, 3) * 1.6, 5) - 0.47;
-				surf *= 1.0 + fine * close_by * (kind == 0 ? 0.9 : (kind == 2 || kind == 4 ? 0.22 : 0.55));
-			}
-			col = mix(col, surf, cover);
-		}
+	bool plain = lumps <= 0.0 && axes == vec3(1.0);
+	// A flattened world's edge: measured as if it were a ball.
+	vec3 squeezed = (near * tilt) / axes;
+	vec3 squeezed_d = normalize((d * tilt) / axes);
+	float edge = lumps > 0.0 ? r : length(squeezed - squeezed_d * dot(squeezed, squeezed_d));
+	if (ahead > 0.0 && lumps <= 0.0) {
+		// The air past the edge, on the lit side: a thin bright line and a faint haze above it.
+		float k = max(edge - 1.0, 0.0);
+		float lit = smoothstep(-0.25, 0.75, dot(near / max(r, 0.001), l));
+		// A trace of it glows all night, or the dark edge would be lost against the sky.
+		lit = max(lit, 0.16);
+		col = mix(air_tint(), vec3(0.45, 0.70, 0.78), 0.4) * lit * lit * air * sunlight * (0.50 * exp(-k * 110.0) + 0.10 * exp(-k * 28.0));
+	}
+	bool hit = false;
+	vec3 u;
+	vec3 g; // where it meets the ground, from the middle
+	if (ahead > 0.0 && lumps > 0.0) {
+		float t;
+		hit = meets(near * tilt, d * tilt, t, u);
+		g = near + d * t;
+		cover = hit ? 1.0 : 0.0;
+	} else if (ahead > 0.0 && edge < 1.0 + soft) {
+		hit = true;
+		vec3 o = (near * tilt) / axes;
+		vec3 e = (d * tilt) / axes;
+		float b = dot(o, e) / dot(e, e);
+		float c = (dot(o, o) - 1.0) / dot(e, e);
+		float t = -b - sqrt(max(b * b - c, 0.0));
+		g = near + d * t;
+		u = normalize((g * tilt) / axes);
+		cover = smoothstep(1.0 + soft, 1.0 - soft, edge);
+	}
+	if (hit) {
+		vec3 n = tilt * (plain ? u : shape_normal(u));
+		ground = length(g + at);
+		// A pixel's size on the ground, between its width and its length away from the eye: by the length
+		// alone everything near the edge would blur.
+		float grain = ground * px / sqrt(max(dot(n, -d), 0.04));
+		vec3 surf = lit_ground(u, n, tilt * u, g, -d, l, tilt, ground_lod(grain), grain);
+		col = mix(col, surf, cover);
 	}
 	if (rings) {
 		float down = dot(d, axis_n);

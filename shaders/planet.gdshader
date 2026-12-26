@@ -27,7 +27,7 @@ float relief(vec3 p) {
 
 void vertex() {
 	obj = normalize(VERTEX);
-	VERTEX = obj * axes * (1.0 + lump(obj));
+	VERTEX = obj * axes * (1.0 + lump(obj, false));
 	NORMAL = shape_normal(obj);
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

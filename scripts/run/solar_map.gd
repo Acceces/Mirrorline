@@ -164,6 +164,11 @@ static func town_lights(region_id: String, body_id: String) -> float:
 	return exp(-0.38 * (float(region(TOWNS_LIKE.get(body_id, region_id))["au"]) - 0.39))
 
 
+## Whether a world has city lights at all, Earth included.
+static func settled(region_id: String, body_id: String) -> bool:
+	return body_id == "earth" or town_lights(region_id, body_id) > 0.0
+
+
 ## Whether a region opens on an overview of several worlds; one with a single world has only its close-up.
 static func has_overview(region_id: String) -> bool:
 	var r := region(region_id)
@@ -406,8 +411,9 @@ static func fmt_hours(h: float) -> String:
 
 
 ## What the sky holds at a place (docs/sky.md), as plain data that a battle's config and replay can carry:
-## "region", "sun" (the way to Sol), "au", and "worlds", nearest looking first: {"id", "at" (km from the
-## place), "km" (radius), "pole", "turn" (radians)}. Everything in the map's frame. A place in a
+## "region", "sun" (the way to Sol), "au", "worlds", nearest looking first: {"id", "at" (km from the
+## place), "km" (radius), "pole", "turn" (radians)}, and "cities": at a settled world the way up at the stretch of
+## its edge with the most cities in the dusk, or zero. Everything in the map's frame. A place in a
 ## world's shadow, or low over its night side, is moved on along its orbit to where Sol is up and the ground
 ## below lit: at most about a quarter of the way round. For a moon in its planet's shadow the time moves on instead. Nothing is fought or shown before a black sky.
 func sky_at(region_id: String, place_id: String, hours: float) -> Dictionary:
@@ -416,11 +422,18 @@ func sky_at(region_id: String, place_id: String, hours: float) -> Dictionary:
 	var here := Vector3.ZERO
 	var worlds: Array = []
 	var best := -INF
+	var cities := Vector3.ZERO
+	var most_lights := -1.0
 	# A place at a moon can't leave the planet's shadow by itself: later, up to half the moon's round, it has.
 	var moon := place(region_id, place_id if p["type"] == "moon" else String(p["body"]))
-	for step in 72 * (1 if moon.is_empty() else 19):
+	# Over Earth later too, up to a day, when only sea and the dead land are in the dusk.
+	var over_earth := region_id == "earth" and moon.is_empty()
+	# At Saturn the way to look is chosen for its rings.
+	var rings: Array = RINGS[region_id] if region_id == "saturn" and moon.is_empty() else []
+	var most_rings := -1.0
+	for step in 72 * (12 if over_earth else (1 if moon.is_empty() else 19)):
 		if step > 0 and step % 72 == 0:
-			hours += absf(float(moon["period"])) / 36.0
+			hours += 2.0 if over_earth else absf(float(moon["period"])) / 36.0
 		# Straight ahead first, then further and further on, up to once round.
 		var ahead := float(p["orbit"]) * TAU * step / 72.0
 		var at := body_pos(region_id, p["body"], hours) + on_orbit(p, hours, -ahead)
@@ -428,20 +441,47 @@ func sky_at(region_id: String, place_id: String, hours: float) -> Dictionary:
 			# Close by a moon rather than in its middle, on the side of its planet.
 			var up := -at.normalized().rotated(Vector3.UP, TAU * step / 72.0)
 			at = body_pos(region_id, place_id, hours) + up * float(body(region_id, place_id)["km"]) * BERTH
-		elif region_id in ["saturn", "mercury"] and p["body"] == region_id:
+		elif region_id in RINGS and p["body"] == region_id:
 			# A little out of the plane of the rings, which would be seen exactly edge on.
-			at += (p["lean"] as Basis) * Vector3.UP * float(p["orbit"]) * RING_LIFT
+			at += (p["lean"] as Basis) * Vector3.UP * float(p["orbit"]) * float(RINGS[region_id][3])
 		var seen := _worlds_from(region_id, at, hours)
-		var day := _day(seen, sun)
+		var day := _day(region_id, seen, sun)
 		if day > best:
 			best = day
-			here = at
-			worlds = seen
-		if best >= 0.0:
+			if cities == Vector3.ZERO:
+				here = at
+				worlds = seen
+		if day >= 0.0 and settled(region_id, seen[0]["id"]):
+			# Every stretch of the orbit with dusk in sight, for the one with the most cities there.
+			for up: Vector3 in _dusk_edges(seen[0], sun):
+				var lights := _city_lights(region_id, seen[0], up, sun)
+				if lights > most_lights:
+					most_lights = lights
+					cities = up
+					here = at
+					worlds = seen
+			if step % 72 == 71 and (not over_earth or most_lights > EARTH_LIGHTS):
+				break
+		elif day >= 0.0 and not rings.is_empty():
+			# The whole orbit, for the edge with the most of the rings behind it over lit ground.
+			var to_w := (seen[0]["at"] as Vector3).normalized()
+			var side := to_w.cross(Vector3.UP if absf(to_w.y) < 0.9 else Vector3.RIGHT).normalized()
+			var a := seen_radius(seen[0])
+			for i in 24:
+				var up := side.rotated(to_w, TAU * i / 24.0) * cos(a) - to_w * sin(a)
+				if up.dot(sun) < 0.12:
+					continue
+				var much := _rings_ahead(rings, seen[0], up)
+				if much > most_rings:
+					most_rings = much
+					cities = up
+					here = at
+					worlds = seen
+		elif rings.is_empty() and best >= 0.0 and (cities == Vector3.ZERO or (step % 72 == 71 and (not over_earth or most_lights > EARTH_LIGHTS))):
 			break
 	if sun == Vector3.ZERO:
 		sun = -here.normalized()
-	return {"region": region_id, "sun": sun, "au": float(region(region_id)["au"]), "worlds": worlds}
+	return {"region": region_id, "sun": sun, "au": float(region(region_id)["au"]), "worlds": worlds, "edge": cities}
 
 
 ## Every location a battle without a run can be set at: region ids, each with its moons after it as region.Moon.
@@ -459,8 +499,138 @@ static func location_sky(at: String, map_seed: int, hours: float) -> Dictionary:
 	return RunState.create(map_seed).map.sky_at(at.get_slice(".", 0), at.get_slice(".", 1) if at.contains(".") else "", hours)
 
 
-## How far above the rings' plane a place among them is seen from, in shares of its orbit.
-const RING_LIFT := 0.07
+## How high Sol stands (sine) at the stretch of a world's edge looked at for cities; the picture then turns it a little
+## (LocationSky.create).
+const DUSK := -0.05
+
+
+## City light (_city_lights) that makes a view of Earth worth keeping.
+const EARTH_LIGHTS := 0.25
+
+
+## The two spots on a world's edge where Sol is that low, as the way up there.
+static func _dusk_edges(w: Dictionary, sun: Vector3) -> Array:
+	var to_w := (w["at"] as Vector3).normalized()
+	var across := (sun - to_w * sun.dot(to_w)).normalized()
+	var side := to_w.cross(across)
+	# up = -to_w * a + across * b + side * c, of length 1, with up.sun = DUSK.
+	var a := sin(seen_radius(w))
+	var b := (DUSK + a * to_w.dot(sun)) / maxf(across.dot(sun), 0.001)
+	var c := 1.0 - a * a - b * b
+	if c < 0.0:
+		return []
+	return [across * b - to_w * a + side * sqrt(c), across * b - to_w * a - side * sqrt(c)]
+
+
+## How many cities a world has, coarsely, by its id: CITY_MAP cells of longitude and latitude in its own frame.
+static var _city_maps := {}
+const CITY_MAP := Vector2i(64, 32)
+
+
+## How much city light the picture has round the edge at `up`: the ground before it, and only what lies in the dark.
+static func _city_lights(region_id: String, w: Dictionary, up: Vector3, sun: Vector3) -> float:
+	var id: String = w["id"]
+	if not _city_maps.has(id):
+		_city_maps[id] = _city_map(region_id, id)
+	var cells: PackedFloat32Array = _city_maps[id]
+	var own := lean(region(region_id)) * Basis(Vector3.UP, float(w["turn"]))
+	var to_w := (w["at"] as Vector3).normalized()
+	var side := to_w.cross(up)
+	var sum := 0.0
+	for nearer: float in [0.05, 0.14, 0.28]:
+		for along: float in [-0.35, -0.12, 0.12, 0.35]:
+			var n := (up - to_w * nearer + side * along).normalized()
+			var p := n * own
+			var x := int(fposmod(atan2(p.x, p.z) / TAU, 1.0) * CITY_MAP.x) % CITY_MAP.x
+			var y := mini(int((0.5 - asin(clampf(p.y, -1.0, 1.0)) / PI) * CITY_MAP.y), CITY_MAP.y - 1)
+			sum += cells[y * CITY_MAP.x + x] * smoothstep(0.12, -0.04, n.dot(sun))
+	return sum
+
+
+static func _city_map(region_id: String, id: String) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var real: Image = null
+	if id == "earth":
+		real = (load("res://assets/map/earth_lights.webp") as Texture2D).get_image()
+		if real.is_compressed():
+			real.decompress()
+		real.clear_mipmaps()
+		# Halved step by step, so that every city still counts.
+		while real.get_width() > CITY_MAP.x:
+			real.shrink_x2()
+	var share := town_lights(region_id, id)
+	var town_seed := float(id.hash() % 500)
+	for y in CITY_MAP.y:
+		var lat := (0.5 - (y + 0.5) / CITY_MAP.y) * PI
+		for x in CITY_MAP.x:
+			var lon := wrapf((x + 0.5) / CITY_MAP.x * TAU, -PI, PI)
+			if real != null:
+				# As map_ground's ground_uv; none in the dead land.
+				var dead := absf(lon) < 0.66 and absf(lat - 0.665) < 0.3
+				var u := fposmod((lon + deg_to_rad(float(MapModels.REAL_GROUND["earth"]))) / TAU + 0.5, 1.0)
+				out.append(0.0 if dead else real.get_pixel(int(u * real.get_width()) % real.get_width(), y * real.get_height() / CITY_MAP.y).r)
+			else:
+				# map_towns' settled stretches.
+				var p := Vector3(sin(lon) * cos(lat), sin(lat), cos(lon) * cos(lat))
+				out.append(smoothstep(0.57 - 0.07 * share, 0.70 - 0.07 * share, _ground_fbm(p * 2.1 + Vector3.ONE * town_seed)))
+	return out
+
+
+## map_noise's fbm of 5 octaves, number for number.
+static func _ground_fbm(p: Vector3) -> float:
+	var v := 0.0
+	var a := 0.5
+	for i in 5:
+		var c := p.floor()
+		var f := p - c
+		f = f * f * f * (f * (f * 6.0 - Vector3.ONE * 15.0) + Vector3.ONE * 10.0)
+		var at := [0.0, 0.0]
+		for z in 2:
+			at[z] = lerpf(lerpf(_ground_hash(c + Vector3(0, 0, z)), _ground_hash(c + Vector3(1, 0, z)), f.x),
+				lerpf(_ground_hash(c + Vector3(0, 1, z)), _ground_hash(c + Vector3(1, 1, z)), f.x), f.y)
+		v += a * lerpf(at[0], at[1], f.z)
+		p = Vector3(0.8 * p.y + 0.6 * p.z, -0.8 * p.x + 0.36 * p.y - 0.48 * p.z, -0.6 * p.x - 0.48 * p.y + 0.64 * p.z) * 2.03 + Vector3.ONE * 7.1
+		a *= 0.5
+	return v
+
+
+## map_noise's hash: 32-bit whole numbers that wrap round.
+static func _ground_hash(c: Vector3) -> float:
+	const ALL := 0xffffffff
+	var x := ((int(c.x) + 100000) * 1664525 + 1013904223) & ALL
+	var y := ((int(c.y) + 100000) * 1664525 + 1013904223) & ALL
+	var z := ((int(c.z) + 100000) * 1664525 + 1013904223) & ALL
+	x = (x + y * z) & ALL
+	y = (y + z * x) & ALL
+	z = (z + x * y) & ALL
+	x ^= x >> 16
+	y ^= y >> 16
+	z ^= z >> 16
+	x = (x + y * z) & ALL
+	return float(x >> 8) / 16777216.0
+
+
+## What circles a world in a flat ring: from and to (its radii), how thick, and how far above its plane a place there
+## is, in shares of its orbit: in it, it would be seen edge on. LocationSky lays the others its own way.
+const RINGS := {"mercury": [1.32, 2.05, 0.09, 0.0], "saturn": [1.24, 2.27, 0.02, 0.10], "sun": [1.6, 7.0, 0.25, 0.03]}
+
+
+## How much of a ring lies behind the edge of a world at `up`, just over it.
+static func _rings_ahead(ring: Array, w: Dictionary, up: Vector3) -> float:
+	var pole: Vector3 = w["pole"]
+	var at := (w["at"] as Vector3) / float(w["km"])
+	var d0 := (at + up).normalized()
+	var over := (up - d0 * up.dot(d0)).normalized()
+	var sum := 0.0
+	for high: float in [-0.02, 0.02, 0.06, 0.12]:
+		var d := (d0 + over * high).normalized()
+		for i in 12:
+			var p := d * (0.15 + 0.3 * i) - at
+			var h := p.dot(pole)
+			var r := (p - pole * h).length()
+			if r > float(ring[0]) and r < float(ring[1]):
+				sum += exp(-pow(h / (float(ring[2]) + 0.05), 2.0))
+	return sum
 ## How far clear of a world's edge Sol has to be, radians.
 const SUN_CLEAR := 0.10
 ## How far from a near world's middle Sol has to be, radians: 90 degrees is right over the edge of its day.
@@ -482,8 +652,9 @@ static func seen_radius(w: Dictionary) -> float:
 
 
 ## How far Sol is past where it has to be, radians: clear of every world, and high enough over the nearest to light
-## the ground below. Under 0 it is not.
-static func _day(worlds: Array, sun: Vector3) -> float:
+## the ground below; over a settled one also low enough that its night side with the city lights is in sight
+## (LocationSky._dusk). Under 0 it is not.
+static func _day(region_id: String, worlds: Array, sun: Vector3) -> float:
 	if sun == Vector3.ZERO:
 		return 0.0
 	var out := INF
@@ -491,5 +662,10 @@ static func _day(worlds: Array, sun: Vector3) -> float:
 		var w: Dictionary = worlds[i]
 		var wide := seen_radius(w)
 		var need := maxf(wide + SUN_CLEAR, SUN_HIGH) if i == 0 and wide > 0.25 else wide + SUN_CLEAR
-		out = minf(out, (w["at"] as Vector3).angle_to(sun) - need)
+		var apart := (w["at"] as Vector3).angle_to(sun)
+		if i == 0 and wide > 0.25 and settled(region_id, w["id"]):
+			var most := PI - wide - 0.22
+			out = minf(out, most - apart)
+			need = maxf(wide + SUN_CLEAR, most - 0.30)
+		out = minf(out, apart - need)
 	return out

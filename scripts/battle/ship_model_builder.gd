@@ -3,7 +3,12 @@ extends RefCounted
 ## Builds placeholder ship models from the primitive parts listed in HullDef.model_parts.
 ##
 ## Part dictionary keys:
-##   shape  "box" | "cylinder" | "sphere"
+##   shape  "box" | "cylinder" | "sphere", and the angular ones (HullShapes, 2026-12-26):
+##          "block"   an armour block with cut edges through `rings`: [z, half width, half height, cut, y, x] each, in
+##                    the ship's own coordinates (no pos)
+##          "slab"    a bevelled plate: `outline` (x along the ship, y across), `thick`, `cut`, facing `out` from pos
+##          "grid"    rows of boxes `size` on a face: `count`, `pitch` (along, across), `out`, pos
+##          "clutter" machinery strewn over a face: `area`, `count`, `grain` (m), `seed`, `out`, pos
 ##   size   box: full size. cylinder: x = front radius, y = back radius, z = length (along Z).
 ##          sphere: radii (ellipsoid).
 ##   pos    local position (Vector3)          rot  local rotation in degrees (Vector3)
@@ -33,6 +38,7 @@ static func build(hull: HullDef, _team: int) -> Node3D:
 		var mi := MeshInstance3D.new()
 		var size: Vector3 = part.get("size", Vector3.ONE)
 		var extra := Basis.IDENTITY
+		var middle: Vector3 = part.get("pos", Vector3.ZERO)
 		var shape: String = part.get("shape", "box")
 		match shape:
 			"cylinder":
@@ -53,13 +59,28 @@ static func build(hull: HullDef, _team: int) -> Node3D:
 				sm.height = 2.0
 				mi.mesh = sm
 				extra = Basis.from_scale(size)
+			"block":
+				var rings: Array = part["rings"]
+				var a := HullShapes.ring(rings[0])
+				var b := HullShapes.ring(rings[-1])
+				middle = Vector3((a[1].x + a[4].x + b[1].x + b[4].x) * 0.25, (a[0].y + a[1].y + b[0].y + b[1].y) * 0.25, (float(rings[0][0]) + float(rings[-1][0])) * 0.5)
+				mi.mesh = HullShapes.block(rings, middle)
+			"slab":
+				mi.mesh = HullShapes.slab(part["outline"], float(part["thick"]), float(part.get("cut", 0.0)))
+				extra = HullShapes.facing(part["out"])
+			"grid":
+				mi.mesh = HullShapes.grid(size, part["count"], part["pitch"])
+				extra = HullShapes.facing(part["out"])
+			"clutter":
+				mi.mesh = HullShapes.clutter(part["area"], int(part["count"]), float(part["grain"]), int(part.get("seed", 1)))
+				extra = HullShapes.facing(part["out"])
 			_:
 				var bm := BoxMesh.new()
 				bm.size = size
 				mi.mesh = bm
 		var rot: Vector3 = part.get("rot", Vector3.ZERO)
 		var basis := Basis.from_scale(part.get("scale", Vector3.ONE)) * Basis.from_euler(rot * (PI / 180.0)) * extra
-		mi.transform = Transform3D(basis, part.get("pos", Vector3.ZERO))
+		mi.transform = Transform3D(basis, middle)
 		# Hulls read near-white under the hard key light (docs/visual_style.md).
 		var color: Color = part.get("color", Color(0.8, 0.8, 0.78))
 		var emit: float = part.get("emit", 0.0)

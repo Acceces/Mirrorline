@@ -36,7 +36,7 @@ studied at 1:02, 1:04–1:25 in 1–2 s steps, plus 0:12, 0:30, 0:45, 0:56.
 | Reference trait | Implementation |
 |---|---|
 | Monochrome grade, hard light | `Battle._build_environment`: low neutral ambient, stronger sun, AgX tonemap, contrast/saturation adjustment; whiter default hull colour |
-| Screen overlay | `scripts/battle/camera_grade.gd` (`CameraGrade`): optional colour fringing (PostFx preset). Grain and vignette **removed 2026-12-09** (user: "remove the on screen CRT effects"; the grain's hash also drew diagonal hatching across the whole screen) |
+| Screen overlay | None: grain and vignette **removed 2026-12-09** (user: "remove the on screen CRT effects") |
 | Dim sparse stars | `shaders/starfield.gdshader` star brightness / density lowered, neutral galactic band |
 | Rounds | `Projectile`: a soft glowing dot (`Fx.dot_material`) sized in screen pixels, plus a faint short tail capped in pixels. (The reference shows long thin tracer lines; the user prefers dots.) |
 | Dim red lasers + sweep arcs | `WeaponMount._update_beam`: thin dark-red beam, plus faint fading copies (every other frame) that draw the sweep trail |
@@ -47,25 +47,29 @@ studied at 1:02, 1:04–1:25 in 1–2 s steps, plus 0:12, 0:30, 0:45, 0:56.
 | Diffraction spikes | `LensFlares` draws soft glow + four-point spikes (main + faint diagonals); anamorphic streaks and ghosts are off by default (`LensFlares.style`) |
 | Dim dust | Dust motes are small soft dots at low alpha, so they never read as squares |
 
-## Post-processing grades (2026-12-09, user)
-F2 cycles (Shift+F2 back) while playing or watching a replay; the choice lasts the session;
-`--post=N` starts with one. `scripts/battle/post_fx.gd` (`PostFx.PRESETS`) sets the battle
-`Environment`: tonemapper, exposure, contrast, saturation, glow (intensity / bloom / threshold /
-levels) and an optional colour grade, `adjustment_color_correction` built from per-channel curves
-at 0 / mid / 1 (no extra screen pass). `CameraGrade` now only shows the preset name.
-| # | Grade | Look |
-|---|---|---|
-| 0 | Baseline | empty space: AgX 1.1, contrast 1.12, saturation 0.85, glow 0.6 (threshold 1.2) |
-| 1 | Jupiter | warm orange cast (curves mid 0.6 / 0.46 / 0.3, top 1.0 / 0.9 / 0.76), contrast 1.15, soft amber bloom (glow 0.8, bloom 0.04, threshold 1.05) |
-The experimental presets (Clean, Film, Long lens, Mono, Hot glow) and the colour-fringing pass were
-removed the same day (user).
+## Moods (2026-12-26, user; grades since 2026-12-09)
+Every place gives the picture a mood of its own by post-processing, so that it is felt even when the world below is out of sight.
+`scripts/battle/post_fx.gd` (`PostFx.MOODS`), chosen by the nearest world, else by the region (`PostFx.mood`), applied at the
+start of a battle (`Battle._apply_post`) and on the flagship screen (`FlagshipView`, glow times `GLOW`). Each sets exposure,
+contrast, saturation, glow and a colour grade (what black, middle grey and white turn into, `adjustment_color_correction`, no
+extra pass). Black is lifted a little towards the place's colour, which gives an empty sky the mood too. Interface and technical
+overlay aren't graded.
 
-**Decision (user, 2026-12-09):** skirmish battles in empty space use **Baseline** (preset 0, the
-default). Planned: **location-dependent post-processing** once there are more places to fight
-(`map.md`): each environment gets its own grade, e.g. near the Sun (hot, bright, bleached), around
-Jupiter (orange), around Earth (blue). Likely shape: an environment definition that carries its
-preset (tonemap, exposure, contrast, saturation, colour tint, glow) along with its sky and sun, applied
-by `PostFx.apply` at battle start; the F2 presets are the starting point for those grades. (Switching presets in the technical replay's schematic mode turns glow back on.)
+| Place | Mood |
+|---|---|
+| Empty space | `BASELINE`, no grade (user, 2026-12-09): AgX 1.1, contrast 1.12, saturation 0.85, glow 0.6 |
+| Sol | hot orange, bleached, strong glow |
+| Mercury | glaring, hard contrast, colours burnt out |
+| Venus | sulphur yellow, soft |
+| Earth; Moon | cold blue-grey; no colour, hard |
+| Mars, its moons | rust and dust |
+| Vesta; Ceres; Psyche | pale and dry; dirty green; dark bronze |
+| Jupiter, Ganymede, Callisto; Io; Europa | warm orange, amber bloom; sulphur; ice |
+| Saturn, Rhea; Titan | pale gold, soft; thick orange haze |
+| Uranus, its moons | cold sea green, flat |
+| Neptune; Triton | dark deep blue; violet |
+
+The F2 key and `--post` that switched between two presets are gone (2026-12-26, user), and `CameraGrade`, which showed their name.
 
 ## Shadows: sharper, still softened (2026-12-09, user: "make shadows as sharp as possible")
 The sun's shadows were soft and washed out: one 4096 shadow map stretched over 4 km, softened by

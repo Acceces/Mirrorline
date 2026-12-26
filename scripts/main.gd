@@ -19,7 +19,6 @@ extends Node
 ##   --autopilot          the player ship is flown by the AI (unattended tests)
 ##   --autopilot-pilot=ID with --autopilot: the pilot profile flying the player (default average;
 ##                        test_kiter holds 28-34 km, AI range tests)
-##   --post=N             start with post-processing preset N (0 Baseline, 1 Jupiter; F2 cycles)
 ##   --gear=a,b,c,d       fit this gear in slot order (docs/abilities.md)
 ##   --engine=ID          fit this engine module (torch / vector / coldgas; docs/modules.md)
 ##   --modules=a,b        fit these modules (any group, e.g. vector,dc_patch; docs/modules.md)
@@ -58,6 +57,8 @@ var run: RunState
 
 func _ready() -> void:
 	_parse_args()
+	if DisplayServer.get_name() != "headless":
+		add_child(ShaderWarmth.new())
 	var theme := UiStyle.theme()
 	get_tree().root.theme = theme
 	var tooltips := TooltipView.new()
@@ -69,8 +70,6 @@ func _ready() -> void:
 	config = SkirmishMenu.test_config() if (_args.has("autostart") or _args.has("duel")) else SkirmishMenu.default_config()
 	if _args.has("seed"):
 		config["seed"] = int(_args["seed"])
-	if _args.has("post"):
-		PostFx.index = clampi(int(_args["post"]), 0, PostFx.PRESETS.size() - 1)
 	if _args.has("gear"):
 		# --gear=a,b,c,d: the gear in slot order (open gear slots since 2026-12-23; --cells and
 		# --boosters went with the categories).

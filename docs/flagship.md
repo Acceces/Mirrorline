@@ -19,12 +19,23 @@ isn't drawn while it is open. Closed by the FLAGSHIP button, Esc, right click or
 - Not here because not built: upgrades, fabrication, pilots, more ships. They get tabs when they exist.
 
 ## Model
-About 420 m, nose at -Z, primitives merged into one mesh per material when the screen is first opened (about 0.1 s), then
-kept. Front to back: the **sail** folded round its mast (combat ships have none; it is folded outside a transfer), the
-**command** section with the bridge, the **habitat** ring (a node of its own, turns), the **hangar** block round the
-spine, open at the sides, with the run's real combat ship model in the starboard cradle, propellant tanks, four
-**radiators** in a cross, the shadow shield and the **drive**'s three bells. Point defence turrets and thruster blocks are
-only shapes. `FlagshipModel.PARTS` holds what the screen points at. On the map the flagship stays a dart of flakes.
+Re-modelled 2026-12-26 (user: a blockier style after reference pictures of angular, plated warships, and the size: about 23 times the
+length of the Harrow). 1400 m, nose at -Z; the Harrow is 61 m. Angular blocks with cut edges, layered plates that stand off the hull,
+dark gaps between the sections, dull orange bands as the only paint. Front to back:
+- **Prow** with the **sail**: the mirrors folded into a stack of sheets between four armoured jaws, their edges showing in
+  the gaps (combat ships have none; it is folded outside a transfer).
+- **Command** block, broader than the prow, the bridge stepped up on top.
+- **Habitat** drum: a belt of sixteen cabins (a node of its own, turns).
+- **Main hull** with the **hangar**: five bays a side, two of them open; the run's real combat ship model sits in
+  the third on the starboard side. A keel pod underneath.
+- Four cased propellant tanks in a narrower waist, with four **radiators** in a flat X.
+- **Drive** block with four engines in armoured shrouds.
+
+`FlagshipModel`: `_block` (a block with cut edges through several cross-sections), `_slab` (a plate from an outline), merged into one
+mesh per material; windows, vents and clutter (`_bit`, `_windows`, `_scatter`, `_clutter`) as one MultiMesh per material. Built
+at the start by `ShaderWarmth` (about 0.2 s, 57 000 triangles) and copied; the screen itself is built with the map, so the button only shows it (`sky.md` "Compiling"). Point defence turrets and thruster
+blocks are only shapes. `PARTS` holds what the screen points at. The view's shadow slices follow the camera to cover just the ship
+(`FlagshipView._process`). On the map the flagship stays a dart of flakes.
 
 ## Data (`RunState`)
 - `flagship_integrity`: its own Integrity, a share; nothing damages it yet.

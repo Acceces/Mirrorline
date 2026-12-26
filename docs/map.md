@@ -127,17 +127,29 @@ positions), `MapView` (the view), `MapModels`, `shaders/planet.gdshader`.
 - **Travel inside a region** takes the real distance at 0.5 g plus an hour (Earth to the Moon ~6 h; 1g until 2026-12-24, user). It is
   watched in the close-up when both ends circle the same body, else in the overview, and ends in the
   close-up of where the flagship arrives.
+- **Movement** (2026-12-26, user: "add more movement to the map"): while the clock stands still, only things without a place in
+  the game move. The swarm, the belt's rocks and Mercury's debris go round (`map_orbit.gdshaderinc`, paces in `MapView`:
+  `CHART_*_PACE`, `SWARM_PACE`, `RING_PACE`, `ROCKS_PACE`), the inner ones ahead of the outer; how far ahead swings to and fro, or the
+  clumps would wind into even rings. Rocks tumble, mirrors and debris glint now and then, the haze goes along, the fog past
+  Neptune churns, the bands of light turn. Clouds go round and change (`WEATHER`; gas giants band by band). On Sol the grain boils,
+  loops rise, stream and break away, regions flare, streamers sway. Clouds and Sol are part of the region's backdrop, so
+  that is drawn again 12 or 20 times a second (`MapView._stir`; 4 and 8 ms each at 2560x1440, RTX 3070). Planets, moons and the
+  date still only move with the clock.
 - **Look** (user's reference pictures, 2026-12-24): a small hard Sol in warm dust, fine rings of points; detailed planets with
   glowing air, **lit from where Sol really is** on the system chart (user; it was always the top
   right), drawn again as the planet moves round it (`MapView._aim_sun`). Its strength falls with the region's
   distance (user; `SolarMap.sunlight`, distance^-0.45: Mercury 1.5, Earth 1, Jupiter 0.5, Neptune
   0.2; real inverse-square light would leave the outer regions black). Night sides
-  and shadows are pitch black, no fill light (user). Each picture's backdrop is **rendered once** into a
+  and shadows are pitch black, no fill light (user). Each picture's backdrop is **rendered** (once, but for moving clouds and Sol, see "Movement") into a
   texture (again on a window resize), affordable because the view never moves:
   `shaders/map_system.gdshader` (space, Sol's glow, stars), `shaders/map_fog.gdshader` and `shaders/map_region.gdshader` (craters,
   terrain and clouds, bands, Saturn's rings, air; its surface code in `map_world.gdshaderinc`, shared with `sky.md`), noise in `map_noise.gdshaderinc`, shown by
   `map_backdrop.gdshader`; `map_cutout.gdshader` puts the region's planet on a real sphere, so
   orbits, moons and ships pass behind it.
+- **Sol's face** (2026-12-26, user: the old one "looks weird", like a dry planet) follows solar telescope pictures in orange light, in
+  `shaders/map_sun.gdshaderinc`, shared with `sky.md`: boiling cells in a brighter network with no large patches; active regions in two
+  belts, each with sunspots at two poles and bright threads along the field lines between them; a few long dark filaments; a
+  darker, redder edge with a fringe of flames and loops; a corona of a few broad streamers. On the map it is tinted to match the sky's orange.
 - **The system chart's surroundings** (user, 2026-12-24: five ideas, "combine all 5", in place of
   lit dust clouds, which looked like any space game), all from the lore, in this order of weight:
   1. **Cascade debris** past Neptune: ~30,000 glinting flakes and some broken panels in torn arcs,
@@ -383,11 +395,11 @@ repairs take; the hunter fleet's speed; how reserves scale with location and dif
 - Whether transfer cost uses real orbital mechanics (Hohmann-ish windows) or a simplified distance cost.
 - ~~Run length target~~: long, several hours (2026-12-13).
 
-## Battle environments (idea, user 2026-12-09)
+## Battle environments (user 2026-12-09, built 2026-12-26)
 Locations will put fights in different surroundings: close to Sol, around Jupiter, around
 Earth, empty space, and so on. Each environment brings its own **post-processing grade**, so the
 place reads at a glance: Jupiter orange, Earth blue, near Sol hot and bleached; empty space
-keeps the Baseline grade (`visual_style.md`, "Post-processing presets").
+keeps the Baseline grade (`visual_style.md` "Moods").
 
 Setting for the map (`lore.md`): travel runs on beamed transfers from the Swarm's networks (a
 service, paid per transfer; 0.5 g, the system days to three weeks apart; the flagship carries the sail, its sortie

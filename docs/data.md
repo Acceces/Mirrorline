@@ -55,6 +55,14 @@ Added 2026-12-06:
 | `cell` | plating panel size in metres (default 1.8) |
 | `shape: "text"` | hull marking (Label3D): `text`, `size.x` = letter height (m), `color`, `pos`, `rot` |
 
+Angular shapes, 2026-12-26 (`HullShapes`, shared with the flagship's model):
+| `shape` | Keys |
+|---|---|
+| `"block"` | `rings`: cross-sections `[z, half width, half height, cut, y, x]` in the ship's own coordinates; no `pos` |
+| `"slab"` | a bevelled plate: `outline` (x along the ship, y across), `thick`, `cut`, `pos`, `out` (the way it faces) |
+| `"grid"` | rows of boxes on a face: `size`, `count`, `pitch` (along, across), `pos`, `out` |
+| `"clutter"` | machinery strewn over a face: `area`, `count`, `grain` (m), `seed`, `pos`, `out` |
+
 Every plain part (not `emit`, `radiator`, `metal` or `hazard`) uses the **panelled plating** shader
 (`shaders/hull_panels.gdshader`, `Fx.panel_material`): triplanar staggered plates in the part's own
 coordinates with seams, per-plate tone and roughness variation, some plates split into access panels,

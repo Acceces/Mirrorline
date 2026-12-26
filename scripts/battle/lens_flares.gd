@@ -70,8 +70,8 @@ func _process(delta: float) -> void:
 	var vs := _canvas.size
 	var center := vs * 0.5
 
-	# Sun: on screen and not behind a hull.
-	if battle.sun:
+	# Sun: on screen and not behind a hull. Not at Sol, where it fills the view as a world of its own.
+	if battle.sun and not (battle.place_sky and battle.place_sky.sky["region"] == "sun"):
 		var dir := battle.sun.global_basis.z.normalized()
 		var world := cam.global_position + dir * 50000.0
 		var on_screen := not cam.is_position_behind(world)

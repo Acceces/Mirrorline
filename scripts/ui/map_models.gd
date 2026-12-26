@@ -145,11 +145,19 @@ static func flakes(n: int, r0: float, r1: float, thick: float, size: Vector2, co
 		mm.set_instance_color(i, Color(col.r * bright, col.g * bright, col.b * bright))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	var mat := flat(Color.WHITE)
-	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/map_flake.gdshader")
 	mi.material_override = mat
 	return mi
+
+
+## Sets what circles a world or Sol going round (map_orbit.gdshaderinc): `pace` radians a second at the distance
+## `at`; the haze among it goes along.
+static func circle(node: GeometryInstance3D, pace: float, at := 1.0, pole := Vector3.UP) -> void:
+	var mat := node.material_override as ShaderMaterial
+	mat.set_shader_parameter("pace", pace)
+	mat.set_shader_parameter("pace_r", at)
+	mat.set_shader_parameter("pole", pole)
 
 
 ## An orbit's plane tipped by about `lean` radians about a random line through the middle.
@@ -474,7 +482,7 @@ static func _thickness(mm: MultiMesh, reach: float) -> Texture2D:
 
 
 ## Rocks drifting over a disc of radius `r`: the belt from inside, round a world of radius `clear`.
-static func rocks(n: int, r: float, clear: float, rng: RandomNumberGenerator) -> MultiMeshInstance3D:
+static func rocks(n: int, r: float, clear: float, rng: RandomNumberGenerator, fine := 0.05) -> MultiMeshInstance3D:
 	var list: Array = []
 	for i in n:
 		var a := rng.randf() * TAU
@@ -484,7 +492,7 @@ static func rocks(n: int, r: float, clear: float, rng: RandomNumberGenerator) ->
 	var mat := _stone()
 	mat.set_shader_parameter("body_r", clear)
 	mat.set_shader_parameter("shade", 0.13)
-	return _stones(_rock_meshes(list, 0.05, rng), mat)
+	return _stones(_rock_meshes(list, fine, rng), mat)
 
 
 const ROCK_SHAPES := 5

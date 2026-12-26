@@ -4,7 +4,7 @@ extends Control
 ## turning) at three depths: the solar system from above, its orbits to scale, in two views the mouse
 ## wheel zooms between (the inner system out to the belt, and the outer one); a region's overview, its planet and moons to true scale; and a close-up of
 ## each of those bodies with what circles it. Click to go in, Esc or right-click to go back out.
-## Each picture is a backdrop rendered once in detail (map_system / map_region.gdshader) with 3D models
+## Each picture is a backdrop rendered in detail (map_system / map_region.gdshader) with 3D models
 ## over it. The flagship travels between places and transfers between regions while the clock runs
 ## and everything orbits. Fixed to the screen there is only a ribbon (the button to
 ## the flagship's screen, FlagshipView; credits and standing; the pursuing fleet) and, under it, what the
@@ -25,6 +25,21 @@ const REGION_HALF := 5.0
 const REGION_DROP := 0.5
 ## Ships and stations (MapModels) next to orbits drawn to scale: marks, far larger than life.
 const MARK_SCALE := 0.55
+## What goes round by itself while the clock stands still (2026-12-26, user: "more movement"), radians a second: the
+## swarm, the belt and Mercury's debris on the system chart, and in their own pictures.
+const CHART_SWARM_PACE := 0.05
+const CHART_BELT_PACE := 0.012
+const CHART_RING_PACE := 0.16
+const SWARM_PACE := 0.016
+const RING_PACE := 0.035
+const ROCKS_PACE := 0.006
+## How fast clouds go round their world, radians a second, and how often a picture with moving clouds or Sol is
+## drawn again (seconds).
+const WEATHER := 0.012
+const CLOUD_STEP := 1.0 / 12.0
+const SOL_STEP := 1.0 / 20.0
+## The surfaces with clouds (SolarMap "look").
+const CLOUDY := [1, 2, 3, 4]
 ## Light of the faint fog among the belt's rocks and the swarm's mirrors (linear).
 const BELT_FOG_NEAR := Color(0.110, 0.080, 0.058)
 const BELT_FOG := Color(0.040, 0.050, 0.058)
@@ -126,6 +141,9 @@ var _body := ""
 var _dive: Dictionary = {}
 var _scale := 1.0                # chart units per km in the picture shown
 var _shown_turn := 0.0           # how far that body had turned when last drawn
+var _cloudy := false             # it has clouds
+var _weather := 0.0              # how far they have gone round, radians
+var _stirred := 0.0              # seconds since the picture was last drawn for them
 var _rough := false              # drawn at one sample a pixel, to be drawn again at rest
 var _centre_r := 1.0             # the drawn radius of the body in its middle
 ## 0 the system, 1 inside _view, and where it is heading.
@@ -149,7 +167,7 @@ var _travel_to := ""
 
 var _ribbon: Control
 var _ship_button: Button
-var _ship_view: FlagshipView      # built when first opened, then kept
+var _ship_view: FlagshipView
 var _ship_open := false
 var _hurry := false              # a click hurries the transfer under way
 var _confirm: Control
@@ -202,6 +220,7 @@ func _ready() -> void:
 	chase.offset_bottom = PURSUIT_BAR.y * 0.5
 	chase.tooltip_text = Tooltips.compose("Time until the pursuing fleet arrives.", [], ["Starts over in every region"])
 	_ribbon.add_child(chase)
+	_build_ship_view()
 
 
 # ------------------------------------------------------------------ the 3D scene
@@ -263,7 +282,7 @@ func _build_world() -> void:
 		_viewport.add_child(c)
 	_cam_region.look_at_from_position(Vector3(0, sin(PITCH), cos(PITCH)) * REGION_HALF / half, Vector3.ZERO)
 	_cam_region.v_offset = -REGION_DROP
-	_backdrops = [_add_backdrop("map_system"), _add_backdrop("map_region"), _add_backdrop("map_system"), _add_backdrop("map_fog")]
+	_backdrops = [_add_backdrop("map_system"), _add_world_backdrop(), _add_backdrop("map_system"), _add_backdrop("map_fog")]
 	(_backdrops[3]["view"] as SubViewport).transparent_bg = true
 	_sky = _add_sky(_system_root, _backdrops[0]["view"])
 	_sky.set_shader_parameter("tex2", (_backdrops[2]["view"] as SubViewport).get_texture())
@@ -283,7 +302,8 @@ func _build_world() -> void:
 	_planet.material_override = cut
 	_planet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_region_root.add_child(_planet)
-	_backdrops[1]["mat"].set_shader_parameter("plane_n", _cam_region.basis.inverse() * Vector3.UP)
+	for m: ShaderMaterial in _backdrops[1]["mats"]:
+		m.set_shader_parameter("plane_n", _cam_region.basis.inverse() * Vector3.UP)
 	for kc: Array in [[0, 0.0, 1.0], [2, 1.0, 6.0], [3, 0.0, 1.0]]:
 		_aim_system(kc[1])
 		var m: ShaderMaterial = _backdrops[kc[0]]["mat"]
@@ -304,8 +324,11 @@ func _build_world() -> void:
 	# The swarm: hundreds of mirror networks round the Sun, in uneven patches (docs/lore.md).
 	var mirrors := MapModels.flakes(3600, 0.34, 0.72, 0.03, Vector2(0.006, 0.02), Color(1.5, 1.1, 0.75), rng, 90)
 	_system_root.add_child(mirrors)
+	MapModels.circle(mirrors, CHART_SWARM_PACE, 0.5)
 	var haze_at := float(run.seed % 83) * 1.9
-	_system_root.add_child(MapModels.haze(mirrors.multimesh, 0.95, 4.0, 0.45, SWARM_FOG, SWARM_FOG, haze_at, "chart swarm %d" % run.seed))
+	var glow := MapModels.haze(mirrors.multimesh, 0.95, 4.0, 0.45, SWARM_FOG, SWARM_FOG, haze_at, "chart swarm %d" % run.seed)
+	MapModels.circle(glow, CHART_SWARM_PACE)
+	_system_root.add_child(glow)
 	for r: Dictionary in SolarMap.REGIONS:
 		if r["id"] == "sun":
 			_bodies["sun"] = MapModels.sun(SUN_MARK)
@@ -315,7 +338,10 @@ func _build_world() -> void:
 		if r["id"] == "belt":
 			var belt := MapModels.belt(13000, 1.75 * SolarMap.AU_UNITS, 2.75 * SolarMap.AU_UNITS, 4.5 * SolarMap.AU_UNITS, run.seed)
 			_system_root.add_child(belt)
-			_system_root.add_child(MapModels.haze(belt.multimesh, 4.7 * SolarMap.AU_UNITS, 0.32, 0.5, BELT_FOG_NEAR, BELT_FOG, haze_at, "belt %d" % run.seed))
+			MapModels.circle(belt, CHART_BELT_PACE, 2.75 * SolarMap.AU_UNITS)
+			var mist := MapModels.haze(belt.multimesh, 4.7 * SolarMap.AU_UNITS, 0.32, 0.5, BELT_FOG_NEAR, BELT_FOG, haze_at, "belt %d" % run.seed)
+			MapModels.circle(mist, CHART_BELT_PACE)
+			_system_root.add_child(mist)
 		var holder := Node3D.new()
 		var look := int(r["look"])
 		var b := MapModels.body(0 if look == 5 else look, r["a"], r["b"], _mark(r), rng.randf() * 40.0, 0.0 if look == 0 else 0.9)
@@ -331,6 +357,7 @@ func _build_world() -> void:
 			holder.add_child(rg)
 		if r["id"] == "mercury":
 			_ring = MapModels.debris_ring(700, _mark(r), Vector2(0.004, 0.010), "chart ring %d" % run.seed)
+			MapModels.circle(_ring, CHART_RING_PACE, _mark(r) * 1.6)
 			holder.add_child(_ring)
 		if r["id"] in SolarMap.BELT:
 			# A faint light behind them, or they are dark specks among the rocks.
@@ -405,6 +432,44 @@ func _add_backdrop(shader: String) -> Dictionary:
 	return {"view": v, "mat": mat}
 
 
+## The region's backdrop: a 3D quad, as only 3D shaders are compiled in the background (ShaderWarmth). Its materials are
+## the worlds' (map_region) and Sol's (map_sol); "mat" is the one in use.
+func _add_world_backdrop() -> Dictionary:
+	var v := world_port()
+	v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(v)
+	var mats: Array[ShaderMaterial] = []
+	for shader: String in WORLD_SHADERS:
+		mats.append(ShaderMaterial.new())
+		mats[-1].shader = load(shader)
+	var quad := screen_quad(mats[0])
+	v.add_child(quad)
+	return {"view": v, "mat": mats[0], "mats": mats, "quad": quad}
+
+
+const WORLD_SHADERS := ["res://shaders/map_region.gdshader", "res://shaders/map_sol.gdshader"]
+
+
+## A viewport that a quad fills with linear light.
+static func world_port() -> SubViewport:
+	var v := SubViewport.new()
+	v.own_world_3d = true
+	v.use_hdr_2d = true
+	v.msaa_3d = Viewport.MSAA_DISABLED
+	v.positional_shadow_atlas_size = 0
+	v.add_child(Camera3D.new())
+	return v
+
+
+static func screen_quad(mat: ShaderMaterial) -> MeshInstance3D:
+	var quad := MeshInstance3D.new()
+	quad.mesh = QuadMesh.new()
+	quad.extra_cull_margin = 16000.0
+	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	quad.material_override = mat
+	return quad
+
+
 ## Shows a backdrop's texture behind everything under `root`.
 func _add_sky(root: Node3D, view: SubViewport) -> ShaderMaterial:
 	var quad := MeshInstance3D.new()
@@ -455,7 +520,10 @@ func _open_region(id: String, body := "") -> void:
 	# The camera sees a ball this near a touch larger than its radius.
 	var far := REGION_HALF / tan(deg_to_rad(FOV * 0.5))
 	var disc := _centre_r / REGION_HALF / sqrt(1.0 - pow(_centre_r / far, 2.0))
-	var m: ShaderMaterial = _backdrops[1]["mat"]
+	var m: ShaderMaterial = _backdrops[1]["mats"][1 if id == "sun" else 0]
+	_backdrops[1]["mat"] = m
+	(_backdrops[1]["quad"] as MeshInstance3D).material_override = m
+	_cloudy = int(b["look"]) in CLOUDY
 	for kv: Array in [["kind", b["look"]], ["col_a", b["a"]], ["col_b", b["b"]], ["seed", rng.randf() * 60.0], ["air", b["air"]],
 			["center", Vector2(0, REGION_DROP / REGION_HALF)], ["radius", disc], ["rings", b["id"] == "saturn"], ["axis_n", _cam_region.basis.inverse() * (SolarMap.lean(r) * Vector3.UP)]]:
 		m.set_shader_parameter(kv[0], kv[1])
@@ -468,20 +536,26 @@ func _open_region(id: String, body := "") -> void:
 	_light.visible = id != "sun"
 	if id == "sun":
 		var swarm := MapModels.flakes(9000, _centre_r * 1.6, SolarMap.OUTER + 0.7, 0.12, Vector2(0.006, 0.019), Color(1.15, 0.78, 0.48), rng, 90)
+		MapModels.circle(swarm, SWARM_PACE, _centre_r * 3.0)
 		_region_root.add_child(swarm)
 		_place_nodes["swarm"] = swarm
 		var mist := MapModels.haze(swarm.multimesh, SolarMap.OUTER + 1.4, 0.6, 0.24, SWARM_FOG, SWARM_FOG * 0.6, rng.randf() * 90.0, "swarm %d" % run.seed)
+		MapModels.circle(mist, SWARM_PACE)
 		_region_root.add_child(mist)
 		_place_nodes["haze"] = mist
 	if id == "mercury":
 		var ring := MapModels.debris_ring(9000, _centre_r, Vector2(0.006, 0.021), "ring %d" % run.seed)
+		ring.basis = SolarMap.lean(r)
+		MapModels.circle(ring, RING_PACE, _centre_r * 1.6, SolarMap.lean(r) * Vector3.UP)
 		_region_root.add_child(ring)
 		_place_nodes["ring"] = ring
 	if id in SolarMap.BELT:
 		var rocks := MapModels.rocks(900, 12.0, _centre_r, rng)
+		MapModels.circle(rocks, ROCKS_PACE, 5.0)
 		_region_root.add_child(rocks)
 		_place_nodes["rocks"] = rocks
 		var mist := MapModels.haze(null, 14.0, 0.22, 0.28, BELT_FOG, BELT_FOG, rng.randf() * 90.0, "")
+		MapModels.circle(mist, ROCKS_PACE)
 		_region_root.add_child(mist)
 		_place_nodes["haze"] = mist
 	for p: Dictionary in run.map.places[id]:
@@ -568,6 +642,20 @@ func _aim_sun() -> void:
 			(ball.material_override as ShaderMaterial).set_shader_parameter("sunlight", bright)
 	# The models' light is lifted a little, or everything seen from above would be in shade.
 	_light.look_at_from_position(dir + Vector3.UP * 0.55, Vector3.ZERO)
+
+
+## The clouds of the world in the middle, and everything on Sol, move while the picture stands still: it is drawn again
+## a few times a second, finely, which is as smooth as every frame at their pace.
+func _stir(delta: float) -> void:
+	if not _still() or not (_cloudy or _view == "sun"):
+		return
+	_stirred += delta
+	_weather += delta * WEATHER
+	if _stirred < (SOL_STEP if _view == "sun" else CLOUD_STEP):
+		return
+	_stirred = 0.0
+	_backdrops[1]["mat"].set_shader_parameter("weather", _weather)
+	_render_backdrop(1)
 
 
 func _process(delta: float) -> void:
@@ -673,17 +761,16 @@ func _place_all(delta: float) -> void:
 		elif p["type"] == "fleet":
 			n.rotation.y = _heading(_along(p))
 	# The swarm turns with the calendar, and a little even while the clock stands still.
-	_spin += delta * 0.006
+	_spin += delta * 0.015
 	_plane.set_shader_parameter("turn", _spin + TAU * run.hours / (24.0 * 25.0))
 	_debris.rotation.y = _spin * 0.12
 	var ringed: Vector3 = (_bodies["mercury"] as Node3D).position
 	(_ring.material_override as ShaderMaterial).set_shader_parameter("centre", ringed)
 	(_ring.material_override as ShaderMaterial).set_shader_parameter("sun_dir", -ringed.normalized())
-	if _place_nodes.has("ring"):
-		(_place_nodes["ring"] as Node3D).basis = SolarMap.lean(SolarMap.region(_view)) * Basis(Vector3.UP, _spin)
 	_place_flagship()
 	if _layer > 0.0:
 		_aim_sun()
+		_stir(delta)
 	var region := _in_region()
 	_system_root.visible = not region
 	_region_root.visible = region
@@ -1054,16 +1141,19 @@ func open_flagship(on: bool) -> void:
 		return
 	_ship_open = on
 	_ship_button.set_pressed_no_signal(on)
-	if on and _ship_view == null:
-		_ship_view = FlagshipView.new()
-		_ship_view.run = run
-		_ship_view.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_ship_view.offset_top = UiStyle.HEADER_HEIGHT
-		_ship_view.close_requested.connect(open_flagship.bind(false))
-		add_child(_ship_view)
-		move_child(_ship_view, _ribbon.get_index())
 	_ship_view.set_open(on)
 	(_views[_live]["port"] as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
+
+
+## Built with the map, closed: on the click it took a quarter of a second (2026-12-26, user: "freezes").
+func _build_ship_view() -> void:
+	_ship_view = FlagshipView.new()
+	_ship_view.run = run
+	_ship_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ship_view.offset_top = UiStyle.HEADER_HEIGHT
+	_ship_view.close_requested.connect(open_flagship.bind(false))
+	add_child(_ship_view)
+	move_child(_ship_view, _ribbon.get_index())
 
 
 ## One picture out: a close-up, its region's overview, the inner system, the outer. False if there is none.

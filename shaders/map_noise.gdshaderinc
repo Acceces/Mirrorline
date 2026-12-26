@@ -82,3 +82,60 @@ vec4 crater_slopes(vec3 p, float density) {
 float craters(vec3 p, float density) {
 	return crater_slopes(p, density).x;
 }
+
+// noise() with its slope along x, y and z.
+vec4 noise_slopes(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	vec3 du = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+	float a = hash(i);
+	float b = hash(i + vec3(1, 0, 0));
+	float c = hash(i + vec3(0, 1, 0));
+	float d = hash(i + vec3(1, 1, 0));
+	float e = hash(i + vec3(0, 0, 1));
+	float g = hash(i + vec3(1, 0, 1));
+	float h = hash(i + vec3(0, 1, 1));
+	float k = hash(i + vec3(1, 1, 1));
+	float xy = a - b - c + d;
+	float yz = a - c - e + h;
+	float zx = a - b - e + g;
+	float xyz = -a + b + c - d + e - g - h + k;
+	return vec4(a + (b - a) * u.x + (c - a) * u.y + (e - a) * u.z + xy * u.x * u.y + yz * u.y * u.z + zx * u.z * u.x + xyz * u.x * u.y * u.z,
+		du * vec3((b - a) + xy * u.y + zx * u.z + xyz * u.y * u.z, (c - a) + yz * u.z + xy * u.x + xyz * u.z * u.x, (e - a) + zx * u.x + yz * u.y + xyz * u.x * u.y));
+}
+
+// Detail finer than fbm's, equally strong at every size, from `from` waves a radius down to what a pixel of
+// `grain` radii can show: x about -1 to 1, yzw its slope as if every size were as steep. `keep`: how much of each
+// size's strength the next one has.
+vec4 fine_detail(vec3 p, float from, float keep, float grain) {
+	vec4 sum = vec4(0.0);
+	float f = from;
+	float a = 1.0;
+	for (int i = 0; i < 9; i++) {
+		float seen = 1.0 - smoothstep(0.22, 0.55, f * grain);
+		if (seen <= 0.0) {
+			break;
+		}
+		vec4 n = noise_slopes(p * f + float(i) * 17.3);
+		sum += vec4(n.x * 2.0 - 1.0, n.yzw) * a * seen;
+		a *= keep;
+		f *= 2.07;
+	}
+	return sum;
+}
+
+// Craters smaller than the map's own, each size as steep: their slope, and how deep in one a point is.
+vec4 fine_craters(vec3 p, float from, float density, float grain) {
+	vec4 sum = vec4(0.0);
+	float f = from;
+	for (int i = 0; i < 4; i++) {
+		float seen = 1.0 - smoothstep(0.08, 0.28, f * grain);
+		if (seen <= 0.0) {
+			break;
+		}
+		sum += crater_slopes(p * f + float(i) * 23.7, density) * seen;
+		f *= 3.1;
+	}
+	return sum;
+}

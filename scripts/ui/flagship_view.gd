@@ -19,23 +19,29 @@ const PITCH := 0.24
 ## The nearest world's edge under the middle of the first view, radians.
 const SKY_LOW := 0.05
 const SOL_ASIDE := 0.62
+## Night begins a little before the edge of a settled world, for its city lights (LocationSky.create).
+const DUSK := -0.10
 const SUN_ENERGY := 2.5
 const SUN_COLOUR := Color(1.0, 0.98, 0.95)
 ## A weak light from beside the camera, so the ship's night side can be made out.
-const FILL := 0.30
+const FILL := 0.45
+## Glow beside a battle's: nothing here is as bright as weapons, and the hull shouldn't bloom.
+const GLOW := 0.75
+## How far from the ship's middle anything casts a shadow (metres).
+const SHADOW := 760.0
 const DRAG := 0.006
 const PICK := 16.0
 ## The middle of the ship, and how much of it a full view frames (metres).
-const MIDDLE := Vector3(0, 0, -15)
-const REACH := 168.0
+const MIDDLE := Vector3(0, 0, -20)
+const REACH := 545.0
 const TABS := ["ship", "hangar", "factions"]
 const TAB_NAMES := {"ship": "Ship", "hangar": "Hangar", "factions": "Factions"}
 const PART_NAMES := {"sail": "Sail", "command": "Command", "habitat": "Habitat", "hangar": "Hangar", "radiators": "Radiators", "drive": "Drive"}
 const PART_TEXTS := {
-	"sail": "Mirrors folded round a mast. Unfolded, they catch a network's beam, which moves the ship between regions at 0.5 G.",
+	"sail": "Mirrors folded into the prow. Unfolded, they catch a network's beam, which moves the ship between regions at 0.5 G.",
 	"command": "Bridge and flight control.",
-	"habitat": "Crew quarters. The ring turns to give weight while the ship coasts.",
-	"hangar": "Holds the combat ships. They launch and land through its open sides.",
+	"habitat": "Crew quarters. The drum turns to give weight while the ship coasts.",
+	"hangar": "Holds the combat ships. They launch and land through the bays in its sides.",
 	"radiators": "Give off the ship's waste heat.",
 	"drive": "Moves the ship inside a region.",
 }
@@ -52,6 +58,7 @@ var _sun: DirectionalLight3D
 var _fill: DirectionalLight3D
 var _sky: ShaderMaterial
 var _place_sky: LocationSky
+var _env: Environment
 var _sky_of := []                # region, place and hour it was made for
 var _ring: Node3D
 var _overlay: Control
@@ -100,6 +107,9 @@ func _ready() -> void:
 	out.offset_bottom = -MARGIN
 	out.pressed.connect(func() -> void: close_requested.emit())
 	refresh()
+	_set_sky()
+	hide()
+	set_process(false)
 
 
 ## The sky where the flagship is (docs/sky.md), made anew when it or the clock has moved. The ship's first view has
@@ -112,7 +122,9 @@ func _set_sky() -> void:
 	if _place_sky:
 		_place_sky.queue_free()
 	var ahead := -_view_dir(YAW, PITCH)
-	_place_sky = LocationSky.create(run.sky(), ahead, _view_dir(YAW - 0.75, 0.6), SKY_LOW, SOL_ASIDE)
+	_place_sky = LocationSky.create(run.sky(), ahead, _view_dir(YAW - 0.75, 0.6), SKY_LOW, SOL_ASIDE, DUSK)
+	PostFx.apply(_env, PostFx.mood(_place_sky.sky))
+	_env.glow_intensity *= GLOW
 	_port.add_child(_place_sky)
 	_sun.light_energy = SUN_ENERGY
 	_sun.light_color = SUN_COLOUR
@@ -124,7 +136,7 @@ static func _view_dir(yaw: float, pitch: float) -> Vector3:
 	return Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
 
 
-## Shown or hidden: a hidden one renders nothing.
+## Shown or hidden: a hidden one renders nothing, and starts hidden.
 func set_open(on: bool) -> void:
 	if on:
 		visible = true
@@ -160,6 +172,7 @@ func _build_stage() -> void:
 	_port = SubViewport.new()
 	_port.own_world_3d = true
 	_port.msaa_3d = Viewport.MSAA_4X
+	_port.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_box.add_child(_port)
 	# Space as in the battles: hard sunlight, almost nothing in the shadows (docs/visual_style.md).
 	var env := Environment.new()
@@ -172,14 +185,7 @@ func _build_stage() -> void:
 	env.ambient_light_color = Color(0.45, 0.52, 0.60)
 	env.ambient_light_energy = 0.10
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.05
-	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.12
-	env.adjustment_saturation = 0.85
-	env.glow_enabled = true
-	env.glow_intensity = 0.45
-	env.glow_hdr_threshold = 1.2
+	_env = env
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_port.add_child(we)
@@ -187,7 +193,6 @@ func _build_stage() -> void:
 	_sun.shadow_enabled = true
 	_sun.shadow_bias = 0.3
 	_sun.shadow_normal_bias = 2.0
-	_sun.directional_shadow_max_distance = 1700.0
 	_port.add_child(_sun)
 	_fill = DirectionalLight3D.new()
 	_fill.light_energy = FILL
@@ -199,8 +204,8 @@ func _build_stage() -> void:
 	_port.add_child(ship)
 	_cam = Camera3D.new()
 	_cam.fov = FOV
-	_cam.near = 1.0
-	_cam.far = 5000.0
+	_cam.near = 4.0
+	_cam.far = 16000.0
 	_port.add_child(_cam)
 	_cam.current = true
 
@@ -225,6 +230,14 @@ func _process(delta: float) -> void:
 	var half := tan(deg_to_rad(FOV * 0.5)) * size.x / maxf(size.y, 1.0)
 	_cam.position = _at + dir * (_reach / (half * 0.62)) * _zoom_now
 	_cam.look_at(_at, Vector3.UP)
+	# The shadows' four slices cover the ship alone, not the empty kilometres before it.
+	var away := _cam.position.distance_to(MIDDLE)
+	var near := maxf(away - SHADOW, 20.0)
+	var far := away + SHADOW
+	_sun.directional_shadow_max_distance = far
+	_sun.directional_shadow_split_1 = near / far
+	_sun.directional_shadow_split_2 = lerpf(near, far, 0.3) / far
+	_sun.directional_shadow_split_3 = lerpf(near, far, 0.62) / far
 	_fill.rotation = Vector3(deg_to_rad(-34.0), PI - yaw + deg_to_rad(-42.0), 0.0)
 	var pixel := deg_to_rad(FOV) / maxf(_port.size.y, 1.0)
 	if pixel != _pixel:

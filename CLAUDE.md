@@ -34,13 +34,13 @@ so the global class cache is rebuilt (otherwise headless runs fail to resolve cl
 | `scripts/run/` | `RunState` (the run: ship, clock, rewards; `docs/run.md`), `SolarMap` (regions, places, travel times; `docs/map.md`) |
 | `scripts/autoload/` | `GameDB` (loads data by id), `Controls` (all input bindings) |
 | `scripts/data/` | Resource classes: `WeaponDef`, `HullDef`, `ModuleDef`, `SkillLevel`, `Personality`, `PilotProfile` |
-| `scripts/battle/` | `Battle` (manager), `Ship`, `Ability`, `Decoy`, `TechView` (replay technical mode), `FightLog` (per-battle log, `docs/fight_log.md`), `WeaponMount`, `Projectile`, `FireControl`, `PlayerController`, `AIController`, `BattleCamera`, `DustField`, `LensFlares`, `CameraGrade`, `ShipModelBuilder`, `WreckCutter` (jagged wreck tears), `Fx` |
-| `scripts/ui/` | `UiStyle` (tokens, theme, draw helpers), `Tooltips` + `TooltipView`, `ConsolePanel`/`ConsoleCard`/`ConsoleSection`, `HudPanel`, `ScreenTransition`, `InfoText`, `BattleHUD`, `TargetingWindow`, `SkirmishMenu`, `MapView` + `MapModels` (the solar map), `FlagshipView` + `FlagshipModel` (the flagship's screen, `docs/flagship.md`), `RewardView`, `RunEndView` |
+| `scripts/battle/` | `Battle` (manager), `Ship`, `Ability`, `Decoy`, `TechView` (replay technical mode), `FightLog` (per-battle log, `docs/fight_log.md`), `WeaponMount`, `Projectile`, `FireControl`, `PlayerController`, `AIController`, `BattleCamera`, `DustField`, `LensFlares`, `PostFx` (the mood of each place), `ShipModelBuilder`, `HullShapes` (angular armour shapes, also the flagship's), `WreckCutter` (jagged wreck tears), `Fx` |
+| `scripts/ui/` | `UiStyle` (tokens, theme, draw helpers), `Tooltips` + `TooltipView`, `ConsolePanel`/`ConsoleCard`/`ConsoleSection`, `HudPanel`, `ScreenTransition`, `InfoText`, `BattleHUD`, `TargetingWindow`, `SkirmishMenu`, `MapView` + `MapModels` (the solar map), `FlagshipView` + `FlagshipModel` (the flagship's screen, `docs/flagship.md`), `RewardView`, `RunEndView`, `ShaderWarmth` (compiles the large shaders in the background from the start, `docs/sky.md` "Compiling") |
 | `assets/fonts/` | Quantico (SIL OFL), the project font |
 | `assets/map/` | Real ground of Earth, the Moon and Mars for the map, built by `tools/planet_maps.py` (`CREDITS.md` there) |
 | `shaders/starfield.gdshader` | Procedural sky |
 | `shaders/sky_*.gdshader` | The sky at a place on the map, with `scripts/ui/location_sky.gd` (`LocationSky`), in battle and on the flagship screen (`docs/sky.md`) |
-| `shaders/planet.gdshader`, `map_*.gdshader` | The map: small planets and moons, and its backdrops rendered once (`docs/map.md` "Look") |
+| `shaders/planet.gdshader`, `map_*.gdshader` | The map: small planets and moons, and its backdrops (`docs/map.md` "Look") |
 | `data/weapons|hulls|modules|skills|personalities|pilots/*.tres` | All tunable content |
 | `docs/` | Feature documentation (index: `docs/README.md`) |
 

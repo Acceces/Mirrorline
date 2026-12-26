@@ -8,5 +8,8 @@ render_mode unshaded, blend_disabled;
 void fragment() {
 	float lon = (UV.x - 0.5) * TAU;
 	float down = UV.y * PI;
-	COLOR = vec4(lump(vec3(sin(lon) * sin(down), cos(down), cos(lon) * sin(down))), 0.0, 0.0, 1.0);
+	float h = lump(vec3(sin(lon) * sin(down), cos(down), cos(lon) * sin(down)), false);
+	// The picture keeps 16 bits: what they lose goes into green.
+	float coarse = unpackHalf2x16(packHalf2x16(vec2(h, 0.0))).x;
+	COLOR = vec4(coarse, h - coarse, 0.0, 1.0);
 }

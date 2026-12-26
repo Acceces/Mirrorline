@@ -100,6 +100,10 @@ not make the text swim) and is clamped so both columns stay on screen.
 Status colours: READY green; FIRING / PD ENGAGING / CHARGING accent; CYCLING / RELOAD amber;
 NO ARC / OUT OF RANGE / NO TARGET / LOW ODDS faint; OVERHEAT / EMPTY red.
 
+**Dark ground behind the readouts** (2026-12-26, user): when Sol's face or a world's lit side is behind the ring's halves or the
+range row, a dark panel fades in there, as strong as the sky is bright (`BattleHUD._update_backing`, `LocationSky.brightness`), up
+to 78 %. Before the dark sky there is none.
+
 ## World markers
 | Marker | Meaning |
 |---|---|

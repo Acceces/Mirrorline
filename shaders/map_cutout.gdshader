@@ -8,7 +8,7 @@ uniform sampler2D tex : filter_linear;
 
 void vertex() {
 	vec3 u = normalize(VERTEX);
-	VERTEX = u * axes * (1.0 + lump(u));
+	VERTEX = u * axes * (1.0 + lump(u, false));
 }
 
 void fragment() {

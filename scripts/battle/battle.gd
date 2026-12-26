@@ -63,8 +63,6 @@ var _sky_mat: ShaderMaterial
 ## Shared short-lived sparks (flares shed into it; Fx.SparkPool).
 var spark_pool: Fx.SparkPool
 var _sky_px := 0.0
-## Shows the post-processing preset name on F2 (world_env carries the PostFx grade).
-var grade: CameraGrade
 ## `finished` was emitted (leaving for the menu): ignore further Enter presses while the
 ## screen transition plays.
 var _left := false
@@ -215,9 +213,7 @@ func _ready() -> void:
 	flares = LensFlares.new()
 	flares.battle = self
 	add_child(flares)
-	grade = CameraGrade.new()
-	add_child(grade)
-	PostFx.apply(world_env)
+	_apply_post()
 	audio = BattleAudio.new()
 	audio.battle = self
 	add_child(audio)
@@ -587,15 +583,6 @@ func _sim_step(dt: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Post-processing preset (experiment, 2026-12-09): F2 next, Shift+F2 previous.
-	if event.is_action_pressed("post_fx"):
-		var shift := event is InputEventKey and (event as InputEventKey).shift_pressed
-		var p := PostFx.cycle(-1 if shift else 1)
-		PostFx.apply(world_env)
-		if grade:
-			grade.show_name("POST  %d / %d   %s" % [PostFx.index + 1, PostFx.PRESETS.size(), String(p["name"]).to_upper()])
-		get_viewport().set_input_as_handled()
-		return
 	if replay:
 		_replay_input(event)
 		return
@@ -810,6 +797,11 @@ func _build_environment() -> void:
 const SKY_LOW := 0.003
 ## At Sol the ships are lit from the side: ahead they would be dark shapes before it.
 const SOL_ASIDE := 1.7
+## Sol just up at the edge of a settled world: the lens sees only a strip there, which has to hold both the lit
+## ground and the city lights.
+const SKY_DUSK := 0.02
+## At Sol only things brighter than its face glow: its whole disc glowing washed out its spots.
+const GLOW_FROM_AT_SOL := 3.0
 
 
 ## The sky of the place the battle is fought at (docs/sky.md), Sol as near its usual side as the place allows.
@@ -817,9 +809,16 @@ func _build_place_sky() -> void:
 	var ahead := Vector3.FORWARD
 	if player.target:
 		ahead = player.target.global_position - player.global_position
-	place_sky = LocationSky.create(config["sky"], ahead, sun.basis.z, SKY_LOW, SOL_ASIDE)
+	place_sky = LocationSky.create(config["sky"], ahead, sun.basis.z, SKY_LOW, SOL_ASIDE, SKY_DUSK)
 	add_child(place_sky)
 	place_sky.light_with(sun, _sky_mat)
+
+
+## The mood of the place.
+func _apply_post() -> void:
+	PostFx.apply(world_env, PostFx.mood(config.get("sky", {})))
+	if place_sky and place_sky.sky["region"] == "sun":
+		world_env.glow_hdr_threshold = maxf(world_env.glow_hdr_threshold, GLOW_FROM_AT_SOL)
 
 
 ## Shadow detail where the watched ship is (2026-12-09, user: shadows flickered): the lock camera
