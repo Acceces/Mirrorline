@@ -62,6 +62,10 @@ var _fc_offset := Vector3.ZERO
 var _fc_yaw := 0.0
 var _fc_pitch := 0.0
 var _fc_alive := -1
+## How far it has been flown since it was entered, and the same eased, for the sky's parallax (LocationSky.set_viewpoint).
+var _fc_flown := Vector3.ZERO
+var freecam_moved := Vector3.ZERO
+const PARALLAX_RATE := 5.0
 
 
 func _ready() -> void:
@@ -89,6 +93,8 @@ func set_freecam(on: bool) -> void:
 	if on == freecam:
 		return
 	freecam = on
+	_fc_flown = Vector3.ZERO
+	freecam_moved = Vector3.ZERO
 	if on:
 		_fc_alive = _alive_count()
 		_frame_fight()
@@ -184,6 +190,8 @@ func _update_freecam(dt: float) -> void:
 		_fc_offset = global_position - _fight_centre()
 		_fc_alive = n
 	_fc_offset += move.limit_length(1.0) * speed * dt
+	_fc_flown += move.limit_length(1.0) * speed * dt
+	freecam_moved = freecam_moved.lerp(_fc_flown, 1.0 - exp(-PARALLAX_RATE * dt))
 	global_position = _fight_centre() + _fc_offset
 	global_basis = b
 	fov = lerpf(fov, freecam_fov, 1.0 - exp(-FOV_RATE * dt)) if dt > 0.0 else fov

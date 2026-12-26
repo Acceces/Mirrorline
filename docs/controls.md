@@ -83,7 +83,7 @@ The three ability keys can be changed in the loadout menu: each ability slot has
 ## Map (a run, `map.md`)
 | Input | Action |
 |---|---|
-| FLAGSHIP (ribbon) | Open or close the flagship's screen (`flagship.md`). In it: drag turns the ship, wheel zooms, click a part to look at it, right click / Esc closes |
+| FLAGSHIP (ribbon) | Open or close the flagship's screen (`flagship.md`). In it: click a module, on the ship or in the list, to look at it; right click / Esc goes back to the whole ship, then closes |
 | Left click | Open a region, a planet or moon; select a place |
 | Mouse wheel | Up: from the outer system to the inner, then to Sol; in a region, to the close-up of the moon under the mouse, else of its planet. Down: one picture back out, from close-ups and regions too. One step per turn of the wheel; a turn made during a zoom follows it |
 | Right click / Esc | One picture back out, from the inner system to the outer too (Esc on the outer system: abandon the run, asks first) |

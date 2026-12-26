@@ -1,6 +1,6 @@
 """Generates the Harrow's model_parts (data/hulls/harrow.tres). Run: python3 tools/harrow_model.py
 Forward is -Z, up +Y, metres. Hardpoints (unchanged): spinal (0,-0.8,-30), dorsal turret (0,4.6,-7),
-ventral turret (0,-4,3), cells (0,4,6); drive nozzle (0,0,26). See docs/ships.md "Harrow model".
+ventral turret (0,-4,3), cells (0,4.2,8.5), 4 x 4; drive nozzle (0,0,26). See docs/ships.md "Harrow model".
 Since 2026-12-26 in the flagship's style (scripts/ui/flagship_model.gd): stepped blocks with cut edges, layered plates
 standing off them, dark gaps between the sections, thin orange bands."""
 import re
@@ -12,7 +12,6 @@ PIT = (0.1, 0.105, 0.115)
 BELL = (0.3, 0.31, 0.33)
 BAND = (0.72, 0.4, 0.1)
 ORANGE = (0.95, 0.42, 0.1)
-COOL = (0.5, 0.9, 1.0)
 UP, DOWN = (0, 1, 0), (0, -1, 0)
 parts = []
 
@@ -51,10 +50,7 @@ hoop(-14.3, 0.26, 4.25, 3.45, 1.33, 0.1, BAND)
 block([[-22.6, 1.4, 0.25, 0.2, 3.4], [-21.0, 2.2, 0.6, 0.35, 3.65], [-15.0, 2.3, 0.65, 0.35, 3.7], [-14.0, 1.7, 0.3, 0.2, 3.5]], MID)
 block([[-20.6, 0.9, 0.2, 0.15, 4.25], [-19.6, 1.35, 0.4, 0.25, 4.45], [-16.0, 1.4, 0.4, 0.25, 4.45], [-15.2, 1.0, 0.2, 0.15, 4.3]], HULL, cell=1.2)
 block([[-18.9, 0.8, 0.28, 0.14, 5.05], [-16.7, 0.9, 0.28, 0.14, 5.05]], DARK, cell=0.8)
-grid((0.06, 0.24, 0.18), (1, 5), (1, 0.29), (0, 5.08, -18.92), UP, COOL, emit=2.0)
 for s in (1, -1):
-    grid((0.22, 0.16, 0.05), (6, 1), (0.32, 1), (0.87 * s, 5.08, -17.8), (s, 0, 0), COOL, emit=1.4)
-    grid((0.18, 0.1, 0.05), (9, 2), (0.36, 0.26), (2.27 * s, 3.72, -18.4), (s, 0, 0), COOL, emit=1.0)
     slab([(-4.4, -0.8), (-3.2, -2.1), (3.2, -2.1), (4.0, -1.1), (4.0, 1.2), (3.0, 2.0), (-3.4, 2.0), (-4.4, 0.9)], 0.7, 0.3, (4.0 * s, 0.05, -18.2), (s, 0, 0), MID)
     slab([(-2.8, -0.5), (-2.0, -1.4), (2.2, -1.4), (2.2, 0.5), (1.4, 1.2), (-2.8, 1.2)], 0.4, 0.18, (4.65 * s, -0.1, -18.4), (s, 0, 0), HULL, cell=1.2)
     box((0.08, 0.2, 2.8), (5.05 * s, 0.55, -18.6), BAND)

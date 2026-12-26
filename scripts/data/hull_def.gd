@@ -33,7 +33,8 @@ extends Resource
 
 @export_group("Layout")
 ## Array of Dictionaries: {id, size ("S"/"M"/"L"/"XL", see WeaponDef.fits), type (mount geometry:
-## "spinal" = along the nose, "turret" = arc around axis, "launcher" = cells), pos, axis, arc, group}
+## "spinal" = along the nose, "turret" = arc around axis, "launcher" = cells), pos, axis, arc, group}.
+## Launchers also have `cells` (Vector2i, across and along) and `pitch` (Vector2, metres between them); `pos` is their middle.
 @export var hardpoints: Array = []
 ## hardpoint id -> weapon id
 @export var default_loadout: Dictionary = {}

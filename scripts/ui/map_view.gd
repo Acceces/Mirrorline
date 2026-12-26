@@ -1130,7 +1130,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _confirm != null:
 		_close_confirm()
 	elif _ship_open:
-		open_flagship(false)
+		if not _ship_view.go_back():
+			open_flagship(false)
 	elif not go_back() and not busy():
 		_ask_leave()
 

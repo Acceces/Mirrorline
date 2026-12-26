@@ -435,8 +435,7 @@ func _tick_salvo(dt: float) -> void:
 	var tgt: Object = engaged_target
 	if tgt == null:
 		tgt = ship.target
-	var dir := (axis() + FireControl.random_unit() * 0.25).normalized()
-	var mp := ship.battle.spawn_projectile(def, ship, muzzle(), ship.velocity + dir * def.missile_launch_speed, tgt)
+	var mp := ship.battle.launch_from_cell(def, ship, tgt, 0.12)
 	if tgt is Projectile:
 		(tgt as Projectile).pd_claims += 1
 	if not is_stream():

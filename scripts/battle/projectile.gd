@@ -34,6 +34,12 @@ var uid := 0
 ## ahead of its gun (user, fixed 2026-12-08).
 var _fresh := true
 var is_missile := false
+## Out of its cell with the motor off for EJECT_TIME, then it lights and turns onto its target. Until it is
+## HULL_CLEAR metres away it goes round its own ship, not through it (2026-12-26, user).
+const EJECT_TIME := 0.16
+const HULL_CLEAR := 60.0
+const CLEAR_TIME := 1.0
+var _eject_left := 0.0
 ## Motor thrusting this frame (plume on). Missiles always burn (no fuel limit, 2026-12-07)
 ## until they miss.
 var thrusting := false
@@ -183,6 +189,10 @@ func orient_now() -> void:
 		_plume.set_instance_shader_parameter("vel", velocity - Fx.observer_velocity)
 
 
+func eject() -> void:
+	_eject_left = EJECT_TIME
+
+
 ## Phase 1 (Battle runs it for every projectile first): guidance and movement.
 func move(dt: float) -> void:
 	if not alive:
@@ -192,7 +202,9 @@ func move(dt: float) -> void:
 		prev_position = global_position
 		return
 	age += dt
-	if is_missile and not missed:
+	if _eject_left > 0.0:
+		_eject_left -= dt
+	elif is_missile and not missed:
 		_guide(dt)
 	prev_position = global_position
 	global_position = prev_position + velocity * dt
@@ -331,6 +343,11 @@ func _guide(dt: float) -> void:
 	var along := sqrt(maxf(acc_mag * acc_mag - lat_cmd.length_squared(), 0.0))
 	thrusting = true
 	var acc := lat_cmd + los * along
+	if age < CLEAR_TIME and source.alive and global_position.distance_to(source.global_position) < HULL_CLEAR:
+		var out := source.cells_axis()
+		if los.dot(out) < 0.0:
+			var past := los - out * los.dot(out)
+			acc = (past.normalized() if past.length() > 0.2 else source.forward()) * acc_mag
 	accel = acc
 	velocity += acc * dt
 	_thrust_dir = acc.normalized()

@@ -260,6 +260,8 @@ func _process(delta: float) -> void:
 			_sky_mat.set_shader_parameter("px_angle", pxa)
 			if place_sky:
 				place_sky.set_pixel(pxa)
+	if replay and place_sky:
+		place_sky.set_viewpoint(camera.freecam_moved if camera.freecam else Vector3.ZERO)
 	dust.follow = view()
 	# Hidden in the replay free camera (2026-12-13, user): seen from outside, the dust box showed
 	# as a cube. Its job is the sense of speed from the ship's own camera.
@@ -1091,23 +1093,31 @@ func interceptor_target(ship: Ship) -> Projectile:
 	return best
 
 
+## Every missile leaves this way (2026-12-26, user): thrown out of the ship's next cell with its motor off
+## (Projectile.EJECT_TIME), up to `spread` off straight.
+func launch_from_cell(def: WeaponDef, ship: Ship, target: Object, spread: float) -> Projectile:
+	var pos := ship.next_cell()
+	var dir := (ship.cells_axis() + FireControl.random_unit() * spread).normalized()
+	var p := spawn_projectile(def, ship, pos, ship.velocity + dir * def.missile_launch_speed, target)
+	p.eject()
+	spawn_flash(pos, Color(1.0, 0.95, 0.85), maxf(0.5, Fx.pixel_world(pos) * 1.3), 0.08, 2.5, ship.velocity)
+	return p
+
+
 ## Interceptors ability: one interceptor out of the ship toward `threat` (it claims it).
 ## `sound`: the launch sound (once per salvo).
 func launch_interceptor(ship: Ship, threat: Projectile, sound := true) -> void:
 	var def := GameDB.get_weapon("interceptor_missile")
-	var dir := ((threat.global_position - ship.global_position).normalized() + FireControl.random_unit() * 0.3).normalized()
-	var pos := ship.global_position + dir * ship.radius() * 0.6
-	spawn_projectile(def, ship, pos, ship.velocity + dir * def.missile_launch_speed, threat)
+	launch_from_cell(def, ship, threat, 0.12)
 	threat.pd_claims += 1
 	if audio and sound:
 		audio.ability_used(ship, "interceptors")
 	var st := _team_stats(ship.team)
 	st["shots"][def.id] = int(st["shots"].get(def.id, 0)) + 1
-	spawn_flash(pos, Color(1.0, 0.95, 0.85), maxf(0.4, Fx.pixel_world(pos) * 1.5), 0.08, 3.0, ship.velocity)
 
 
-## Missile Swarm ability: `n` swarm missiles out of the ship's cells at its target, thrown in
-## random directions first (they turn onto the target themselves).
+## Missile Swarm ability: `n` swarm missiles out of the ship's cells at its target, fanned
+## out a little (they turn onto the target themselves).
 func launch_swarm(ship: Ship, n: int) -> void:
 	var t := ship.target
 	if t == null or not t.alive:
@@ -1117,11 +1127,8 @@ func launch_swarm(ship: Ship, n: int) -> void:
 	var def := GameDB.get_weapon("swarm_missile")
 	var st := _team_stats(ship.team)
 	for i in n:
-		var dir := (ship.global_basis.y * 0.6 + FireControl.random_unit()).normalized()
-		var pos := ship.global_position + dir * ship.radius() * 0.5
-		spawn_projectile(def, ship, pos, ship.velocity + dir * def.missile_launch_speed, t)
+		launch_from_cell(def, ship, t, 0.45)
 		st["shots"][def.id] = int(st["shots"].get(def.id, 0)) + 1
-		spawn_flash(pos, Color(1.0, 0.95, 0.85), maxf(0.4, Fx.pixel_world(pos) * 1.2), 0.06, 3.0, ship.velocity)
 
 
 ## Flares ability: throws out decoys and pulls homing missiles onto them (docs/abilities.md).

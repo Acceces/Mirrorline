@@ -62,6 +62,14 @@ make-up, viewports of the same kinds, a light with shadows. Sol has shaders of i
 A **new large shader or lit material belongs in it**. It takes about 7 s; opening the map before that, on the first
 start only, still waits for the rest.
 
+## Parallax in the replay's free camera
+`LocationSky.set_viewpoint(moved)` shifts the worlds and what circles them against the stars: the nearest world, with its rings and
+dust, and any other that looks large by at most 0.9 degrees (`SWAY_HORIZON`), small worlds by at most 1.7 (`SWAY_WORLD`), and
+debris, mirrors and rocks further, the nearer the more (`SWAY`). Half of each limit is reached after 3 km (`SWAY_HALF`), and the
+shift eases in and out over about half a second (`BattleCamera.PARALLAX_RATE`). Large worlds shift least because they are the
+horizon: at up to 2.4 degrees (at Mercury) and without easing the view seemed to turn (2026-12-26, user: "disorienting"; then still, then back,
+weaker). Only there: in play, and in the replay's ship cameras, the whole sky stands still.
+
 ## How it is drawn
 Each world is a patch of the sky ball round the camera, infinitely far; every pixel works out where its line of sight meets
 the ground, so it stays sharp through the 6.5 degree lens. The surface code is shared with the map

@@ -2,18 +2,22 @@ class_name FlagshipView
 extends Control
 ## The flagship's own screen (docs/flagship.md), opened from the map's ribbon and covering everything
 ## under it (2026-12-25, user: the ship front and centre with menus at the sides, after Elite Dangerous's
-## fleet carrier screen): the ship in 3D, a column of tabs with their panel on the left, the ship's
-## state on the right. Drag turns the ship, the wheel zooms, its parts can be clicked. Shows RunState.
+## fleet carrier screen): the ship in 3D, the list of its modules on the left, the ship's state and the chosen
+## module's menu on the right. Each module has a shot of its own through a long lens; the player doesn't move
+## the camera (2026-12-26, user). Shows RunState.
 
 signal close_requested
 
 const MARGIN := 24.0
 const TOP := 96.0
 const RAIL := 44.0
-const PANEL_WIDTH := 350.0
+const LIST_WIDTH := 250.0
 const STATUS_WIDTH := 330.0
+const STATUS_HIGH := 128.0
 const FADE := 0.18
 const FOV := 26.0
+## Seconds the camera takes from one shot to another.
+const SHOT_TIME := 0.9
 const YAW := 0.70
 const PITCH := 0.24
 ## The nearest world's edge under the middle of the first view, radians.
@@ -29,14 +33,13 @@ const FILL := 0.45
 const GLOW := 0.75
 ## How far from the ship's middle anything casts a shadow (metres).
 const SHADOW := 760.0
-const DRAG := 0.006
 const PICK := 16.0
 ## The middle of the ship, and how much of it a full view frames (metres).
 const MIDDLE := Vector3(0, 0, -20)
 const REACH := 545.0
-const TABS := ["ship", "hangar", "factions"]
-const TAB_NAMES := {"ship": "Ship", "hangar": "Hangar", "factions": "Factions"}
-const PART_NAMES := {"sail": "Sail", "command": "Command", "habitat": "Habitat", "hangar": "Hangar", "radiators": "Radiators", "drive": "Drive"}
+## The whole ship's shot, like those in FlagshipModel.PARTS.
+const WHOLE := {"look": MIDDLE, "reach": REACH, "yaw": YAW, "pitch": PITCH, "fov": FOV}
+const PART_NAMES := {"": "Whole ship", "sail": "Sail", "command": "Command", "habitat": "Habitat", "hangar": "Hangar", "radiators": "Radiators", "drive": "Drive"}
 const PART_TEXTS := {
 	"sail": "Mirrors folded into the prow. Unfolded, they catch a network's beam, which moves the ship between regions at 0.5 G.",
 	"command": "Bridge and flight control.",
@@ -47,8 +50,7 @@ const PART_TEXTS := {
 }
 
 var run: RunState
-var tab := "ship"
-## The part looked at (FlagshipModel.PARTS), "" the whole ship.
+## The module looked at (FlagshipModel.PARTS), "" the whole ship.
 var part := ""
 
 var _box: SubViewportContainer
@@ -63,17 +65,14 @@ var _sky_of := []                # region, place and hour it was made for
 var _ring: Node3D
 var _overlay: Control
 var _panel: ConsolePanel
-var _rail: Array[Button] = []
+var _list: ConsolePanel
+var _rows: Array[Button] = []
 var _px := 1.0
 var _pixel := 0.0                # one pixel's angle
-var _yaw := YAW
-var _pitch := PITCH
-var _zoom := 1.0
-var _zoom_now := 1.0
-var _at := MIDDLE
-var _reach := REACH
+var _now := WHOLE                # the shot as it is
+var _from := WHOLE               # and as it was when the last one was chosen
+var _moved := 1.0                # how much of the way from there is done
 var _time := 0.0
-var _dragged := -1.0             # pixels moved with the button down, under 0 when it is up
 var _hot := ""                   # part under the mouse, on the ship or in the list
 var _hot_row := ""
 
@@ -93,12 +92,8 @@ func _ready() -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
-	for i in TABS.size():
-		var b := _rail_button(TABS[i], TAB_NAMES[TABS[i]])
-		b.position = Vector2(MARGIN, TOP + i * (RAIL + 6.0))
-		b.pressed.connect(show_tab.bind(TABS[i]))
-		_rail.append(b)
-	var out := _rail_button("close", "Back to the map")
+	_build_list()
+	var out := _close_button()
 	out.anchor_top = 1.0
 	out.anchor_bottom = 1.0
 	out.offset_left = MARGIN
@@ -144,7 +139,7 @@ func set_open(on: bool) -> void:
 		modulate.a = 0.0
 		part = ""
 		_hot = ""
-		_dragged = -1.0
+		_moved = 1.0
 		refresh()
 	set_process(on)
 	mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
@@ -153,14 +148,6 @@ func set_open(on: bool) -> void:
 	t.tween_property(self, "modulate:a", 1.0 if on else 0.0, FADE)
 	if not on:
 		t.tween_callback(hide)
-
-
-func show_tab(id: String) -> void:
-	tab = id
-	part = "hangar" if id == "hangar" else ""
-	refresh()
-	_panel.modulate.a = 0.0
-	create_tween().tween_property(_panel, "modulate:a", 1.0, 0.12)
 
 
 # ------------------------------------------------------------------ the ship
@@ -219,17 +206,16 @@ func _process(delta: float) -> void:
 		_box.scale = Vector2.ONE / _px
 	_time += delta
 	_ring.rotation.z = fmod(_time * 0.10, TAU)
-	var goal: Dictionary = FlagshipModel.PARTS.get(part, {"at": MIDDLE, "reach": REACH})
-	var k := 1.0 - exp(-delta * 7.0)
-	_at = _at.lerp(goal["at"], k)
-	_reach = lerpf(_reach, goal["reach"], k)
-	_zoom_now = lerpf(_zoom_now, _zoom, 1.0 - exp(-delta * 12.0))
-	# A slow sway keeps the ship from looking like a picture.
-	var yaw := _yaw + 0.05 * sin(_time * 0.17)
-	var dir := _view_dir(yaw, _pitch)
-	var half := tan(deg_to_rad(FOV * 0.5)) * size.x / maxf(size.y, 1.0)
-	_cam.position = _at + dir * (_reach / (half * 0.62)) * _zoom_now
-	_cam.look_at(_at, Vector3.UP)
+	if _moved < 1.0:
+		_moved = minf(_moved + delta / SHOT_TIME, 1.0)
+	_now = _between(_from, _shot(part), smoothstep(0.0, 1.0, _moved))
+	var yaw: float = _now["yaw"]
+	var fov: float = _now["fov"]
+	var look: Vector3 = _now["look"]
+	var half := tan(deg_to_rad(fov * 0.5)) * size.x / maxf(size.y, 1.0)
+	_cam.fov = fov
+	_cam.position = look + _view_dir(yaw, _now["pitch"]) * (float(_now["reach"]) / (half * 0.62))
+	_cam.look_at(look, Vector3.UP)
 	# The shadows' four slices cover the ship alone, not the empty kilometres before it.
 	var away := _cam.position.distance_to(MIDDLE)
 	var near := maxf(away - SHADOW, 20.0)
@@ -239,16 +225,26 @@ func _process(delta: float) -> void:
 	_sun.directional_shadow_split_2 = lerpf(near, far, 0.3) / far
 	_sun.directional_shadow_split_3 = lerpf(near, far, 0.62) / far
 	_fill.rotation = Vector3(deg_to_rad(-34.0), PI - yaw + deg_to_rad(-42.0), 0.0)
-	var pixel := deg_to_rad(FOV) / maxf(_port.size.y, 1.0)
-	if pixel != _pixel:
+	var pixel := deg_to_rad(fov) / maxf(_port.size.y, 1.0)
+	if absf(pixel - _pixel) > _pixel * 0.01 or _moved >= 1.0 and pixel != _pixel:
 		_pixel = pixel
 		_sky.set_shader_parameter("px_angle", pixel)
 	_place_sky.set_pixel(pixel)
 	_hot = _hot_row
-	if _hot == "" and _dragged < 4.0 and get_viewport().gui_get_hovered_control() == self:
+	if _hot == "" and part == "" and get_viewport().gui_get_hovered_control() == self:
 		_hot = _pick_part(get_local_mouse_position())
-	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _hot != "" else Control.CURSOR_MOVE
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _hot != "" and _hot_row == "" else Control.CURSOR_ARROW
 	_overlay.queue_redraw()
+
+
+static func _shot(id: String) -> Dictionary:
+	return FlagshipModel.PARTS.get(id, WHOLE)
+
+
+## Lens and framing change by the same share every moment, or a zoom would race at its far end.
+static func _between(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
+	return {"look": (a["look"] as Vector3).lerp(b["look"], k), "yaw": lerpf(a["yaw"], b["yaw"], k), "pitch": lerpf(a["pitch"], b["pitch"], k),
+		"reach": exp(lerpf(log(a["reach"]), log(b["reach"]), k)), "fov": exp(lerpf(log(a["fov"]), log(b["fov"]), k))}
 
 
 func _part_at(id: String) -> Vector2:
@@ -262,114 +258,107 @@ func _pick_part(at: Vector2) -> String:
 	return ""
 
 
+## Shows a module, or the whole ship ("").
 func select_part(id: String) -> void:
-	part = "" if id == part else id
-	if tab != "ship":
-		tab = "ship"
+	if id == part:
+		return
+	part = id
+	_hot = ""
+	_from = _now
+	_moved = 0.0
 	refresh()
+	if _panel:
+		_panel.modulate.a = 0.0
+		create_tween().tween_property(_panel, "modulate:a", 1.0, FADE)
+
+
+## From a module back to the whole ship; false if that is shown already.
+func go_back() -> bool:
+	if part == "":
+		return false
+	select_part("")
+	return true
 
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
-		if _dragged >= 0.0:
-			var by: Vector2 = (event as InputEventMouseMotion).relative
-			_dragged += by.length()
-			_yaw += by.x * DRAG
-			_pitch = clampf(_pitch + by.y * DRAG, -1.2, 1.2)
-		return
 	var mb := event as InputEventMouseButton
 	if mb == null:
 		return
 	accept_event()
-	if mb.button_index == MOUSE_BUTTON_LEFT:
-		if mb.pressed:
-			_dragged = 0.0
-		else:
-			var id := _pick_part(mb.position) if _dragged >= 0.0 and _dragged < 4.0 else ""
-			_dragged = -1.0
-			if id != "":
-				select_part(id)
-	elif mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
+	if not mb.pressed:
+		return
+	if mb.button_index == MOUSE_BUTTON_LEFT and part == "":
+		select_part(_pick_part(mb.position))
+	elif mb.button_index == MOUSE_BUTTON_RIGHT and not go_back():
 		close_requested.emit()
-	elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-		_zoom = maxf(_zoom * 0.9, 0.45)
-	elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-		_zoom = minf(_zoom / 0.9, 1.5)
 
 
 # ------------------------------------------------------------------ menus
 
-func _rail_button(glyph: String, text: String) -> Button:
+func _close_button() -> Button:
 	var b := Button.new()
 	b.size = Vector2(RAIL, RAIL)
 	b.custom_minimum_size = Vector2(RAIL, RAIL)
 	b.focus_mode = Control.FOCUS_NONE
-	b.toggle_mode = glyph != "close"
-	b.tooltip_text = text
+	b.tooltip_text = "Back to the map"
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.set_meta("glyph", glyph)
-	b.draw.connect(_draw_glyph.bind(b, glyph))
+	b.draw.connect(func() -> void:
+		var col := UiStyle.TEXT_STRONG if b.is_hovered() else UiStyle.TEXT
+		for l: Array in [[Vector2(3, -10), Vector2(-10, -10), Vector2(-10, 10), Vector2(3, 10)], [Vector2(-3, 0), Vector2(12, 0)], [Vector2(7, -5), Vector2(12, 0), Vector2(7, 5)]]:
+			var pts := PackedVector2Array()
+			for q: Vector2 in l:
+				pts.append(b.size * 0.5 + q)
+			b.draw_polyline(pts, col, 1.5, true))
 	add_child(b)
 	return b
 
 
-## Line drawings: the ship from the side, a combat ship in its bay, linked factions, a way out.
-func _draw_glyph(b: Button, glyph: String) -> void:
-	var col := UiStyle.ACCENT_TEXT if b.button_pressed else (UiStyle.TEXT_STRONG if b.is_hovered() else UiStyle.TEXT)
-	var c := b.size * 0.5
-	var lines: Array = []
-	match glyph:
-		"ship":
-			lines = [[Vector2(-14, 0), Vector2(-4, -3), Vector2(8, -3), Vector2(8, 3), Vector2(-4, 3), Vector2(-14, 0)], [Vector2(0, -10), Vector2(0, 10)],
-				[Vector2(8, 0), Vector2(11, 0)], [Vector2(14, -5), Vector2(11, -2), Vector2(11, 2), Vector2(14, 5)]]
-		"hangar":
-			lines = [[Vector2(-9, 9), Vector2(-13, 9), Vector2(-13, -9), Vector2(13, -9), Vector2(13, 9), Vector2(9, 9)], [Vector2(0, -5), Vector2(6, 9), Vector2(0, 5), Vector2(-6, 9), Vector2(0, -5)]]
-		"factions":
-			lines = [[Vector2(0, -6), Vector2(-8, 7), Vector2(8, 7), Vector2(0, -6)]]
-			for at: Vector2 in [Vector2(0, -8), Vector2(-9, 8), Vector2(9, 8)]:
-				b.draw_rect(Rect2(c + at - Vector2.ONE * 3.5, Vector2.ONE * 7.0), col, true)
-		"close":
-			lines = [[Vector2(3, -10), Vector2(-10, -10), Vector2(-10, 10), Vector2(3, 10)], [Vector2(-3, 0), Vector2(12, 0)], [Vector2(7, -5), Vector2(12, 0), Vector2(7, 5)]]
-	for l: Array in lines:
-		var pts := PackedVector2Array()
-		for p: Vector2 in l:
-			pts.append(c + p)
-		b.draw_polyline(pts, col, 1.5, true)
+## The modules, always shown.
+func _build_list() -> void:
+	_list = ConsolePanel.new("Modules")
+	_list.mouse_filter = Control.MOUSE_FILTER_STOP
+	_list.position = Vector2(MARGIN, TOP)
+	_list.custom_minimum_size = Vector2(LIST_WIDTH, 0)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	_list.add_child(v)
+	for id: String in [""] + FlagshipModel.PARTS.keys():
+		var b := _part_row(id, {"sail": "Folded", "hangar": "1 ship"}.get(id, ""))
+		_rows.append(b)
+		v.add_child(b)
+	add_child(_list)
 
 
-## Rebuilds the open tab's panel from the run.
+## Rebuilds the chosen module's menu from the run.
 func refresh() -> void:
-	_hot_row = ""
-	for i in _rail.size():
-		_rail[i].set_pressed_no_signal(TABS[i] == tab)
-		_rail[i].queue_redraw()
+	for b in _rows:
+		b.queue_redraw()
 	if _panel:
 		remove_child(_panel)
 		_panel.queue_free()
-	_panel = ConsolePanel.new(TAB_NAMES[tab])
+		_panel = null
+	if part == "":
+		return
+	_panel = ConsolePanel.new(PART_NAMES[part])
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.position = Vector2(MARGIN + RAIL + 8.0, TOP)
-	_panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
+	var wide := STATUS_WIDTH + 24.0
+	_panel.anchor_left = 1.0
+	_panel.anchor_right = 1.0
+	_panel.offset_left = -MARGIN + 12.0 - wide
+	_panel.offset_right = -MARGIN + 12.0
+	_panel.offset_top = TOP - 12.0 + STATUS_HIGH + 8.0
+	_panel.custom_minimum_size = Vector2(wide, 0)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	_panel.add_child(v)
+	var l := UiStyle.body_label(PART_TEXTS[part], 13)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(wide - UiStyle.PADDING * 2.0, 0)
+	v.add_child(l)
 	add_child(_panel)
-	match tab:
-		"ship": _fill_ship(v)
+	match part:
 		"hangar": _fill_hangar(v)
-		"factions": _fill_factions(v)
-
-
-func _fill_ship(v: VBoxContainer) -> void:
-	var states := {"sail": "Folded", "hangar": "1 ship"}
-	for id: String in FlagshipModel.PARTS:
-		v.add_child(_part_row(id, String(states.get(id, ""))))
-	if part != "":
-		v.add_child(ConsoleSection.new(PART_NAMES[part]))
-		var l := UiStyle.body_label(PART_TEXTS[part], 13)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(PANEL_WIDTH - UiStyle.PADDING * 2.0, 0)
-		v.add_child(l)
+		"command": _fill_factions(v)
 
 
 func _part_row(id: String, state: String) -> Button:
@@ -394,8 +383,7 @@ func _part_row(id: String, state: String) -> Button:
 ## The combat ship: Integrity, hardpoints, modules and gear, details in tooltips.
 func _fill_hangar(v: VBoxContainer) -> void:
 	var hull := GameDB.get_hull(String(run.ship["hull"]))
-	var head := UiStyle.caps_label(hull.display_name, 16, UiStyle.TEXT_STRONG, false)
-	v.add_child(head)
+	v.add_child(ConsoleSection.new(hull.display_name))
 	v.add_child(_line("Integrity", _percent(run.integrity)))
 	v.add_child(_bar(run.integrity))
 	v.add_child(ConsoleSection.new("Hardpoints"))
@@ -419,6 +407,7 @@ func _fill_hangar(v: VBoxContainer) -> void:
 
 func _fill_factions(v: VBoxContainer) -> void:
 	if run.credits.is_empty() and run.standing.is_empty():
+		v.add_child(ConsoleSection.new("Factions"))
 		v.add_child(_line("No faction met", "", "", true))
 		return
 	var ids: Array = run.standing.keys()
@@ -461,10 +450,11 @@ func _bar(share: float) -> Control:
 
 func _draw_overlay() -> void:
 	var c := _overlay
+	c.draw_rect(Rect2(size.x * 0.5 - 100.0, 24.0, 200.0, 52.0), Color(0.01, 0.016, 0.02, 0.85), true)
 	UiStyle.draw_title(c, Vector2(0, 46), "Flagship", UiStyle.TEXT_STRONG, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20)
-	UiStyle.draw_label(c, Vector2(0, 66), TAB_NAMES[tab], UiStyle.TEXT, HORIZONTAL_ALIGNMENT_CENTER, size.x, 11)
-	for id: String in FlagshipModel.PARTS:
-		var on := id == _hot or id == part
+	UiStyle.draw_label(c, Vector2(0, 66), PART_NAMES[part], UiStyle.TEXT, HORIZONTAL_ALIGNMENT_CENTER, size.x, 11)
+	for id: String in FlagshipModel.PARTS if part == "" and _moved >= 1.0 else {}:
+		var on := id == _hot
 		var at := _part_at(id).round()
 		var col := UiStyle.ACCENT_TEXT if on else Color(UiStyle.TEXT_STRONG, 0.55)
 		c.draw_rect(Rect2(at - Vector2(3, 3), Vector2(6, 6)), col, on, -1.0 if on else 1.0)
@@ -483,7 +473,7 @@ func _draw_overlay() -> void:
 func _draw_status(c: Control) -> void:
 	var x := size.x - MARGIN - STATUS_WIDTH
 	var y := TOP + 16.0
-	c.draw_rect(Rect2(x - 12.0, TOP - 12.0, STATUS_WIDTH + 24.0, 128.0), Color(0.01, 0.016, 0.02, 0.85), true)
+	c.draw_rect(Rect2(x - 12.0, TOP - 12.0, STATUS_WIDTH + 24.0, STATUS_HIGH), Color(0.01, 0.016, 0.02, 0.85), true)
 	var hours := int(run.hours)
 	var rows: Array = [["Location", "%s, %s" % [SolarMap.region(run.region)["name"], String(run.here()["name"]).to_lower() if run.place == "" else String(run.here()["name"])]],
 		["Date", "Day %d  %02d:00" % [hours / 24 + 1, hours % 24]],

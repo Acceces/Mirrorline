@@ -7,16 +7,19 @@ Code: `scripts/ui/flagship_view.gd` (`FlagshipView`), `scripts/ui/flagship_model
 
 ## Screen
 Covers everything under the ribbon, which stays usable. Not available during a transfer. The map stands still and
-isn't drawn while it is open. Closed by the FLAGSHIP button, Esc, right click or the button at the lower left.
-- **The ship** in the middle under the real sky of its location, lit from where Sol is (`sky.md`). Drag turns the ship, which follows the mouse both ways (2026-12-26, user), the wheel zooms. Small squares mark
-  its six parts; clicking one, or its row in the Ship tab, moves the camera there and shows what it is.
-- **Tabs** (left column, line icons) with their panel:
-  - **Ship:** the parts, and the text of the chosen one.
+isn't drawn while it is open. Closed by the FLAGSHIP button, the button at the lower left, or Esc / right click from the whole ship.
+- **The ship** in the middle under the real sky of its location, lit from where Sol is (`sky.md`). The player doesn't move the
+  camera (2026-12-26, user; drag and wheel are gone). Small squares mark its six modules, which can be clicked.
+- **Modules** (list on the left, always shown): the whole ship, then each module. Choosing one takes the camera in 0.9 s
+  (`SHOT_TIME`) to a shot of its own through a **long lens**, 3.5 to 7 degrees from kilometres away
+  (`FlagshipModel.PARTS`: `look`, `reach`, `yaw`, `pitch`, `fov`; the whole ship's is `FlagshipView.WHOLE`, 26 degrees).
+  Right click or Esc goes back to the whole ship, then to the map.
+- **The module's menu** (right, under the status): what it is, and what belongs to it. The tabs it replaces are gone.
   - **Hangar:** the combat ship: Integrity, hardpoints, modules and gear, details in tooltips. Shown only, nothing can
     be refitted yet.
-  - **Factions:** beam credits and standing with each; "No faction met" while there are none.
+  - **Command:** beam credits and standing with each faction; "No faction met" while there are none.
 - **Status** (top right): location, date, ships in the hangar, the flagship's Integrity.
-- Not here because not built: upgrades, fabrication, pilots, more ships. They get tabs when they exist.
+- Not here because not built: upgrades, fabrication, pilots, more ships. They get a place in their module's menu when they exist.
 
 ## Model
 Re-modelled 2026-12-26 (user: a blockier style after reference pictures of angular, plated warships, and the size: about 23 times the

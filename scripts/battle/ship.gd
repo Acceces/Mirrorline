@@ -68,6 +68,8 @@ var abilities: Array[Ability] = []
 var ability_requests: Array[int] = []
 ## Flares spray in progress (seconds left, time to the next handful).
 var _flare_spray_left := 0.0
+## Missiles launched so far: the next leaves the next cell.
+var _cell_n := 0
 ## Missile Swarm launch in progress: missiles left to launch, time to the next pair.
 var _swarm_left := 0
 var _swarm_t := 0.0
@@ -1113,3 +1115,27 @@ func _update_visuals(dt: float) -> void:
 	for r: MeshInstance3D in _radiators:
 		(r.material_override as StandardMaterial3D).emission_energy_multiplier = glow
 
+
+# ------------------------------------------------------------------ missile cells
+
+func _cells() -> Dictionary:
+	for hp: Dictionary in hull.hardpoints:
+		if hp.get("type", "") == "launcher":
+			return hp
+	return {"pos": Vector3(0, hull.half_extents.y, 0)}
+
+
+## The way out of the cells, in the world.
+func cells_axis() -> Vector3:
+	return (global_basis * (_cells().get("axis", Vector3.UP) as Vector3)).normalized()
+
+
+## Where the next missile leaves the ship, in the world: another cell each time, hopping about the block.
+func next_cell() -> Vector3:
+	var hp := _cells()
+	var grid: Vector2i = hp.get("cells", Vector2i.ONE)
+	var pitch: Vector2 = hp.get("pitch", Vector2.ZERO)
+	var i := (_cell_n * 7 + _cell_n / 16 * 3) % (grid.x * grid.y)
+	_cell_n += 1
+	var off := Vector2(i % grid.x - (grid.x - 1) * 0.5, i / grid.x - (grid.y - 1) * 0.5) * pitch
+	return global_transform * ((hp["pos"] as Vector3) + Vector3(off.x, 0, off.y))

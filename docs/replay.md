@@ -67,6 +67,8 @@ looks, **Shift** 8x, **wheel** changes the base speed (20 m/s – 20 km/s, defau
 with the **centre of the fight** (the midpoint of the living ships; the fight travels at km/s),
 so you fly an offset around that point. When a ship dies the centre jumps to the survivor; the
 offset is re-based so the camera itself doesn't jump. Tab still switches the point of view (HUD) but not the free camera's anchor. F again returns to the ship camera.
+**Parallax** (2026-12-26, user): flying shifts debris, rocks and worlds a little against the stars; large worlds the least, as they are the horizon
+(`BattleCamera.freecam_moved`, `LocationSky.set_viewpoint`, `sky.md`). It starts from nothing each time F is pressed.
 
 ## Rewind: whole-simulation snapshots (2026-12-08)
 User asked for gradual rewind ("make the arrows speed up and revert simulation gradually"). The

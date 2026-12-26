@@ -23,6 +23,15 @@ const SHINE := 0.16
 const BOILING := 0.12
 ## How far beside the middle of the picture debris and asteroids pass, radians round the world.
 const ASLANT := 0.05
+## Parallax (set_viewpoint): the most the eye can move among the debris, a share of its height over the nearest world plus
+## SWAY_LOW of that world's radii; the most a small world shifts, radians; the flight in metres that takes either half way.
+const SWAY := 0.1
+const SWAY_LOW := 0.3
+const SWAY_WORLD := 0.03
+const SWAY_HALF := 3000.0
+## Worlds that look larger than SWAY_LARGEST (radius, radians), and the nearest, are the horizon: they shift less.
+const SWAY_HORIZON := 0.015
+const SWAY_LARGEST := 0.06
 const SHINE_COLOURS := {1: Color(0.72, 0.80, 0.88), 6: Color(1.0, 0.72, 0.45)}
 
 var sky: Dictionary
@@ -33,6 +42,9 @@ var to_sun := Vector3.UP
 ## The way the picture looks.
 var _ahead := Vector3.FORWARD
 var _bits: Array[ShaderMaterial] = []
+## What the parallax moves: {mat, at, node}; for worlds also `most`, how far they shift; dust has no node.
+var _movers: Array[Dictionary] = []
+var _eye := Vector3.ZERO
 ## Sol's mirrors, kept: scattering them takes a moment.
 static var _swarm: Array[MultiMesh] = []
 
@@ -186,6 +198,31 @@ func set_pixel(angle: float) -> void:
 		m.set_shader_parameter("px_angle", angle)
 
 
+## The replay's free camera has flown `moved` metres: worlds and debris shift against the stars (2026-12-26,
+## user). What fills the view shifts least, or the view seems to turn.
+func set_viewpoint(moved: Vector3) -> void:
+	var eye := moved / (moved.length() + SWAY_HALF)
+	if eye.is_equal_approx(_eye):
+		return
+	_eye = eye
+	var near: Dictionary = sky["worlds"][0]
+	var high := (near["at"] as Vector3).length() / float(near["km"]) - 1.0
+	for m in _movers:
+		var from: Vector3 = m["at"]
+		# Debris and dust go with the world they circle.
+		var at := (from.normalized() - eye * float(m.get("most", SWAY_HORIZON))).normalized() * from.length()
+		(m["mat"] as ShaderMaterial).set_shader_parameter("at", at)
+		if m.has("most"):
+			(m["node"] as Node3D).basis = Basis(Quaternion(from.normalized(), at.normalized()))
+		elif m.has("node"):
+			(m["node"] as Node3D).position = at - eye * SWAY * (maxf(high, 0.0) + SWAY_LOW)
+
+
+## How wide a patch shows something `reach` radii large from `far`, radians.
+static func _width(reach: float, far: float) -> float:
+	return PI if far <= reach else asin(reach / far) + 0.01
+
+
 func _add_world(w: Dictionary) -> void:
 	var region: String = sky["region"]
 	var id: String = w["id"]
@@ -208,12 +245,13 @@ func _add_world(w: Dictionary) -> void:
 	# The patch of sky it can be seen in, with its air or rings.
 	var reach := {"saturn": 2.3, "sun": 2.8}.get(id, 1.35) as float
 	var far := at.length()
-	var wide := PI if far <= reach else asin(reach / far) + 0.01
 	var mi := MeshInstance3D.new()
-	mi.mesh = _patch(at / far, wide)
+	mi.mesh = _patch(at / far, _width(reach, far))
 	mi.material_override = mat
 	_show_always(mi)
 	add_child(mi)
+	var small: bool = w != sky["worlds"][0] and SolarMap.seen_radius(w) < SWAY_LARGEST
+	_movers.append({"mat": mat, "node": mi, "at": at, "most": SWAY_WORLD if small else SWAY_HORIZON})
 
 
 ## Draws the picture of a lumpy world's heights that its shader reads.
@@ -333,6 +371,7 @@ func _add_veil(at: Vector3, pole: Vector3, ring: Array, tint: Color, dense: floa
 	mi.material_override = mat
 	_show_always(mi)
 	add_child(mi)
+	_movers.append({"mat": mat, "at": at})
 
 
 func _bits_of(of: MultiMeshInstance3D, at: Vector3, level: Basis, solid: bool, bright: float, widest: float) -> void:
@@ -350,3 +389,4 @@ func _bits_of(of: MultiMeshInstance3D, at: Vector3, level: Basis, solid: bool, b
 		mi.material_override = mat
 		_show_always(mi)
 	add_child(of)
+	_movers.append({"mat": mat, "node": of, "at": at})

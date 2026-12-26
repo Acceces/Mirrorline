@@ -7,14 +7,15 @@ extends RefCounted
 ## habitat drum, the main hull with its hangar bays, the tanks between the radiators, the drive block.
 ## Placeholder art like the hulls.
 
-## What the screen can point at: a spot on the model, and how much of it to frame (metres).
+## The modules the screen can show: `at` where the whole ship's picture marks it, and its own shot (FlagshipView):
+## the point looked at, how much of it to frame (metres), the way the camera stands and its lens (degrees).
 const PARTS := {
-	"sail": {"at": Vector3(0, 40, -560), "reach": 230.0},
-	"command": {"at": Vector3(0, 92, -325), "reach": 170.0},
-	"habitat": {"at": Vector3(0, 98, -205), "reach": 190.0},
-	"hangar": {"at": Vector3(86, 0, 22), "reach": 200.0},
-	"radiators": {"at": Vector3(150, 40, 385), "reach": 270.0},
-	"drive": {"at": Vector3(0, 78, 560), "reach": 230.0},
+	"sail": {"at": Vector3(0, 40, -560), "look": Vector3(0, 0, -545), "reach": 190.0, "yaw": 0.95, "pitch": 0.24, "fov": 7.0},
+	"command": {"at": Vector3(0, 92, -325), "look": Vector3(0, 28, -322), "reach": 135.0, "yaw": 0.62, "pitch": 0.20, "fov": 5.5},
+	"habitat": {"at": Vector3(0, 98, -205), "look": Vector3(0, 6, -205), "reach": 140.0, "yaw": 1.22, "pitch": 0.26, "fov": 6.0},
+	"hangar": {"at": Vector3(86, 0, 22), "look": Vector3(75, 2, 61), "reach": 62.0, "yaw": 1.55, "pitch": 0.10, "fov": 3.5},
+	"radiators": {"at": Vector3(150, 40, 385), "look": Vector3(70, 10, 385), "reach": 215.0, "yaw": 1.05, "pitch": 0.52, "fov": 7.0},
+	"drive": {"at": Vector3(0, 78, 560), "look": Vector3(0, 0, 610), "reach": 185.0, "yaw": 2.42, "pitch": 0.20, "fov": 6.0},
 }
 const LENGTH := 1400.0
 const RING_Z := -205.0
