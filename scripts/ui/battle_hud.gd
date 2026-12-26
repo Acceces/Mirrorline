@@ -53,6 +53,8 @@ var _hint_k := 1.0
 ## Smoothed screen centre of the overlay ring (follows the locked target).
 var _ring_pos := Vector2.ZERO
 var _backing := Vector3.ZERO  # how dark the ground behind the readouts is, 0 to 1: left, right, above the ring
+var _shade: Polygon2D
+var _shade_mat: ShaderMaterial
 var _ring_placed := false
 var _help_panel: HudPanel
 var _center_panel: HudPanel
@@ -121,6 +123,15 @@ func _ready() -> void:
 	add_child(_root)
 
 	_markers = _full_rect_canvas(_draw_markers_and_ring)
+	_shade_mat = ShaderMaterial.new()
+	_shade_mat.shader = load("res://shaders/hud_shade.gdshader")
+	for kv: Array in [["tone", BACKING_COLOR], ["ring_r", RING_R]]:
+		_shade_mat.set_shader_parameter(kv[0], kv[1])
+	_shade = Polygon2D.new()
+	_shade.polygon = PackedVector2Array([Vector2(-600, -400), Vector2(600, -400), Vector2(600, 400), Vector2(-600, 400)])
+	_shade.material = _shade_mat
+	_shade.show_behind_parent = true
+	_markers.add_child(_shade)
 	_replay_bar = _full_rect_canvas(_draw_replay_bar)
 	_replay_hint = _full_rect_canvas(_draw_replay_hint)
 
@@ -167,7 +178,8 @@ func _share_material(n: Node) -> void:
 	for c in n.get_children():
 		# Not the death screen (2026-12-18, user: wreck parts showed on it): the glitch dims every
 		# element to 40% on some frames and tears bands sideways, letting the 3D view through.
-		if c == _signal_lost:
+		# Nor the shadow above the ring, which is nothing but its own shader: it turned into a white sheet.
+		if c == _signal_lost or c == _shade:
 			continue
 		if c is CanvasItem:
 			(c as CanvasItem).use_parent_material = true
@@ -581,6 +593,7 @@ func _draw_markers(c: Control) -> void:
 
 
 func _draw_markers_and_ring(c: Control) -> void:
+	_shade_mat.set_shader_parameter("strong", 0.0)  # until the ring is drawn
 	if battle.tech != null:
 		# Replay view modes (V): off = no overlays at all, schematic = its labels only.
 		if battle.tech.mode == TechView.Mode.OFF:
@@ -809,7 +822,7 @@ func _gauge(c: Control, center: Vector2, radius: float, start: float, span: floa
 const HALF_IN := RING_R + RING_GAP          # inner edge of a half's columns (134)
 const HALF_W := 300.0
 const CHIP_W := 68.0
-const BACKING_H := 80.0  ## half the height of the dark ground behind a half
+const BACKING_H := RING_R * 0.79  ## half the height of the dark ground behind a half: past the arcs' ends
 const BACKING_COLOR := Color(0.012, 0.016, 0.018, 0.78)
 const CHIP_H := 22.0
 ## Distance from the ring-side edge to the chip column (clears the name and Integrity number).
@@ -849,17 +862,16 @@ func _ship_arcs(c: Control, ctr: Vector2, s: Ship, side: float) -> void:
 
 
 ## Dark ground behind the readouts, only as far as the sky behind them is bright: Sol's face or a world's lit side
-## (2026-12-26, user). Straight edges, fading out on the far side; on the near side it follows the ring.
+## (2026-12-26, user). The halves have straight edges, fading out on the far side; on the near side they follow the ring.
+## The rows above the ring have a soft shadow (hud_shade.gdshader).
 func _draw_backing(c: Control, ctr: Vector2, has_t: bool) -> void:
-	var dark := BACKING_COLOR
-	for i in 2:
+	for i in 2 if has_t else 1:
+		if _backing[i] < 0.01:
+			continue
 		var side := -1.0 if i == 0 else 1.0
 		var s := battle.view() if i == 0 else battle.view().target
-		if _backing[i] < 0.01 or (i == 1 and not has_t):
-			continue
-		var events := _half_events(s, i == 0).size()
 		var top := ctr.y - BACKING_H
-		var low := ctr.y + maxf(BACKING_H, 68.0 + maxi(s.abilities.size() - 4, 0) * (CHIP_H + 4.0) + events * 14.0)
+		var low := ctr.y + maxf(BACKING_H, 68.0 + maxi(s.abilities.size() - 4, 0) * (CHIP_H + 4.0) + _half_events(s, i == 0).size() * 14.0)
 		var full := ctr.x + side * (HALF_IN + CHIP_GAP + CHIP_W)
 		var out := full + side * 84.0
 		var pts := PackedVector2Array()
@@ -871,14 +883,14 @@ func _draw_backing(c: Control, ctr: Vector2, has_t: bool) -> void:
 			pts.append(Vector2(pts[-1].x, low))
 		pts.append(Vector2(full, low))
 		pts.append(Vector2(full, top))
-		dark.a = BACKING_COLOR.a * _backing[i]
+		var dark := Color(BACKING_COLOR, BACKING_COLOR.a * _backing[i])
 		c.draw_colored_polygon(pts, dark)
 		var clear := Color(dark, 0.0)
 		c.draw_polygon(PackedVector2Array([Vector2(full, top), Vector2(out, top), Vector2(out, low), Vector2(full, low)]), PackedColorArray([dark, clear, clear, dark]))
-	if _backing.z >= 0.01:
-		dark.a = BACKING_COLOR.a * _backing.z
-		var high := 24.0 + (6.0 + 14.0 * _warn_state.size() if not _warn_state.is_empty() else 0.0)
-		c.draw_rect(Rect2(ctr.x - 92.0, ctr.y - RING_R - 6.0 - high, 184.0, high), dark, true)
+	var rows := 20.0 + (6.0 + 14.0 * _warn_state.size() if not _warn_state.is_empty() else 0.0)
+	_shade.position = ctr
+	_shade_mat.set_shader_parameter("strong", _backing.z)
+	_shade_mat.set_shader_parameter("rows", Vector2(-RING_R - 8.0 - rows * 0.5, rows * 0.5))
 
 
 ## Follows how bright the sky behind the readouts is.
@@ -896,6 +908,7 @@ func _update_backing(delta: float) -> void:
 		for i in 3:
 			want[i] = smoothstep(0.08, 0.5, want[i])
 	_backing = _backing.lerp(want, 1.0 - exp(-8.0 * delta))
+	_shade.visible = _backing.z > 0.01
 
 
 ## Centre column: range and closing above the ring with warnings over them; below it, only the
